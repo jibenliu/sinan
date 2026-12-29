@@ -1,0 +1,77 @@
+{
+  "schemaVersion": "1",
+  "task": "task-163 (Stage 6C ops/evidence; web task-162; baseline = Stage 6B frozen evidence)",
+  "webBaseline": {
+    "digest": "e6ccea9bc4be209687643f548edae5f40d3781082aecb15a33aafc3930341ec0",
+    "files": 42,
+    "bytes": 4095034,
+    "label": "Stage 6B final"
+  },
+  "metricsSource": "docs/planning/AgentConsistency-1.0/evidence/ui/stage6b/metrics.json",
+  "targets": {
+    "evidenceDefault": {
+      "baselinePx": 2016,
+      "targetPx": 2140,
+      "note": "6B Evidence A1 2,016 / HOLDING 1,948; keep <=2,140 (6C must not regress; 6A target)."
+    },
+    "goalHolding": {
+      "baselinePx": 2924,
+      "targetPx": 3070,
+      "note": "6B Goal HOLDING 2,924 / A1 2,944; keep <=3,070 (6A target); 6C current-goal summary compression expected to reduce."
+    },
+    "sopDefaultPx": {
+      "baselinePx": 683,
+      "targetPx": 700
+    },
+    "unavailableEditableFields": 0,
+    "unavailableControls": 0,
+    "confirmCoverage": 1.0,
+    "maxPrimaryPerPanel": 1,
+    "multiPrimaryPanels": 0,
+    "maxHeightRegressionPx": 24
+  },
+  "stage6c": {
+    "checks": 16,
+    "checksList": [
+      "S6C-F01",
+      "S6C-E01",
+      "S6C-E02",
+      "S6C-N01",
+      "S6C-S01",
+      "S6C-L01",
+      "S6C-X01",
+      "S6C-G01",
+      "S6C-C01",
+      "S6C-C02",
+      "S6C-C03",
+      "S6C-C04",
+      "S6C-C05",
+      "S6C-G02",
+      "S6C-V01",
+      "S6C-W01"
+    ],
+    "captures": null,
+    "captureScreens": null,
+    "regressions": {
+      "stage1": 38,
+      "stage2": 18,
+      "stage3a": 20,
+      "stage3b": 15,
+      "stage4": 15,
+      "stage5": 15,
+      "stage6a": 21,
+      "stage6b": 14,
+      "rename": 10
+    },
+    "note": "Baseline 6B e6ccea9b; 6C frozen b846b1dc (supersedes 4617beb5)."
+  },
+  "frozenWeb": {
+    "digest": "b846b1dca98070853c0601fc87e2440a43c9541e0a807bd988d3ebb7a6306a7f",
+    "files": 43,
+    "bytes": 4133945,
+    "frozenAt": "2026-12-25T13:14:18+08:00",
+    "lastEdit": "2026-12-25T13:10:36+08:00",
+    "supersedes": "4617beb56a3dc6c2ec78f30aedc86ed2a1f85b9f5d31f4074c43db89198b94",
+    "note": "web task-162 re-freeze (Stage 6C): advanced label wrap fix, stale recovery dedupe, takeover confirm trim; no edits after 13:10:36"
+  }
+}

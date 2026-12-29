@@ -1,0 +1,226 @@
+# Host-node gateway Caddyfile (supported optional profile).
+#
+# Used by deploy/compose.host-node.yaml to expose ONLY the coordinator node
+# protocol paths required by a host node runner (native Codex/Claude sandbox)
+# on a loopback-published port (default 127.0.0.1:18087).
+#
+# Security model
+#   * The coordinator itself is NOT published and is NOT attached to the edge
+#     network; only this gateway publishes a loopback port.
+#   * No OIDC/login; node protocol requests authenticate with the per-node
+#     X-Node-Token, which the coordinator validates against its node_tokens map
+#     and binds to the target node.
+#   * The gateway strips all client-supplied trusted identity headers and the
+#     client-supplied node identity header (X-Node-Id). Node identity is
+#     derived by the coordinator from the token; the node bearer token is
+#     forwarded only on the allowlisted node protocol routes.
+#   * Trusted roles / project-claims headers (X-Authenticated-Roles,
+#     X-Auth-Request-Roles, X-Authenticated-Projects, ...) are stripped and
+#     never forwarded: there is no OIDC session or user API on this gateway,
+#     and maker-checker roles are only meaningful on the public browser edge.
+#   * User endpoints (P1/P2/P3/A3/P4, pairings/devices, task lists, user Q6,
+#     health) are NOT allowlisted and never reach the coordinator. Unknown
+#     paths/methods get 403 from the gateway.
+#   * Access logs redact node tokens, identity headers, cookies and
+#     authorization headers (same policy as the public edge).
+#
+# Loopback assumption: the published port must stay bound to 127.0.0.1 (see
+# compose.host-node.yaml); do not expose it on a LAN/public interface without a
+# TLS-terminating tunnel or equivalent. See deploy/README.md.
+{
+	admin off
+	auto_https off
+	persist_config off
+}
+
+# Shared proxy snippet: strip client identity/node-identity headers on every
+# proxied node request, then reverse-proxy to the internal coordinator. The
+# per-node X-Node-Token is forwarded and enforced by the coordinator.
+(node_proxy) {
+	request_header -X-Authenticated-Subject
+	request_header -X-Authenticated-Projects
+	request_header -X-Authenticated-Roles
+	request_header -X-Auth-Request-Roles
+	request_header -{$AC_CADDY_ROLES_HEADER:X-Authenticated-Roles}
+	request_header -X-Auth-Request-User
+	request_header -X-Auth-Request-Email
+	request_header -X-Auth-Request-Groups
+	request_header -X-Auth-Request-Preferred-Username
+	request_header -X-Actor
+	request_header -X-Forwarded-User
+	request_header -X-Forwarded-Email
+	request_header -X-Forwarded-Groups
+	request_header -X-Node-Id
+	request_header -Cookie
+	request_header -Authorization
+	request_body {
+		max_size 32MB
+	}
+	reverse_proxy coordinator:8080 {
+		# Defense in depth: never accept client-supplied identity or node
+		# identity headers, even if the strips above change.
+		header_up -X-Authenticated-Subject
+		header_up -X-Authenticated-Projects
+		header_up -X-Authenticated-Roles
+		header_up -X-Auth-Request-Roles
+		header_up -{$AC_CADDY_ROLES_HEADER:X-Authenticated-Roles}
+		header_up -X-Auth-Request-User
+		header_up -X-Auth-Request-Email
+		header_up -X-Auth-Request-Groups
+		header_up -X-Auth-Request-Preferred-Username
+		header_up -X-Actor
+		header_up -X-Forwarded-User
+		header_up -X-Forwarded-Email
+		header_up -X-Forwarded-Groups
+		header_up -X-Node-Id
+	}
+}
+
+# Internal health listener: container loopback only, never published.
+:8081 {
+	bind 127.0.0.1
+	respond /healthz "ok" 200
+	respond 404
+}
+
+# Loopback node-protocol gateway (published as 127.0.0.1:${AC_HOST_NODE_GATEWAY_PORT}).
+:8080 {
+	header {
+		-Server
+		X-Content-Type-Options "nosniff"
+		Cache-Control "no-store"
+	}
+
+	log {
+		output stdout
+		format filter {
+			wrap json
+			fields {
+				request>headers>Cookie delete
+				request>headers>Authorization delete
+				request>headers>X-Authenticated-Subject delete
+				request>headers>X-Authenticated-Projects delete
+				request>headers>X-Authenticated-Roles delete
+				request>headers>X-Auth-Request-User delete
+				request>headers>X-Auth-Request-Email delete
+				request>headers>X-Auth-Request-Groups delete
+				request>headers>X-Auth-Request-Roles delete
+				request>headers>X-Auth-Request-Preferred-Username delete
+				request>headers>X-Forwarded-User delete
+				request>headers>X-Forwarded-Email delete
+				request>headers>X-Forwarded-Groups delete
+				request>headers>X-Actor delete
+				request>headers>X-Node-Id delete
+				request>headers>X-Node-Token delete
+				request>headers>X-Verifier-Token delete
+				resp_headers>Set-Cookie delete
+			}
+		}
+	}
+
+	# D1 heartbeat / D2 command pull.
+	@heartbeat {
+		method PUT
+		path_regexp heartbeat ^/v1/nodes/[^/]+/heartbeat$
+	}
+	handle @heartbeat {
+		import node_proxy
+	}
+
+	@command_pull {
+		method GET
+		path_regexp command_pull ^/v1/nodes/[^/]+/commands$
+	}
+	handle @command_pull {
+		import node_proxy
+	}
+
+	# D3 claim / D4 receipts / consume.
+	@command_actions {
+		method POST
+		path_regexp command_actions ^/v1/commands/[^/]+/(claim|receipts|consume)$
+	}
+	handle @command_actions {
+		import node_proxy
+	}
+
+	# Acceptance execution and verification still require separate identities.
+	@verification_read {
+		method GET
+		path_regexp verification_read ^/v1/acceptance/runs/[A-Za-z0-9][A-Za-z0-9._:-]{0,127}/attempts/[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$
+	}
+	handle @verification_read {
+		import node_proxy
+	}
+	@verification_write {
+		method POST
+		path_regexp verification_write ^/v1/acceptance/runs/[A-Za-z0-9][A-Za-z0-9._:-]{0,127}/(attempts|bundles)$
+	}
+	handle @verification_write {
+		import node_proxy
+	}
+
+	# Node-marked read: command status.
+	@command_read {
+		method GET
+		path_regexp command_read ^/v1/commands/[^/]+$
+	}
+	handle @command_read {
+		import node_proxy
+	}
+
+	# Node-marked read: approval detail (A2 read; decisions A3 stay blocked).
+	@approval_read {
+		method GET
+		path_regexp approval_read ^/v1/approvals/[^/]+$
+	}
+	handle @approval_read {
+		import node_proxy
+	}
+
+	# A1 approval open / A4 event ingest / E2 bundle submit / E3 manifest upload.
+	@run_actions {
+		method POST
+		path_regexp run_actions ^/v1/runs/[^/]+/(approvals|events|bundles|context-manifests)$
+	}
+	handle @run_actions {
+		import node_proxy
+	}
+
+	# Node-marked read: task detail and events (user Q6 list is NOT allowed).
+	@task_read {
+		method GET
+		path_regexp task_read ^/v1/tasks/[^/]+$
+	}
+	handle @task_read {
+		import node_proxy
+	}
+
+	@task_events {
+		method GET
+		path_regexp task_events ^/v1/tasks/[^/]+/events$
+	}
+	handle @task_events {
+		import node_proxy
+	}
+
+	# P5 hold (node-marked).
+	@task_hold {
+		method POST
+		path_regexp task_hold ^/v1/tasks/[^/]+/hold$
+	}
+	handle @task_hold {
+		import node_proxy
+	}
+
+	# Everything else: user API (P1/P2/P3/A3/P4/pairings/devices/task
+	# lists/user Q6), health, unknown paths and wrong methods. Never proxied;
+	# node credentials are stripped and never forwarded.
+	handle {
+		request_header -X-Node-Id
+		request_header -X-Node-Token
+		request_header -Cookie
+		request_header -Authorization
+		respond "host-node gateway: path or method not allowed" 403
+	}
+}

@@ -1,0 +1,38 @@
+{
+  "goalVersion": "1",
+  "planRef": "S1",
+  "p0Digest": "sha256:smoke-p0-goal-G1",
+  "includedEvidence": [
+    {
+      "kind": "GOAL",
+      "ref": "goal:1",
+      "digest": "sha256:smoke-goal-1"
+    },
+    {
+      "kind": "CONSTRAINT",
+      "ref": "clause:C-DENY-1",
+      "digest": "sha256:smoke-clause-C-DENY-1"
+    }
+  ],
+  "omittedEntries": [
+    {
+      "ref": "history:old-exploration",
+      "reason": "PRIORITY"
+    }
+  ],
+  "summarySources": [
+    {
+      "ref": "history:summary-1",
+      "digest": "sha256:smoke-history-summary-1"
+    }
+  ],
+  "renderer": {
+    "name": "agentconsistency-context-policy",
+    "version": "1.0.0"
+  },
+  "tokenEstimate": {
+    "method": "conservative-char-estimate",
+    "value": 1200
+  },
+  "createdAt": "2026-12-23T00:00:00Z"
+}

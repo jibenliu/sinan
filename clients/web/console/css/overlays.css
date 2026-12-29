@@ -1,0 +1,444 @@
+/* ====================================================================== *
+ * Stage 4 control/utility layer: command palette, Needs-you dock, workbench
+ * section nav, shortcuts dialog, decision preflight, offline banner, PWA
+ * safe areas and narrow/reflow support.
+ * ====================================================================== */
+
+.ac-offline-banner {
+  position: relative;
+  z-index: 95;
+  pointer-events: none;
+  box-sizing: border-box;
+  padding: calc(0.45rem + env(safe-area-inset-top, 0px)) max(0.75rem, env(safe-area-inset-right, 0px)) 0.45rem max(0.75rem, env(safe-area-inset-left, 0px));
+  background: var(--ac-state-warning-bg, #fdf2d9);
+  color: var(--ac-state-warning, #8a5a00);
+  border-bottom: 1px solid var(--ac-border);
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.ac-topbar {
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
+  padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
+}
+
+.ac-mobile-nav {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+.ac-wb-nav {
+  display: flex;
+  gap: 0.35rem;
+  align-items: center;
+  margin: 0.65rem 0 0.35rem;
+  padding: 0.3rem;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  border: 1px solid var(--ac-border);
+  border-radius: 10px;
+  background: var(--ac-surface);
+  position: sticky;
+  top: var(--ac-topbar-height, 64px);
+  z-index: 20;
+}
+
+.ac-wb-nav[hidden] { display: none; }
+
+.ac-wb-nav-item {
+  flex: 0 0 auto;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0.35rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ac-text-muted);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ac-wb-nav-item:hover { background: var(--ac-surface-2); color: var(--ac-text); }
+.ac-wb-nav-item:focus-visible { outline: 2px solid var(--ac-focus); outline-offset: 2px; }
+.ac-wb-nav-item[aria-current="true"],
+.ac-wb-nav-item[data-active="true"] {
+  background: var(--ac-accent-soft, var(--ac-surface-3));
+  color: var(--ac-text);
+  border-color: var(--ac-accent);
+}
+
+.ac-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: calc(4.5rem + env(safe-area-inset-top, 0px)) max(1rem, env(safe-area-inset-right, 0px)) 1rem max(1rem, env(safe-area-inset-left, 0px));
+}
+
+.ac-overlay[hidden] { display: none; }
+
+.ac-overlay-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(7, 12, 20, 0.55);
+}
+
+.ac-palette-panel,
+.ac-needs-dock-panel,
+.ac-shortcuts-panel {
+  position: relative;
+  z-index: 1;
+  width: min(640px, 100%);
+  max-height: min(80vh, 720px);
+  overflow: auto;
+  background: var(--ac-surface);
+  color: var(--ac-text);
+  border: 1px solid var(--ac-border-strong);
+  border-radius: 14px;
+  box-shadow: var(--ac-shadow-md);
+  padding: 0.85rem;
+}
+
+.ac-overlay-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.ac-overlay-title {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.ac-overlay-close {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.ac-palette-input {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 0.55rem;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--ac-border-strong);
+  border-radius: 10px;
+  background: var(--ac-surface-2);
+  color: var(--ac-text);
+  font: inherit;
+  font-size: 0.95rem;
+}
+
+.ac-palette-results {
+  margin-top: 0.5rem;
+  max-height: min(52vh, 460px);
+  overflow: auto;
+}
+
+.ac-palette-group-head {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ac-text-muted);
+  padding: 0.55rem 0.35rem 0.25rem;
+}
+
+.ac-palette-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  min-height: 44px;
+  padding: 0.45rem 0.6rem;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.ac-palette-item[data-active="true"],
+.ac-palette-item:hover {
+  background: var(--ac-accent-soft, var(--ac-surface-3));
+}
+
+.ac-palette-item-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ac-palette-item-label {
+  font-size: 0.9rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.ac-palette-item-sub {
+  font-size: 0.76rem;
+  color: var(--ac-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.ac-palette-item-kind {
+  flex: 0 0 auto;
+  font-size: 0.68rem;
+  color: var(--ac-text-muted);
+  border: 1px solid var(--ac-border);
+  border-radius: 999px;
+  padding: 0.1rem 0.4rem;
+}
+
+.ac-needs-dock-panel {
+  width: min(560px, 100%);
+}
+
+.ac-needs-dock-list,
+.ac-shortcuts-list {
+  list-style: none;
+  margin: 0.45rem 0;
+  padding: 0;
+}
+
+.ac-needs-dock-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem;
+  padding: 0.65rem;
+  border: 1px solid var(--ac-border);
+  border-radius: 10px;
+  margin-top: 0.5rem;
+  min-width: 0;
+}
+
+.ac-needs-dock-row-main { min-width: 0; flex: 1 1 12rem; }
+.ac-needs-dock-row-main strong { overflow-wrap: anywhere; }
+.ac-needs-dock-meta { color: var(--ac-text-muted); font-size: 0.76rem; overflow-wrap: anywhere; }
+
+.ac-overlay-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 0.75rem;
+}
+
+.ac-shortcuts-group { margin-top: 0.75rem; }
+.ac-shortcuts-group h3 { margin: 0.35rem 0; font-size: 0.85rem; color: var(--ac-text-muted); }
+
+.ac-shortcuts-row {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 44px;
+  padding: 0.35rem 0.2rem;
+  border-bottom: 1px solid var(--ac-border);
+  font-size: 0.86rem;
+}
+
+.ac-shortcuts-row:last-child { border-bottom: none; }
+
+.ac-kbd {
+  flex: 0 0 auto;
+  min-width: 3.2rem;
+  text-align: center;
+  padding: 0.2rem 0.45rem;
+  border: 1px solid var(--ac-border-strong);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: var(--ac-surface-2);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.78rem;
+  color: var(--ac-text);
+}
+
+.ac-shortcut-hint {
+  position: fixed;
+  left: 50%;
+  bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 130;
+  background: var(--ac-text);
+  color: var(--ac-surface);
+  border-radius: 999px;
+  padding: 0.45rem 0.85rem;
+  font-size: 0.8rem;
+  box-shadow: var(--ac-shadow-md);
+}
+
+.ac-shortcut-hint[hidden] { display: none; }
+
+.ac-wb-preflight {
+  border: 1px solid var(--ac-border);
+  border-radius: 10px;
+  padding: 0.75rem;
+  margin: 0.65rem 0;
+  background: var(--ac-surface-2);
+  font-size: 0.84rem;
+}
+
+.ac-wb-preflight-list {
+  margin: 0.35rem 0 0;
+  padding-left: 1.1rem;
+}
+
+.ac-wb-preflight-list li { margin: 0.25rem 0; overflow-wrap: anywhere; }
+
+/* Mobile bottom sheets + narrow/reflow support. */
+@media (max-width: 640px) {
+  .ac-overlay {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .ac-palette-panel,
+  .ac-needs-dock-panel,
+  .ac-shortcuts-panel {
+    width: 100%;
+    max-height: min(86vh, 720px);
+    border-radius: 16px 16px 0 0;
+    padding: 0.8rem max(0.8rem, env(safe-area-inset-right, 0px)) calc(0.8rem + env(safe-area-inset-bottom, 0px)) max(0.8rem, env(safe-area-inset-left, 0px));
+  }
+}
+
+@media (max-width: 400px) {
+  .ac-topbar { gap: 0.35rem; }
+  .ac-topbar .ac-icon-button { min-width: 44px; min-height: 44px; padding: 0.35rem; }
+  .ac-topbar-label { display: none; }
+  .ac-palette-panel,
+  .ac-needs-dock-panel,
+  .ac-shortcuts-panel { padding-left: max(0.65rem, env(safe-area-inset-left, 0px)); padding-right: max(0.65rem, env(safe-area-inset-right, 0px)); }
+  .ac-palette-item { flex-wrap: wrap; }
+  .ac-needs-dock-row { flex-direction: column; align-items: stretch; }
+  .ac-needs-dock-row .ac-row-actions { width: 100%; }
+  .ac-needs-dock-row .ac-row-actions .ac-button { width: 100%; min-height: 44px; }
+}
+
+/* 200% zoom / reflow: allow code/diff/pre to scroll internally; no page-wide
+   horizontal overflow from long unbroken identifiers. */
+@media (max-width: 640px), (min-resolution: 2dppx) {
+  .ac-wb-section,
+  .ac-workspace-panels,
+  .ac-stage2-panel,
+  .ac-wb-preflight,
+  .ac-needs-dock-row,
+  .ac-palette-item {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .ac-wb-section pre,
+  .ac-wb-textarea,
+  .ac-wb-mono {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  .ac-wb-section pre {
+    overflow-x: auto;
+    white-space: pre;
+  }
+}
+
+@media (max-width: 640px) {
+  /* Two-row mobile topbar: the section nav is not sticky so it cannot
+   * overlap the taller sticky topbar while scrolling. */
+  body.console-active .ac-wb-nav {
+    position: static;
+    top: auto;
+  }
+}
+
+/* ====================================================================== *
+ * Stage 5A text-first review note helper in approval detail.
+ * ====================================================================== */
+
+.ac-wb-review-note {
+  border: 1px solid var(--ac-border);
+  border-radius: 10px;
+  padding: 0.75rem;
+  margin: 0.75rem 0;
+  background: var(--ac-surface-2);
+  min-width: 0;
+}
+
+.ac-wb-review-note-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+/* #consoleRoot label sets flex-direction: row with ID specificity; keep the
+ * review-note label stacked so the textarea spans the full panel width. */
+#consoleRoot .ac-wb-review-note label.ac-wb-goal-field,
+.ac-wb-review-note .ac-wb-goal-field { display: flex; flex-direction: column; align-items: stretch; gap: 0.35rem; min-width: 0; }
+.ac-wb-review-note .ac-wb-goal-field textarea,
+.ac-wb-review-note .ac-wb-textarea { width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; min-height: 88px; }
+.ac-wb-review-files { margin-top: 0.65rem; min-width: 0; }
+.ac-wb-review-file-list { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.35rem; }
+.ac-wb-review-file {
+  min-height: 44px;
+  max-width: 100%;
+  padding: 0.35rem 0.65rem;
+  border: 1px solid var(--ac-border-strong);
+  border-radius: 8px;
+  background: var(--ac-surface);
+  color: var(--ac-text);
+  font: inherit;
+  font-size: 0.8rem;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.ac-wb-review-file:hover { background: var(--ac-surface-3, var(--ac-surface-2)); }
+.ac-wb-review-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; margin-top: 0.55rem; min-width: 0; }
+.ac-wb-review-line select,
+.ac-wb-review-line input { min-height: 44px; min-width: 0; flex: 1 1 10rem; max-width: 100%; }
+.ac-wb-review-line .ac-button { min-height: 44px; }
+.ac-wb-review-refs-block { margin-top: 0.55rem; min-width: 0; }
+.ac-wb-review-refs { list-style: none; margin: 0.35rem 0 0; padding: 0; }
+.ac-wb-review-ref {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0.2rem 0.35rem;
+  border: 1px solid var(--ac-border);
+  border-radius: 8px;
+  margin-top: 0.3rem;
+  background: var(--ac-surface);
+}
+.ac-wb-review-ref-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; font-size: 0.8rem; }
+.ac-wb-review-ref-remove {
+  flex: 0 0 auto;
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid var(--ac-border);
+  border-radius: 8px;
+  background: var(--ac-surface-2);
+  color: var(--ac-text);
+  font: inherit;
+  cursor: pointer;
+}
+.ac-wb-review-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.65rem; }
+.ac-wb-review-actions .ac-button { min-height: 44px; }
+.ac-wb-review-error[hidden] { display: none; }
+.ac-wb-review-status:empty { display: none; }
+.ac-wb-review-status { margin: 0.35rem 0 0; }
+
+@media (max-width: 640px) {
+  .ac-wb-review-actions .ac-button { flex: 1 1 100%; justify-content: center; }
+  .ac-wb-review-line select,
+  .ac-wb-review-line input { flex: 1 1 100%; }
+  .ac-wb-review-line .ac-button { flex: 1 1 100%; justify-content: center; }
+}
+
+/* Stage 5A P2-2: Needs-you main section queue-unavailable block (same visual
+ * language as .ac-error-box; keeps Retry visible and 44px at narrow widths). */
+.ac-needs-error {
+  margin: 0.6rem 0;
+}
+.ac-needs-error .ac-button {
+  min-height: 44px;
+}

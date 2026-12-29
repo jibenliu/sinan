@@ -1,0 +1,248 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentconsistency.local/contracts/acceptance/v1/boundary.schema.json",
+  "title": "A-1 confirmed example with a replaceable verification method",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["requirement", "context", "goal", "contract", "effectivePolicy", "methodProposal"],
+  "properties": {
+    "requirement": {"type": "string", "minLength": 1, "maxLength": 2048, "pattern": "\\S"},
+    "context": {"$ref": "#/$defs/context"},
+    "goal": {"$ref": "https://agentconsistency.local/contracts/policy/v1/goal.schema.json"},
+    "contract": {"$ref": "#/$defs/contract"},
+    "effectivePolicy": {"$ref": "#/$defs/effectivePolicy"},
+    "methodProposal": {"$ref": "#/$defs/methodProposal"}
+  },
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9._-]{0,63}$"},
+    "versionedRef": {"type": "string", "maxLength": 128, "pattern": "^[A-Za-z][A-Za-z0-9._:-]*@[1-9][0-9]*$"},
+    "context": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["projectId", "nodeId", "harness", "goalVersion", "contextRef", "projectFacts"],
+      "properties": {
+        "projectId": {"$ref": "#/$defs/id"},
+        "nodeId": {"$ref": "#/$defs/id"},
+        "harness": {"enum": ["codex", "claude"]},
+        "goalVersion": {"$ref": "#/$defs/id"},
+        "contextRef": {"type": "string", "minLength": 1, "maxLength": 2048, "pattern": "\\S"},
+        "projectFacts": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 128,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["ref", "fact"],
+            "properties": {
+              "ref": {"$ref": "#/$defs/versionedRef"},
+              "fact": {"type": "string", "minLength": 1, "maxLength": 2048, "pattern": "\\S"}
+            }
+          }
+        }
+      }
+    },
+    "effectivePolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "policyVersion",
+        "makerChecker",
+        "requiredApprovals",
+        "allowAutoFinal",
+        "allowAutoRework",
+        "maxReworks",
+        "maxReverifies",
+        "allowedActions",
+        "budget"
+      ],
+      "properties": {
+        "policyVersion": {"$ref": "#/$defs/versionedRef"},
+        "makerChecker": {"type": "boolean"},
+        "requiredApprovals": {"type": "integer", "minimum": 1, "maximum": 16},
+        "allowAutoFinal": {"const": false},
+        "allowAutoRework": {"type": "boolean"},
+        "maxReworks": {"type": "integer", "minimum": 0, "maximum": 3},
+        "maxReverifies": {"type": "integer", "minimum": 0, "maximum": 1},
+        "allowedActions": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {"$ref": "#/$defs/versionedRef"},
+          "uniqueItems": true
+        },
+        "budget": {"$ref": "#/$defs/cost"}
+      }
+    },
+    "cost": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["toolCalls", "durationMs", "modelCostMicros"],
+      "properties": {
+        "toolCalls": {"type": "integer", "minimum": 1, "maximum": 10000000},
+        "durationMs": {"type": "integer", "minimum": 1, "maximum": 10000000},
+        "modelCostMicros": {"type": "integer", "minimum": 0, "maximum": 10000000}
+      }
+    },
+    "contract": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "requirementRef", "catalogVersion", "criteria", "reviewQuestions", "assumptions"],
+      "properties": {
+        "schemaVersion": {"const": "acceptance/v1"},
+        "requirementRef": {"type": "string", "minLength": 1, "maxLength": 2048, "pattern": "\\S"},
+        "catalogVersion": {"$ref": "#/$defs/versionedRef"},
+        "criteria": {"type": "array", "minItems": 1, "maxItems": 32, "items": {"$ref": "#/$defs/criterion"}},
+        "reviewQuestions": {
+          "type": "array",
+          "minItems": 0,
+          "maxItems": 32,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "sourceRef", "text", "requiresHuman"],
+            "properties": {
+              "id": {"$ref": "#/$defs/id"},
+              "sourceRef": {"type": "string", "minLength": 1, "maxLength": 2048, "pattern": "\\S"},
+              "text": {"type": "string", "minLength": 1, "maxLength": 2048, "pattern": "\\S"},
+              "requiresHuman": {"type": "boolean"}
+            }
+          }
+        },
+        "assumptions": {"const": []}
+      }
+    },
+    "criterion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "description", "source", "sourceRef", "required", "objective", "checks"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "description": {"type": "string", "minLength": 1, "maxLength": 2048, "pattern": "\\S"},
+        "source": {"enum": ["USER_REQUIREMENT", "PROJECT_POLICY", "SYSTEM_DEFAULT", "AGENT_SUGGESTION"]},
+        "sourceRef": {"type": "string", "minLength": 1, "maxLength": 2048, "pattern": "\\S"},
+        "required": {"const": true},
+        "objective": {"enum": ["FEATURE", "BUGFIX", "PRESERVE"]},
+        "checks": {"type": "array", "minItems": 1, "maxItems": 16, "items": {"$ref": "#/$defs/check"}}
+      }
+    },
+    "check": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "probeRef",
+        "comparatorRef",
+        "inputs",
+        "expectedSourceRef",
+        "expected",
+        "requiredEvidence",
+        "minimumEvidence",
+        "selfCheckRef"
+      ],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "probeRef": {"$ref": "#/$defs/versionedRef"},
+        "comparatorRef": {"$ref": "#/$defs/versionedRef"},
+        "inputs": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["fixture", "trials"],
+          "properties": {
+            "fixture": {"$ref": "#/$defs/versionedRef"},
+            "trials": {"type": "integer", "minimum": 1, "maximum": 128}
+          }
+        },
+        "expectedSourceRef": {"$ref": "#/$defs/versionedRef"},
+        "expected": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["allMatch"],
+              "properties": {"allMatch": {"const": true}}
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["starts", "stops"],
+              "properties": {"starts": {"const": true}, "stops": {"const": true}}
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["orderedIds"],
+              "properties": {
+                "orderedIds": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 64,
+                  "items": {"$ref": "#/$defs/id"},
+                  "uniqueItems": true
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["counts"],
+              "properties": {
+                "counts": {
+                  "type": "object",
+                  "propertyNames": {"$ref": "#/$defs/id"},
+                  "minProperties": 1,
+                  "maxProperties": 128,
+                  "additionalProperties": {"type": "integer", "minimum": 1, "maximum": 10000000}
+                }
+              }
+            }
+          ]
+        },
+        "requiredEvidence": {"type": "array", "minItems": 1, "maxItems": 64, "items": {"$ref": "#/$defs/id"}, "uniqueItems": true},
+        "minimumEvidence": {"const": "INDEPENDENT_VERIFIER"},
+        "selfCheckRef": {"$ref": "#/$defs/versionedRef"}
+      }
+    },
+    "methodProposal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["origin", "steps", "bindings", "expectedCost", "reason"],
+      "properties": {
+        "origin": {"enum": ["TEMPLATE", "PROJECT_TEST", "COMPOSED", "EXPERIENCE"]},
+        "steps": {"type": "array", "minItems": 1, "maxItems": 128, "items": {"$ref": "#/$defs/step"}},
+        "bindings": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 128,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["checkId", "instanceId", "outputRef"],
+            "properties": {
+              "checkId": {"$ref": "#/$defs/id"},
+              "instanceId": {"$ref": "#/$defs/id"},
+              "outputRef": {"$ref": "#/$defs/id"}
+            }
+          }
+        },
+        "expectedCost": {"$ref": "#/$defs/cost"},
+        "reason": {"type": "string", "minLength": 1, "maxLength": 2048, "pattern": "\\S"}
+      }
+    },
+    "step": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "actionRef", "inputRef", "outputType", "successSignal", "timeoutMs", "maxCalls", "fallbacks"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "actionRef": {"$ref": "#/$defs/versionedRef"},
+        "inputRef": {"$ref": "#/$defs/id"},
+        "outputType": {"$ref": "#/$defs/id"},
+        "successSignal": {"$ref": "#/$defs/id"},
+        "timeoutMs": {"type": "integer", "minimum": 1, "maximum": 60000},
+        "maxCalls": {"type": "integer", "minimum": 1, "maximum": 100},
+        "fallbacks": {"type": "array", "minItems": 0, "maxItems": 64, "items": {"$ref": "#/$defs/id"}, "uniqueItems": true}
+      }
+    }
+  }
+}

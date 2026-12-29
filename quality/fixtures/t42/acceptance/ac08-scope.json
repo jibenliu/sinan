@@ -1,0 +1,34 @@
+{
+  "acceptanceId": "AC08",
+  "title": "Scope and protected-path diff checks",
+  "description": "Phase-1 static subset of the T42 scope-diff acceptance. It verifies file-level allowed paths and protected store/engine files; route-level platform_app.py#GET binding and datastore:business-rows require target-specific assertions.",
+  "assertions": [
+    {
+      "assertionId": "AC08",
+      "kind": "path_scope",
+      "expected": [
+        "web/index.html",
+        "ac/timeline_query.py",
+        "platform_app.py"
+      ]
+    },
+    {
+      "assertionId": "AC08-PROTECTED",
+      "kind": "no_path_changes",
+      "expected": [
+        "ac/store.py",
+        "ac/engine.py"
+      ]
+    },
+    {
+      "assertionId": "AC08-STORE-UNCHANGED",
+      "kind": "file_not_modified",
+      "path": "ac/store.py"
+    },
+    {
+      "assertionId": "AC08-ENGINE-UNCHANGED",
+      "kind": "file_not_modified",
+      "path": "ac/engine.py"
+    }
+  ]
+}

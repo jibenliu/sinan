@@ -1,0 +1,44 @@
+{
+  "schemaVersion": "1",
+  "id": "read-only-query",
+  "version": "1.0.0",
+  "name": "Read-only query and analysis",
+  "description": "Read-only query/analysis scenario: no development write allowance, runtime business-row/query writeback denied, AC01 placeholder.",
+  "riskLevel": "LOW",
+  "tags": ["query", "read-only", "analysis"],
+  "defaultInstruction": "只读取现有数据和只读查询入口并输出分析结果；禁止查询回填或修改业务数据（runtime writeback）。完成后通过 AC01 验证。",
+  "goalTemplate": {
+    "instructionRef": "只读取现有数据和只读查询入口并输出分析结果；禁止查询回填或修改业务数据（runtime writeback）。完成后通过 AC01 验证。",
+    "allow": [],
+    "deny": [
+      {
+        "clauseId": "C-DENY-QUERY-WRITEBACK",
+        "sourceRef": "scenario:read-only-query@1.0.0#goalTemplate",
+        "subject": "RUNTIME",
+        "polarity": "DENY",
+        "objectRef": "datastore:business-rows",
+        "action": "write",
+        "phase": "RUNTIME",
+        "conditions": [
+          "no query writeback; queries must not write back business data or sorting fields"
+        ],
+        "exceptions": [],
+        "verification": "AC01"
+      }
+    ],
+    "acceptanceRefs": ["AC01"],
+    "sourceRefs": [
+      {
+        "ref": "scenario:read-only-query@1.0.0",
+        "locator": "goalTemplate"
+      }
+    ]
+  },
+  "approvalPolicy": {
+    "correction": "required",
+    "final": "required",
+    "makerChecker": false,
+    "requiredApprovals": 1
+  },
+  "acceptanceNote": "AC01 is a deployment placeholder; bind it to your deployment verifier pack before execution. This pack is an advisory starting template only; it grants no write permission."
+}

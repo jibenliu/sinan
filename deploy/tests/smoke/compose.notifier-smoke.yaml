@@ -1,0 +1,32 @@
+# Test-only local webhook receiver for deploy/tests/smoke/run_notifier_smoke.py.
+# Never loaded by the production compose.yaml, validate.sh or default smoke.
+# The notifier sends to http://notify-receiver:8099/hook over the shared
+# backend/notify-egress networks; the receiver writes received requests under
+# the disposable smoke directory for assertions.
+services:
+  notify-receiver:
+    image: ${AC_COORDINATOR_IMAGE:-agentconsistency/coordinator:1.0.0-pilot}
+    entrypoint: ["python", "/notify_receiver.py"]
+    user: "10001:10001"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=8m,mode=1777
+    volumes:
+      - ${AC_NOTIFY_RECEIVER_SCRIPT:?set AC_NOTIFY_RECEIVER_SCRIPT}:/notify_receiver.py:ro
+      - ${AC_NOTIFY_RECEIVER_DIR:?set AC_NOTIFY_RECEIVER_DIR}:/out
+    environment:
+      AC_RECEIVER_PORT: "8099"
+      AC_RECEIVER_OUT: /out/received.jsonl
+    networks:
+      - backend
+      - notify-egress
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8099/health', timeout=2).status == 200 else 1)"]
+      interval: 1s
+      timeout: 2s
+      retries: 15
+      start_period: 2s

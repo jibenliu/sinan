@@ -1,0 +1,17 @@
+# The three deployment images share the repository root as their build context.
+**
+!clients/**
+!services/**
+!node/**
+!contracts/sop/**
+!contracts/acceptance/v1/boundary.schema.json
+!contracts/policy/v1/goal.schema.json
+!contracts/harness/v1/capability-manifest.schema.json
+!contracts/delivery_profiles/**
+!deploy/coordinator/entrypoint.py
+!deploy/node/entrypoint.sh
+!deploy/node/healthcheck.py
+**/tests
+**/__pycache__
+**/*.pyc
+**/*.md

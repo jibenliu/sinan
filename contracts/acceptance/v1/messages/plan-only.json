@@ -1,0 +1,136 @@
+{
+  "operation": "POST /v1/acceptance/preview",
+  "request": {
+    "projectId": "P9",
+    "nodeId": "N3",
+    "harness": "codex",
+    "requirementRef": "req:paid-export:1",
+    "contextRef": "ctx:paid-export:2",
+    "requestedPolicy": {"allowAutoFinal": false, "allowAutoRework": false, "maxReworks": 0}
+  },
+  "status": 200,
+  "response": {
+    "previewState": "PLAN_ONLY",
+    "contextRef": "ctx:paid-export:2",
+    "projectFacts": [{"fact": "可以下载 CSV，节点暂时无法解析文件。", "ref": "paid-export.facts@2"}],
+    "methodProposal": {
+      "origin": "COMPOSED",
+      "steps": [
+        {
+          "id": "open",
+          "actionRef": "browser.open@1",
+          "inputRef": "subject",
+          "outputType": "page",
+          "successSignal": "ready",
+          "timeoutMs": 5000,
+          "maxCalls": 1,
+          "fallbacks": ["role", "stableId"]
+        },
+        {
+          "id": "filter",
+          "actionRef": "browser.filter@1",
+          "inputRef": "open",
+          "outputType": "filtered",
+          "successSignal": "applied",
+          "timeoutMs": 5000,
+          "maxCalls": 1,
+          "fallbacks": ["role", "stableId"]
+        },
+        {
+          "id": "pages",
+          "actionRef": "browser.pages@1",
+          "inputRef": "filter",
+          "outputType": "pageSet",
+          "successSignal": "allPages",
+          "timeoutMs": 5000,
+          "maxCalls": 1,
+          "fallbacks": ["nextButton", "pageNumber"]
+        },
+        {
+          "id": "download",
+          "actionRef": "browser.download@1",
+          "inputRef": "pages",
+          "outputType": "fileSet",
+          "successSignal": "downloaded",
+          "timeoutMs": 5000,
+          "maxCalls": 1,
+          "fallbacks": ["completionEvent"]
+        },
+        {
+          "id": "parseCsv",
+          "actionRef": "file.parseCsv@1",
+          "inputRef": "download",
+          "outputType": "rowSet",
+          "successSignal": "parsed",
+          "timeoutMs": 5000,
+          "maxCalls": 1,
+          "fallbacks": []
+        }
+      ],
+      "bindings": [{"checkId": "orders.complete", "instanceId": "trial-1", "outputRef": "parseCsv"}],
+      "expectedCost": {"toolCalls": 14, "durationMs": 70000, "modelCostMicros": 0},
+      "reason": "从固定夹具读取期望，筛选并遍历两页，各下载一次，再解析并逐 ID 比较出现次数。"
+    },
+    "contract": {
+      "assumptions": [],
+      "catalogVersion": "demo@1",
+      "criteria": [
+        {
+          "checks": [
+            {
+              "comparatorRef": "ids.multiset@1",
+              "expected": {"counts": {"O1": 1, "O3": 1, "O4": 1}},
+              "expectedSourceRef": "paidRows@1",
+              "id": "orders.complete",
+              "inputs": {"fixture": "orders@1", "trials": 1},
+              "minimumEvidence": "INDEPENDENT_VERIFIER",
+              "probeRef": "compose@1",
+              "requiredEvidence": [
+                "interaction",
+                "filterState",
+                "pageTrail",
+                "downloadEvent",
+                "artifactDigest",
+                "rows",
+                "parserReport"
+              ],
+              "selfCheckRef": "equalCountMissingId@1"
+            }
+          ],
+          "description": "全部页面的已付款订单逐个匹配且不重复",
+          "id": "AC-EXPORT",
+          "objective": "FEATURE",
+          "required": true,
+          "source": "USER_REQUIREMENT",
+          "sourceRef": "req:paid-export:1#p1"
+        }
+      ],
+      "requirementRef": "req:paid-export:1",
+      "reviewQuestions": [],
+      "schemaVersion": "acceptance/v1"
+    },
+    "coverage": [],
+    "unresolved": [{"stepId": "parseCsv", "actionRef": "file.parseCsv@1", "code": "CAPABILITY_UNAVAILABLE"}],
+    "effectivePolicy": {
+      "allowAutoFinal": false,
+      "allowAutoRework": false,
+      "allowedActions": [
+        "browser.open@1",
+        "browser.filter@1",
+        "browser.pages@1",
+        "browser.download@1",
+        "file.parseCsv@1",
+        "browser.menu@1",
+        "http.get@1"
+      ],
+      "budget": {"durationMs": 300000, "modelCostMicros": 0, "toolCalls": 40},
+      "makerChecker": true,
+      "maxReverifies": 0,
+      "maxReworks": 0,
+      "policyVersion": "local@1",
+      "requiredApprovals": 1
+    },
+    "previewDigest": "sha256:ebbdea01f2d1ccdd3b173c716aec865ac08584bcfd9d7bcc47100692b0e25f89",
+    "canCreate": false
+  }
+}

@@ -1,0 +1,190 @@
+{
+  "schemaVersion": "1",
+  "harness": "claude",
+  "adapter": {
+    "id": "sinan.claude-code-cli",
+    "name": "Claude Code CLI adapter",
+    "version": "1.0.0",
+    "entrypoint": "node.adapters.claude.harness:ClaudeCliHarnessAdapter",
+    "transport": "claude-cli-stream-json",
+    "packaging": "in-tree"
+  },
+  "capabilities": {
+    "steer": "unsupported",
+    "cancel": "native",
+    "writeBoundary": "guard-only",
+    "hooks": false,
+    "nativeApproval": "none",
+    "resume": "none",
+    "toolEvents": false,
+    "streaming": false,
+    "usage": false
+  },
+  "testedVersions": [
+    {
+      "component": "claude-code",
+      "version": "2.1.355",
+      "evidence": "node/README.md#run-tests",
+      "notes": "Recorded local node opt-in real-model evidence and adapter/flow coverage for this build."
+    },
+    {
+      "component": "claude-code",
+      "version": "2.1.356",
+      "evidence": "docs/adapters.md#claude-steering",
+      "notes": "Steer feasibility probe: second mid-turn stdin message was queued and ran as a separate follow-up turn; active turn was not steered."
+    },
+    {
+      "component": "claude-code",
+      "version": "2.1.358",
+      "evidence": "docs/adapters.md#client-cancellation",
+      "notes": "A real client and adapter interrupted an active turn. Deployed Claude cancellation needs validation on the target host."
+    }
+  ],
+  "platforms": [
+    {
+      "os": "macOS",
+      "support": "tested",
+      "notes": "Local Claude CLI adapter/flow tests and the steer feasibility probe; no OS sandbox, boundary is acceptEdits + the ExecutionGuard.",
+      "evidence": "node/README.md#run-tests"
+    },
+    {
+      "os": "Linux",
+      "support": "tested",
+      "notes": "Recorded real-model smoke in the unmodified production node-runner container (19 checks, acceptEdits + guard + audit); no OS sandbox.",
+      "evidence": "deploy/README.md"
+    },
+    {
+      "os": "Windows",
+      "support": "unverified",
+      "notes": "Native Windows/WSL behavior, permission semantics and hook protocols were not tested."
+    }
+  ],
+  "evidence": {
+    "reviewedAt": "2026-12-25",
+    "matrix": "docs/adapters.md",
+    "capabilities": {
+      "steer": {
+        "provenance": [
+          "C",
+          "T",
+          "R"
+        ],
+        "refs": [
+          "docs/adapters.md#claude-steering",
+          "node/tests/test_claude_steer_capability.py",
+          "node/tests/test_codex_steer_protocol.py"
+        ],
+        "note": "UNSUPPORTED by design: the CLI has no expected-turn-targeted input; real probe on 2.1.356 showed mid-turn input queued (command_lifecycle=queued) and executed as a later turn. The node never auto-injects a follow-up turn."
+      },
+      "cancel": {
+        "provenance": [
+          "C",
+          "T",
+          "R",
+          "E",
+          "U"
+        ],
+        "refs": [
+          "node/README.md#p4-control-commands-native-cancellation-and-degraded-receipts",
+          "node/tests/test_claude_cancel_protocol.py",
+          "node/tests/test_native_cancellation.py",
+          "docs/adapters.md#client-cancellation",
+          "docs/adapters.md#coordinator-cancellation",
+          "docs/adapters.md#deployed-cancellation"
+        ],
+        "note": "A real client and adapter interrupted a running turn. Local integration covered CANCEL_RUN. Deployed Claude cancellation needs validation on the target host. Other controls, correction turns, retry, degraded execution and expiry remain unverified."
+      },
+      "writeBoundary": {
+        "provenance": [
+          "C",
+          "T",
+          "R",
+          "E"
+        ],
+        "refs": [
+          "node/README.md#hard-execution-boundary",
+          "deploy/README.md#real-model-turn-smoke-opt-in-codex-claude-and-host-node-codex",
+          "node/tests/test_execution_guard.py"
+        ],
+        "note": "No native OS sandbox in this adapter configuration; acceptEdits + same-user ExecutionGuard host boundary. The production container posture was validated in the recorded 19-check real smoke."
+      },
+      "hooks": {
+        "provenance": [
+          "C",
+          "E"
+        ],
+        "refs": [
+          "node/README.md#hard-execution-boundary",
+          "node/adapters/claude/client.py"
+        ],
+        "note": "No PreToolUse hook or per-tool hook integration is installed; permission prompts are disabled."
+      },
+      "nativeApproval": {
+        "provenance": [
+          "C",
+          "E"
+        ],
+        "refs": [
+          "node/README.md#claude-code-cli-adapter",
+          "node/adapters/claude/client.py"
+        ],
+        "note": "Claude runs with --permission-prompts none and pre-declared permission modes; there is no native approval UI or per-tool approve path."
+      },
+      "resume": {
+        "provenance": [
+          "C",
+          "T"
+        ],
+        "refs": [
+          "node/README.md#claude-code-cli-adapter",
+          "node/adapters/claude/harness.py",
+          "node/adapters/claude/client.py"
+        ],
+        "note": "In-memory client per run only; ClaudeCliClient has --resume/resume_session_id plumbing but the harness does not persist or wire it. After a restart a non-START_RUN turn returns UNKNOWN (resume required)."
+      },
+      "toolEvents": {
+        "provenance": [
+          "C",
+          "U"
+        ],
+        "refs": [
+          "contracts/events/v1/action.schema.json",
+          "node/core/application/runtime.py"
+        ],
+        "note": "U: action.schema.json defines tool-call records but no node adapter emits callId/action events; E1 CommandExecuted is command-level only."
+      },
+      "streaming": {
+        "provenance": [
+          "C"
+        ],
+        "refs": [
+          "node/adapters/claude/harness.py",
+          "node/adapters/claude/client.py",
+          "node/README.md#claude-code-cli-adapter"
+        ],
+        "note": "The CLI's stream-json internals are read while waiting for the terminal result; --include-partial-messages is not passed and no deltas reach clients."
+      },
+      "usage": {
+        "provenance": [
+          "C",
+          "U"
+        ],
+        "refs": [
+          "node/adapters/claude/harness.py",
+          "node/core/application/context.py"
+        ],
+        "note": "U: no token usage, cost or rate-limit accounting is extracted; the context budget is a local input-size guard with a conservative byte-based estimate."
+      }
+    }
+  },
+  "limitations": [
+    "Soft steer is UNSUPPORTED on Claude: the CLI queues mid-turn stdin as a later, unbound turn; we never emulate steer by injecting a follow-up turn.",
+    "No native OS sandbox: the write boundary is cross-platform acceptEdits plus the same-user ExecutionGuard; outside-workspace tool effects are not isolated by the node.",
+    "Durable session resume is not wired; a runner restart loses the in-memory process/session and a non-START_RUN turn returns UNKNOWN.",
+    "No native hooks or per-tool approval UI; --permission-prompts none and pre-declared permission modes are used.",
+    "No per-tool action/call event stream, no partial streaming to clients, and no token/cost/rate-limit usage accounting.",
+    "Real in-flight cancellation was checked on the client, adapter and local end-to-end CANCEL_RUN path. Deployed Claude cancellation, REQUEST_STOP, cancellation during correction, retries, degraded receipts and lease expiry are not verified.",
+    "Windows/WSL behavior is unverified; the probe on 2026-12-25 observed Claude CLI 2.1.358, but the steer decision remains based on 2.1.356; 2.1.358 has the real in-flight cancel probe only."
+  ],
+  "notes": "Claude declares native SIGINT cancellation, guard-only write boundary (no native OS sandbox), no steer, no durable resume, no hooks/native approval/tool events/streaming/usage. Real client+adapter cancel and host-local in-process P4 CANCEL_RUN E2E are recorded (2026-12-25); deployed-stack/REQUEST_STOP/active-CORRECT/retry variants remain U. Provenance: C=code/readme, T=default tests, R=recorded real CLI/model, E=recorded evidence/report, U=unverified."
+}

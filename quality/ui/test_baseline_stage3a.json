@@ -1,0 +1,102 @@
+{
+  "schemaVersion": "1",
+  "stage": "3A",
+  "task": "task-139 (Stage 3A reviewer remediation + recapture; builds on task-136)",
+  "recordedAt": "2026-12-24T15:00:00Z",
+  "baseStage2": {
+    "source": "docs/planning/AgentConsistency-1.0/evidence/ui/stage3a/base-stage2.json",
+    "acceptedByLead": "lead message 2026-12-24: Stage 2 accepted/frozen",
+    "evidenceHashes": {
+      "checks": "2e103074f43e1dd993de9986f652b8036dc188ff6384c96d6075a7c99c4cf7cb",
+      "report": "3177011ea03bc575b1998c9f0fde42eff5a08aab8b0f823bf12862e9df877bf1",
+      "manifest": "a162a25ce6c3fc3d5f564819e948226e3aa48b4fb3b565eb035fee336bd0bf30",
+      "capabilityMatrix": "e2377be1110e2a6d3477968b9905f45e22f00838d93d2a1b1fedbcd120c882aa",
+      "deferrals": "1b39759622c85cbadb484fdfd3ecf199b9198c2bcd314dc55ea64f2b591c1370",
+      "testBaseline": "e6335b1dabe8d7f4c6c0847a33e28605b0b9ef3fdea13988a0a25240d572fe14"
+    },
+    "product": {
+      "head": "1726b38e3c16bb8a5b3c2bf37ae831e5a2389297",
+      "indexTree": "06b8d002960a2932dfeb7463860db60db25b49c2",
+      "webHashTree": "4bb51dc8a7015e5125e53dc313a039ee062082bbfadf22db951be0068e26f1ef",
+      "webAreaDigest": "dcb5a51958865206a87a805b028114293837a189dae046834db83600c20668e4",
+      "coordinatorHashTree": "d7aeede67d265cba7b856f43fedb66959878ad7fbd48b314587501fb9889da11",
+      "coordinatorAreaDigest": "4847fd36a7c4a3de73afb5deb9e57fd691428923c8d6867a67cdb3f35b827705"
+    },
+    "counts": {
+      "web_tests": 88,
+      "dom_tests": 84,
+      "stage2_behavior_tests": 16,
+      "sw_tests": 7,
+      "console_tests": 10,
+      "wizard_tests": 16,
+      "deploy_assets_tests": 50,
+      "deploy_full_tests": 103,
+      "smoke_checks": 144,
+      "validate_checks": 21,
+      "full_python_discover": {
+        "passed": 780,
+        "skipped": 7
+      },
+      "stage2_browser_checks": 18,
+      "stage2_layout_views": 45,
+      "stage2_axe_runs": 25,
+      "stage2_screenshots": 108,
+      "stage1_frozen_checks": 38
+    }
+  },
+  "candidateStage3A": {
+    "web": {
+      "tests": 91,
+      "digest": "767789125778fd3526eb9bd7d850cc6e67890ee0c54a8fe250be8252838d643a",
+      "files": 34,
+      "bytes": 3327350,
+      "notes": "frozen task-135/138 tree (re-frozen after task-138 review fixes: approval-detail error retention + post-refresh notice, Hold gating, maker-checker copy, zh Q6/handoff, header note, empty legacy-controls wrapper, handoff missing fields; final zh header wording \"旧版控制\"); last edit 22:53:21; no committed browser script in clients/web (pure/static/unit only)"
+    },
+    "workbench_tests": 14,
+    "dom_tests": 84,
+    "stage2_behavior_tests": 16,
+    "sw_tests": 7,
+    "console_tests": 10,
+    "wizard_tests": 16,
+    "deploy_assets_tests": 50,
+    "deploy_full_tests": 103,
+    "demo_tests": 55,
+    "t42_golden_tests": 48,
+    "full_python_discover": {
+      "passed": 783,
+      "skipped": 7,
+      "source": "web-dev on frozen tree 76778912; ops confirmed 783 OK / 7 skip on final tree"
+    },
+    "stage3a_fixture_tasks": 23,
+    "stage3a_browser_checks": 20,
+    "stage3a_layout_views": 72,
+    "stage3a_axe_runs": 39,
+    "stage3a_screenshots": 162,
+    "stage3a_screens": 18,
+    "stage3a_full_page_screens": 14,
+    "stage3a_viewport_section_screens": 4,
+    "stage1_regression": {
+      "command": "node quality/ui/run_checks.mjs --out docs/planning/AgentConsistency-1.0/evidence/ui/stage3a/regression/stage1-checks-on-stage3a-tree.json",
+      "passed": 38,
+      "total": 38,
+      "failed": 0,
+      "notes": "legacy-specific assertions target ?legacy=1 (A09 legacy preview/choices, A14 legacy approval focus); native assertions target workbench (A02/A10/A12); 38/38 semantic coverage kept"
+    },
+    "stage2_regression": {
+      "command": "node quality/ui/run_stage2_checks.mjs --out docs/planning/AgentConsistency-1.0/evidence/ui/stage3a/regression/stage2-checks-on-stage3a-tree.json",
+      "passed": 18,
+      "total": 18,
+      "failed": 0,
+      "notes": "SOP/evidence panels, approvals, CONFLICT/invalidated states, i18n/unknown eligibility, 5s refresh, pending Review, delayed-Q9 race and read-only checks run in native workspace; migrated legacy read cards hidden; empty legacy-controls wrapper hidden for DONE/QUEUED (B01/B04 adapted to task-138), legacy control cards retained where applicable"
+    },
+    "smoke_checks": null,
+    "validate_checks": null,
+    "notes": [
+      "Task-139 reviewer remediation: B13 expanded (initial 503 → Retry while 503 persists → recover; failed row-select → recover; post-decision refresh failure keeps decision notice + detail error/Retry then recovers); B01/B06 Hold gating (RUNNING-only, secondary, no invalid primary; HOLDING keeps notice); B14 P2 checks (maker-checker copy/merged self warning, zh Q6/handoff localization + booleans, header/legacy notes, empty wrapper hidden, handoff missing fields —); evidence wording/dedupe/carry-over corrected.",
+      "Smoke/validate not rerun for Stage 3A (clients/web-only; no deploy/backend/Caddy change); Stage 1/2 auth-stub smoke (144/0) and validate (21/0) remain the reference.",
+      "OIDC/Keycloak live smoke and real-model smoke not rerun.",
+      "Stage 3A changes are working-tree/untracked on top of Stage 2 accepted index tree 06b8d002 at HEAD 1726b38; no agent commit.",
+      "Stage 1/2 accepted evidence files (117 Stage 2 + 159 Stage 1) verified unchanged by base snapshot; regression outputs stored under evidence/ui/stage3a/regression/."
+    ]
+  }
+}

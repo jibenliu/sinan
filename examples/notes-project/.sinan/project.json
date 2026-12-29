@@ -1,0 +1,9 @@
+{
+  "schemaVersion": "1",
+  "source": "..",
+  "workspace": {
+    "defaultMode": "auto",
+    "allowedModes": ["isolated_copy"]
+  },
+  "assertionPacks": ["../acceptance/ac01.json"]
+}

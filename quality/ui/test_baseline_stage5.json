@@ -1,0 +1,137 @@
+{
+  "schemaVersion": "1",
+  "task": "task-150 (Stage 5A ops/evidence + Stage 4 P2 evidence sync)",
+  "baseStage4": {
+    "web": {
+      "digest": "d73e2f27cd3219a1334bff573bec53e33899c8ff4f35e356c85ab40bf07dc94c",
+      "files": 38,
+      "bytes": 3737230,
+      "frozen": "2026-12-25 02:06:40/02:06:45"
+    },
+    "evidence": {
+      "report": "3102f60b20c499fd2ad078cccde15995b68529067ead4a201a9243fe50a256ac",
+      "manifest": "f170cca85d5270037626a46ac3c34d83c5b2274e7f0440007e9d39d2ea401ceb",
+      "checks": "d6a78efcf31f6cc7295ec2bc0358cef03b4aa1c5608b639f67d140202ca136ce",
+      "capability": "d35e6fb9da005adb180325450e5a863769dd14dbef26f654d15d047037d29022",
+      "deferrals": "e6010f66537341add2a0bb02ba961e0388138d1eb2527be6eaab18dfe4fa7ddc",
+      "testBaseline": "6f9238620b7151c85d0b31dc7eec8841892f50b792529bbf02153f0492ffd568",
+      "base": "39fd6bb2594b6e226472cb6a7d28e893bcc77b7c20df3c050d72ba6ff1dbea2f",
+      "snapshot": "ffdf2e69453c6c46e022fc95644775853ae2509fe11ae378d91e6ff0290b0e81",
+      "regression": {
+        "stage1": "b3ea21607fe77e8e58541c623c31ffa80a62a2e02af674cf20ae15a256776cc0",
+        "stage2": "bdbf565e764a5ba40e68b92e8657e0f8a61b6ebabdf78db7c68a7e32e9d1806e",
+        "stage3a": "937fedc69a98fccbd259b0e0fc223be2d04d81d52e4e48774d158db253e7079f",
+        "stage3b": "ccb6289450431c1f616f2516f94a6b3458e8e10872a6ce86c5fafe1930cce045"
+      },
+      "stage3bChecks": "ccb6289450431c1f616f2516f94a6b3458e8e10872a6ce86c5fafe1930cce045",
+      "stage3bIntegrityNote": "69508f216702805f43b8870c5c2d9a4e5d0369f0de49c2eefcaaae4b4102d999"
+    },
+    "counts": {
+      "stage4Checks": 15,
+      "layoutViews": 102,
+      "axeRuns": 41,
+      "axeCritical": 0,
+      "axeSerious": 0,
+      "axeModerate": 0,
+      "images": 180,
+      "uniqueImages": 180,
+      "regressions": {
+        "stage1": 38,
+        "stage2": 18,
+        "stage3a": 20,
+        "stage3b": 15
+      },
+      "webTests": 95,
+      "controlBehaviorTests": 12,
+      "swTests": 7,
+      "fullPythonDiscover": {
+        "passed": 787,
+        "skipped": 7
+      },
+      "deployAssets": 50,
+      "deployFull": 103
+    },
+    "basePreservation": {
+      "trackedStage1_2_3A_3B": 620,
+      "byteIdenticalToStage3BBase": 619,
+      "stage4EvidenceFiles": 191,
+      "stage4BaseSnapshotFiles": 812,
+      "note": "Original Stage 3B base: 620 tracked files, 619 byte-identical + one disclosed stage3b/checks.json exception (accepted 853993a5… overwritten before --out/guard; current clean 15/15 copy ccb62894…; regression copy; stage3b/INTEGRITY-NOTE.md), plus in-base stage3a/checks.json overwrite (historical 08205f47… → c05289e1…; 20/20; INTEGRITY-NOTE). Both are immutable in the accepted Stage 4 base snapshot (812 files: 159+117+172+173+191)."
+    }
+  },
+  "candidateStage5": {
+    "web": {
+      "digest": "b44bc8a066d1778f0cbc4a013b0012b91f2584c5d65649e42699c1d88c057a3d",
+      "files": 39,
+      "bytes": 3816737,
+      "notes": "Stage 5A text-first review note + Stage 4 P2 fixes (indicator Queue unavailable, modifier shortcut gating, Escape pending g, blocked preflight no-decision); frozen digest recorded by web-dev at task-149 completion.",
+      "frozen": "2026-12-25 03:08:16 (last edit 03:06:18)"
+    },
+    "counts": {
+      "webTests": 97,
+      "controlBehaviorTests": 13,
+      "reviewBehaviorTests": 11,
+      "domTests": 84,
+      "stage3bBehaviorTests": 12,
+      "workbenchTests": 14,
+      "stage2Tests": 16,
+      "swTests": 7,
+      "consoleTests": 10,
+      "wizardTests": 16,
+      "deployAssets": 50,
+      "deployFull": 103,
+      "fullPythonDiscover": {
+        "passed": 789,
+        "skipped": 7,
+        "source": "web-dev + ops confirmed on final tree b44bc8a0"
+      },
+      "stage5Checks": 15,
+      "layoutViews": 72,
+      "axeRuns": 29,
+      "axeCritical": 0,
+      "axeSerious": 0,
+      "axeModerate": 0,
+      "screenshots": 117,
+      "uniqueScreenshots": 117,
+      "regressions": {
+        "stage1": 38,
+        "stage2": 18,
+        "stage3a": 20,
+        "stage3b": 15,
+        "stage4": 15
+      },
+      "fixtureTasks": 234,
+      "fixtureCarolQueue": 16,
+      "fixturePendingApprovals": 20
+    },
+    "evidence": {
+      "baseStage4": "base-stage4.json",
+      "baseStage4Snapshot": "base-stage4-snapshot.json",
+      "regression": {
+        "stage1": "regression/stage1-checks-on-stage5-tree.json",
+        "stage2": "regression/stage2-checks-on-stage5-tree.json",
+        "stage3a": "regression/stage3a-checks-on-stage5-tree.json",
+        "stage3b": "regression/stage3b-checks-on-stage5-tree.json",
+        "stage4": "regression/stage4-checks-on-stage5-tree.json"
+      }
+    },
+    "notes": [
+      "Stage 5A scope: text-first review note in approval detail (in-memory per approval/task; not stored on server; no A3 reason/annotation persistence; decision POST body/idempotency unchanged) + Stage 4 P2 fixes (queue unavailable indicator, Ctrl/Meta/Alt shortcut gating, Escape with pending g, blocked preflight hides positive/veto and shows no-decision).",
+      "Stage 5A fixture --stage5 extends Stage 4 (233) with reviewA1 (alice-created dual-approval task held at goal v2; pending A1 CORRECTION N=2 0/2 with real preview diff for web/index.html, web/styles.css, src/app.js) = 234 tasks; carol approver-queue list 233; carol queue 16; pending approvals 20.",
+      "Stage 4 checks adapted only for the new P2 copy/behavior (P04 indicator, P05 modifier/Escape, P07 blocked preflight + unknown-kind decidable); no checks removed/skipped; rerun via --out into stage5/regression.",
+      "Stage 1/2/3A/3B/4 accepted evidence: 812 files byte-identical to base-stage4-snapshot.json (620 Stage 1/2/3A/3B with original 619+1 + in-base 3A exception, plus 191 Stage 4 evidence files). Stage 4 evidence itself untouched by Stage 5.",
+      "Carry-over resolutions from Stage 4 P2 docs: checks metadata regenerated cleanly (no post-run sync); S1/S2 provenance wording clarified (no web digest by design; S3A/S3B/S4/S5 carry digest); attachPendingApprovals bound measured/documented (existing pending-approval enrichment for loaded rows, 0 bulk/running); offline click attribution split (ops 1440 vs web-dev 390/320 probe); README/D16 resolution recorded; moderate counts reported explicitly (0/0/0); palette-sections shows 11 section items with scroll (narrow viewport shows subset at once); capture recapture history documented.",
+      "Residual web P2/pure-only notes: already_decided/no_choices preflight states covered by pure control tests; clipboard copy verified via in-page interception + forced fallback failure (real OS clipboard not exercised); steer-enabled review-note path uses route-mocked RUNNING task; appendReviewNote with empty base clips at max without ellipsis (documented; base-present path adds ellipsis) unless web fixes before freeze.",
+      "Stage 5A frozen web: b44bc8a0… (39 files, 3,816,737 B; last edit 03:06:18, frozen 03:08:16); review_behavior 11 checks; web 97; control 13.",
+      "Empty-base appendReviewNote now clips with … (fixed before freeze b44bc8a0); stage4 base evidence untouched; review_behavior 11 checks; full discover 789 OK / 7 skip confirmed.",
+      "Ops confirmed final tree b44bc8a0: deploy assets 50, deploy full 103, full discover 789 OK / 7 skipped (143.9s); regressions S1 38/38, S2 18/18, S3A 20/20, S3B 15/15, S4 15/15 via --out under evidence/ui/stage5/regression/."
+    ],
+    "fullPythonDiscover": {
+      "passed": 789,
+      "skipped": 7,
+      "source": "web-dev + ops confirmed on final tree b44bc8a0 (ops: 789 OK / 7 skipped in 143.9s)"
+    },
+    "deployAssets": 50,
+    "deployFull": 103
+  }
+}

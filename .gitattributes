@@ -1,0 +1,16 @@
+# Historical UI comparisons require a full checkout with the earlier snapshots.
+# Keep current browser checks, their fixtures and the deployment smoke tests.
+/quality/ui/audit_simplify.mjs export-ignore
+/quality/ui/capture_*.mjs export-ignore
+/quality/ui/metrics_*.mjs export-ignore
+/quality/ui/verify_*.mjs export-ignore
+/quality/ui/run_rename_checks.mjs export-ignore
+/quality/ui/run_stage[2-7]*.mjs export-ignore
+/quality/ui/run_stage8_baseline.mjs export-ignore
+/quality/ui/test_baseline_rename.json export-ignore
+/quality/ui/test_baseline_stage[2-7]*.json export-ignore
+/quality/ui/lib/*_provenance.mjs export-ignore
+/quality/ui/lib/*_screens.mjs export-ignore
+/quality/ui/lib/stage6b_nav.mjs export-ignore
+/quality/ui/stage*_probe.mjs export-ignore
+/quality/ui/lib/history.mjs export-ignore

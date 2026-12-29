@@ -1,0 +1,12 @@
+{
+  "acceptanceId": "AC01",
+  "title": "Notes project README",
+  "description": "The README exists in the working copy.",
+  "assertions": [
+    {
+      "assertionId": "AC01",
+      "kind": "file_exists",
+      "path": "README.md"
+    }
+  ]
+}

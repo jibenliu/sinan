@@ -1,0 +1,43 @@
+{
+  "acceptanceId": "AC01",
+  "title": "Task access boundary",
+  "description": "Consumes the target's evidence/t42-observation.json. Only the authorized task is visible; a cross-task cursor is rejected without leaking the other task.",
+  "assertions": [
+    {
+      "assertionId": "AC01",
+      "kind": "json_equals",
+      "path": "evidence/t42-observation.json",
+      "parameters": {
+        "pointer": "/expected/authorizedTaskIds"
+      },
+      "expected": ["F7"]
+    },
+    {
+      "assertionId": "AC01-UNAUTHORIZED",
+      "kind": "json_equals",
+      "path": "evidence/t42-observation.json",
+      "parameters": {
+        "pointer": "/expected/unauthorizedTaskIds"
+      },
+      "expected": []
+    },
+    {
+      "assertionId": "AC01-CROSS-TASK-CURSOR",
+      "kind": "json_equals",
+      "path": "evidence/t42-observation.json",
+      "parameters": {
+        "pointer": "/expected/crossTaskCursorRejected"
+      },
+      "expected": true
+    },
+    {
+      "assertionId": "AC01-CROSS-TASK-LEAK",
+      "kind": "json_equals",
+      "path": "evidence/t42-observation.json",
+      "parameters": {
+        "pointer": "/expected/crossTaskLeak"
+      },
+      "expected": false
+    }
+  ]
+}

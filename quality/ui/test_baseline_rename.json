@@ -1,0 +1,122 @@
+{
+  "schemaVersion": "1",
+  "task": "task-154 (final rename round: Sinan evidence/checks + Stage 5A P2 corrections + regressions)",
+  "baseStage5": {
+    "web": {
+      "digest": "b44bc8a066d1778f0cbc4a013b0012b91f2584c5d65649e42699c1d88c057a3d",
+      "files": 39,
+      "bytes": 3816737,
+      "frozen": "2026-12-25 03:06:18/03:08:16"
+    },
+    "stage5Evidence": {
+      "report": "124836058a588e5848733c9be632651c3e90d852b2baf521892cdcf7e60a6a91",
+      "manifest": "06c0238cf41c59529a52c54ceb3ddbabe9575ec9d0212facef47be7b24e2656f",
+      "checks": "35035bd3a0817d6fcb1220ff2d775c70f28aa31c125eedf7e3c686db5d9a1d5c",
+      "capability": "16720bfbc2545ebd020eb63f249952c2a8ce10861eb35d129fbf83e5f8023969",
+      "deferrals": "46651f04d635708b86bc7f6ee9b1dc8bab8c1d5217d579befd6589bfb83b860e",
+      "baseline": "a087b18c0a4e34e7d7bfe52291612425ae86607117f068645add8b5b96ea1171",
+      "base": "54e59eb0833a6f511ac17f204ab5ac0854e748869fb41d6b93f5c13414bd5776",
+      "snapshot": "8e93da96f263a044cfb6d3713af26d9148b0af7f650e2999805e91cca1c20d5a",
+      "note": "Post-acceptance corrections (task-154): report/capability/deferrals/pilot corrected; manifest/evidenceDocs synced + postAcceptanceCorrections; checks.json results/titles and 117 screenshots remain historical and unchanged."
+    },
+    "counts": {
+      "stage5Checks": 15,
+      "layoutViews": 72,
+      "axeRuns": 29,
+      "axeCritical": 0,
+      "axeSerious": 0,
+      "axeModerate": 0,
+      "images": 117,
+      "uniqueImages": 117,
+      "regressions": {
+        "stage1": 38,
+        "stage2": 18,
+        "stage3a": 20,
+        "stage3b": 15,
+        "stage4": 15
+      },
+      "webTests": 97,
+      "controlBehaviorTests": 13,
+      "reviewBehaviorTests": 11,
+      "domTests": 84,
+      "deployAssets": 50,
+      "deployFull": 103,
+      "demoTests": 55,
+      "t42Tests": 48,
+      "fullPythonDiscover": {
+        "passed": 789,
+        "skipped": 7
+      }
+    }
+  },
+  "candidateRename": {
+    "web": {
+      "digest": "d2438140a149363f1b318355e8862f91ea1144a7bc74bd0a5a0281af047e1f60",
+      "files": 39,
+      "bytes": 3835468,
+      "frozen": "2026-12-25 03:52:43/03:55:14",
+      "notes": "Sinan rename + Stage 5A P2 fixes (A3 reason copy, Needs-you main-section error/empty); technical ids unchanged (server_version AgentConsistencyWebClient/0.2, AgentConsistencyCoordinator/0.1, X-AgentConsistency-* headers, ac-web-shell-v3, ac.ui.v1.*, AC_* env, /api/v1 routes); no commit."
+    },
+    "counts": {
+      "renameChecks": 10,
+      "layoutViews": 102,
+      "axeRuns": 27,
+      "axeCritical": 0,
+      "axeSerious": 0,
+      "axeModerate": 0,
+      "screenshots": 102,
+      "uniqueScreenshots": 102,
+      "regressions": {
+        "stage1": 38,
+        "stage2": 18,
+        "stage3a": 20,
+        "stage3b": 15,
+        "stage4": 15,
+        "stage5": 15
+      },
+      "webTests": 98,
+      "controlBehaviorTests": 14,
+      "reviewBehaviorTests": 11,
+      "domTests": 84,
+      "stage3bBehaviorTests": 12,
+      "workbenchTests": 14,
+      "stage2Tests": 16,
+      "swTests": 7,
+      "consoleTests": 10,
+      "wizardTests": 16,
+      "deployAssets": 50,
+      "deployFull": 103,
+      "demoTests": 55,
+      "t42Tests": 48,
+      "scriptsTests": 83,
+      "fullPythonDiscover": {
+        "passed": 790,
+        "skipped": 7
+      },
+      "fixtureTasks": 234,
+      "fixtureCarolQueue": 16,
+      "fixturePendingApprovals": 20
+    },
+    "basePreservation": {
+      "snapshotFiles": 1176,
+      "immutableFiles": 1001,
+      "immutableByteIdentical": 1000,
+      "renameScopeFiles": 175,
+      "changedAfterSnapshot": [
+        "quality/ui (5 files: rename checks/capture/provenance/README/baseline)",
+        "docs/planning/AgentConsistency-1.0/README.md (known lead-authored rename-doc update 03:55:31, hash recorded)"
+      ],
+      "note": "Immutable: docs/planning/** (967: 943 evidence/ui incl. stage1 159, stage2 117, stage3a 172, stage3b 173, stage4 191, stage5 129 + 24 planning docs), docs/README.md, docs/legacy/** (3), contracts/** (30) — 1000/1001 byte-identical + 1 known lead-authored rename-doc update (planning README, landed 03:55:31 just after snapshot; hash recorded). Rename scope: clients/web (frozen renamed d2438140…), quality/ui, deploy, examples, scripts, docs/pilot, root docs — 175 files; changes after snapshot: 5 quality/ui files + known planning README. services/coordinator, node and contracts area digests unchanged; original Stage 3B base 619/620 + stage3b/checks exception and in-base 3A overwrite preserved.",
+      "knownImmutableExceptions": 1
+    },
+    "notes": [
+      "Brand/display renamed to Sinan: title 'Sinan — Minimal Client', consoleTitle 'Sinan Console'/'Sinan 控制台', brand mark 'SN', brand 'Sinan', legacy topbar h1 'Sinan', manifest name/short_name 'Sinan', icon SVG aria-label/title 'Sinan', legacy sample goal 'Hello from Sinan', deploy/README/compose/preflight/run_demo/pilot_check/docs/pilot/examples README prose.",
+      "Technical identifiers kept: AC_* env, /api/v1, X-AgentConsistency-* headers, User-Agent AgentConsistency-*, Server AgentConsistencyWebClient/0.2 + AgentConsistencyCoordinator/0.1, ac-web-shell-v3, ac.ui.v1.*, ac:<pack>, DB/table/migration/module names, AgentConsistency-PilotCheck/1.0, fixture text 'Hello from AgentConsistency' (examples/demo README), historical evidence dirs and docs/legacy.",
+      "Stage 5A P2-1: accurate A3 reason copy (notes not stored/attached; console submits decisions without a reason; A3 reason visibility/delivery not enabled; backend optional hidden reason unused/unexposed); old phrase absent from i18n/main/README; decision body/key unchanged.",
+      "Stage 5A P2-2: Needs-you main section overview-503 state (#consoleNeedsSectionError role=alert data-code=QUEUE_UNAVAILABLE, 'Queue unavailable'/'队列不可用' + Retry, count '—', no stale rows); empty state only after successful overview load; topbar indicator + dock error/Retry unchanged.",
+      "Regressions via --out on renamed tree: S1 38/38, S2 18/18, S3A 20/20, S3B 15/15, S4 15/15, S5 15/15 (adaptations limited to brand/title/copy/Needs-error assertions; no checks removed/skipped).",
+      "Stage 5 post-acceptance doc corrections applied: pilot link depth, review-decided (steer enabled on CORRECTING), S5-D06 premise, S1/S2 provenance wording (workingTreeDigests/areaDigests present; hashTree absent), R04/R06/P03 coverage notes, A3 copy, Needs error fix; Stage 5 manifest/evidenceDocs synced; Stage 5 screenshots/checks historical unchanged.",
+      "Base preservation: 1176-file snapshot = immutable 1001 (1000 byte-identical + 1 known lead-authored planning README rename-doc update landed 03:55:31 just after snapshot) + rename scope 175; changes after snapshot = 5 quality/ui files + known planning README; contracts/coordinator/node digests unchanged."
+    ]
+  }
+}

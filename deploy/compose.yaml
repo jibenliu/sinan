@@ -1,0 +1,455 @@
+# Sinan commercial-pilot deployment stack (formerly AgentConsistency; wire headers, image/env names and historical paths keep the old identifier).
+#
+#   browser --TLS--> caddy --forward_auth--> oauth2-proxy --OIDC--> external IdP
+#                      |  (strip/inject X-Authenticated-Subject, /api allowlist)
+#                      +--> web (static PWA + /api proxy) --X-Authenticated-Subject--> coordinator
+#                                                                                      ^
+#                       node-runner (internal only) ------------------------------------+
+#
+# Network boundaries:
+#   edge        : caddy + oauth2-proxy only; publishes 80/443, has outbound
+#                 access for OIDC discovery/token exchange.
+#   backend     : internal (no outbound); caddy, web, coordinator, node-runner
+#                 and the optional `notifier` profile (approval notifications).
+#                 Neither the coordinator nor the node runner exposes a port,
+#                 and their node endpoints are not routed by Caddy. The
+#                 notifier publishes no ports; it reads the coordinator outbox
+#                 and writes only notification delivery state in coordinator_data.
+#   node-egress : node-runner only; outbound access for Codex/Claude model APIs.
+#   notify-egress: notifier only (optional `notify` profile); outbound access
+#                 for the configured approval webhook (HTTPS/HTTP URL). No
+#                 other service joins it; `backend` stays internal for the DB.
+#
+# See deploy/README.md for prerequisites, OIDC/TLS setup, backup/restore and
+# the security boundaries. Copy deploy/.env.example to deploy/.env first.
+
+name: ${AC_COMPOSE_PROJECT:-agentconsistency}
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+networks:
+  edge:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: ${AC_EDGE_SUBNET:-172.30.0.0/24}
+  backend:
+    driver: bridge
+    internal: true
+  node-egress:
+    driver: bridge
+  notify-egress:
+    driver: bridge
+
+volumes:
+  coordinator_data:
+  node_data:
+  node_workspaces:
+
+secrets:
+  oauth2_client_secret:
+    file: ${AC_SECRETS_DIR:-./secrets}/oauth2-client-secret
+  oauth2_cookie_secret:
+    file: ${AC_SECRETS_DIR:-./secrets}/oauth2-cookie-secret
+  # Node protocol tokens (X-Node-Token). Never exposed through Caddy/web.
+  # Default (per-node) mode: node_tokens is the coordinator's JSON map
+  # (nodeId -> token | [token, ...]), mounted only into the coordinator;
+  # node_token is the node-runner's OWN token for AC_NODE_ID, mounted only into
+  # node-runner and loaded into AC_NODE_TOKEN by its entrypoint.
+  # In legacy shared mode (compose.shared-node-token.yaml), the coordinator also
+  # mounts node_token and loads it into AC_NODE_TOKEN; node_tokens is ignored.
+  node_token:
+    file: ${AC_SECRETS_DIR:-./secrets}/node-token
+  node_tokens:
+    file: ${AC_SECRETS_DIR:-./secrets}/node-tokens
+
+services:
+  # -------------------------------------------------------------------------
+  # Public edge: TLS termination, OIDC gate, identity header boundary.
+  # -------------------------------------------------------------------------
+  caddy:
+    image: ${AC_CADDY_IMAGE:-caddy:2.11.9-alpine}
+    restart: unless-stopped
+    depends_on:
+      oauth2-proxy:
+        condition: service_healthy
+      web:
+        condition: service_healthy
+    ports:
+      - "${AC_HTTP_BIND:-0.0.0.0}:${AC_HTTP_PORT:-80}:80"
+      - "${AC_HTTPS_BIND:-0.0.0.0}:${AC_HTTPS_PORT:-443}:443"
+    environment:
+      AC_PUBLIC_HOST: ${AC_PUBLIC_HOST:?set AC_PUBLIC_HOST in deploy/.env}
+      AC_TLS_CERT_FILE: ${AC_TLS_CERT_FILE:-/etc/caddy/certs/fullchain.pem}
+      AC_TLS_KEY_FILE: ${AC_TLS_KEY_FILE:-/etc/caddy/certs/privkey.pem}
+      AC_OAUTH2_UPSTREAM: oauth2-proxy:4180
+      AC_WEB_UPSTREAM: web:8081
+      # GitHub Issue webhook route (Round 6): direct internal coordinator
+      # upstream and edge request-body cap matching AC_GITHUB_MAX_REQUEST_BYTES
+      # (coordinator also enforces its own 413). Caddy never receives the
+      # GitHub webhook secret.
+      AC_COORDINATOR_UPSTREAM: ${AC_COORDINATOR_UPSTREAM:-coordinator:8080}
+      AC_GITHUB_MAX_REQUEST_BYTES: ${AC_GITHUB_MAX_REQUEST_BYTES:-1048576}
+      # Roles header name handled by Caddy: client copies are stripped and the
+      # configured header is copied only from a trusted /oauth2/auth response
+      # (a custom auth proxy may emit it; the default Keycloak/oauth2-proxy
+      # path instead derives roles from OIDC groups in web via
+      # AC_WEB_GROUP_ROLE_PREFIX, with groups passed as X-Authenticated-Projects).
+      # Empty AC_IDENTITY_ROLES_HEADER disables coordinator roles parsing but
+      # Caddy still strips the default header. Keep in sync with
+      # AC_IDENTITY_ROLES_HEADER.
+      AC_CADDY_ROLES_HEADER: ${AC_IDENTITY_ROLES_HEADER:-X-Authenticated-Roles}
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${AC_TLS_CERT_DIR:-./certs}:/etc/caddy/certs:ro
+    networks:
+      - edge
+      - backend
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:2019/config/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    logging: *default-logging
+
+  oauth2-proxy:
+    image: ${AC_OAUTH2_PROXY_IMAGE:-quay.io/oauth2-proxy/oauth2-proxy:v7.15.6-alpine}
+    restart: unless-stopped
+    # The alpine image ships sh + wget for the /ping healthcheck; drop root and
+    # keep the root filesystem read-only.
+    user: "65534:65534"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    env_file:
+      - path: ${AC_OAUTH2_PROXY_ENV_FILE:-./secrets/oauth2-proxy.env}
+        required: false
+    environment:
+      OAUTH2_PROXY_PROVIDER: oidc
+      OAUTH2_PROXY_OIDC_ISSUER_URL: ${AC_OIDC_ISSUER_URL:?set AC_OIDC_ISSUER_URL in deploy/.env}
+      OAUTH2_PROXY_CLIENT_ID: ${AC_OIDC_CLIENT_ID:?set AC_OIDC_CLIENT_ID in deploy/.env}
+      OAUTH2_PROXY_CLIENT_SECRET_FILE: /run/secrets/oauth2_client_secret
+      OAUTH2_PROXY_COOKIE_SECRET_FILE: /run/secrets/oauth2_cookie_secret
+      OAUTH2_PROXY_COOKIE_NAME: ${AC_OAUTH2_COOKIE_NAME:-__Host-sinan_sso}
+      OAUTH2_PROXY_COOKIE_SECURE: "true"
+      OAUTH2_PROXY_COOKIE_SAMESITE: lax
+      OAUTH2_PROXY_COOKIE_EXPIRE: ${AC_OAUTH2_COOKIE_EXPIRE:-12h}
+      OAUTH2_PROXY_EMAIL_DOMAINS: ${AC_OIDC_EMAIL_DOMAINS:?set AC_OIDC_EMAIL_DOMAINS in deploy/.env}
+      # OIDC claim exposed as X-Auth-Request-Groups; Caddy forwards its verified
+      # value as X-Authenticated-Projects. The claim must contain canonical
+      # project ids (e.g. P9,P10); see deploy/README.md.
+      OAUTH2_PROXY_OIDC_GROUPS_CLAIM: ${AC_OIDC_GROUPS_CLAIM:-groups}
+      OAUTH2_PROXY_SCOPE: openid email profile
+      OAUTH2_PROXY_REDIRECT_URL: ${AC_PUBLIC_URL:?set AC_PUBLIC_URL in deploy/.env}/oauth2/callback
+      OAUTH2_PROXY_REVERSE_PROXY: "true"
+      OAUTH2_PROXY_TRUSTED_PROXY_IPS: ${AC_EDGE_SUBNET:-172.30.0.0/24}
+      OAUTH2_PROXY_SET_XAUTHREQUEST: "true"
+      OAUTH2_PROXY_SKIP_AUTH_STRIP_HEADERS: "true"
+      OAUTH2_PROXY_HTTP_ADDRESS: 0.0.0.0:4180
+      OAUTH2_PROXY_PING_PATH: /ping
+      OAUTH2_PROXY_SILENCE_PING_LOGGING: "true"
+      OAUTH2_PROXY_SHOW_DEBUG_ON_ERROR: "false"
+      # Do not write OIDC callback URLs (single-use authorization code/state)
+      # to the oauth2-proxy request log; Caddy redacts code/state from its log.
+      # The flag is a string list, so the environment variable is plural.
+      OAUTH2_PROXY_EXCLUDE_LOGGING_PATHS: /oauth2/callback
+      OAUTH2_PROXY_PROVIDER_DISPLAY_NAME: ${AC_OIDC_PROVIDER_DISPLAY_NAME:-Corporate SSO}
+      OAUTH2_PROXY_STANDARD_LOGGING: "true"
+      OAUTH2_PROXY_AUTH_LOGGING: "true"
+      OAUTH2_PROXY_REQUEST_LOGGING: "true"
+    secrets:
+      - oauth2_client_secret
+      - oauth2_cookie_secret
+    networks:
+      - edge
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:4180/ping || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    logging: *default-logging
+
+  # -------------------------------------------------------------------------
+  # Web client: static PWA shell + same-origin /api proxy.
+  # Only the trusted-header identity mode is enabled in this stack.
+  # -------------------------------------------------------------------------
+  web:
+    build:
+      context: ..
+      dockerfile: deploy/web/Dockerfile
+      args:
+        PYTHON_BASE_IMAGE: ${AC_PYTHON_BASE_IMAGE:-python:3.12-slim}
+        APP_UID: ${AC_APP_UID:-10001}
+        APP_GID: ${AC_APP_GID:-10001}
+    image: ${AC_WEB_IMAGE:-agentconsistency/web:1.0.0-pilot}
+    restart: unless-stopped
+    depends_on:
+      coordinator:
+        condition: service_healthy
+    environment:
+      AC_WEB_IDENTITY_MODE: trusted-header
+      AC_WEB_IDENTITY_HEADER: X-Authenticated-Subject
+      AC_WEB_PROJECT_CLAIMS_HEADER: X-Authenticated-Projects
+      # Trusted roles header read from Caddy and forwarded unchanged to the
+      # coordinator (trusted-header mode only). Keep equal to the coordinator's
+      # AC_IDENTITY_ROLES_HEADER. When a direct trusted roles header is absent,
+      # the web derives roles from OIDC project-claims groups using
+      # AC_WEB_GROUP_ROLE_PREFIX (Round 7; default role: -> groups named
+      # role:approver / role:<project>:approver become roles and never project
+      # claims). Empty prefix disables extraction; direct header stays
+      # authoritative when present.
+      AC_WEB_IDENTITY_ROLES_HEADER: ${AC_WEB_IDENTITY_ROLES_HEADER:-X-Authenticated-Roles}
+      AC_WEB_GROUP_ROLE_PREFIX: "${AC_WEB_GROUP_ROLE_PREFIX:-role:}"
+      AC_WEB_HOST: 0.0.0.0
+      AC_WEB_PORT: "8081"
+      AC_COORDINATOR_URL: http://coordinator:8080
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUNBUFFERED: "1"
+    networks:
+      - backend
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=32m,mode=1777
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8081/healthz', timeout=3).status == 200 else 1)"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    logging: *default-logging
+
+  # -------------------------------------------------------------------------
+  # Coordinator: trusted-header identity, persistent SQLite volume.
+  # No published ports; reachable only from the internal backend network.
+  # -------------------------------------------------------------------------
+  coordinator:
+    build:
+      context: ..
+      dockerfile: deploy/coordinator/Dockerfile
+      args:
+        PYTHON_BASE_IMAGE: ${AC_PYTHON_BASE_IMAGE:-python:3.12-slim}
+        APP_UID: ${AC_APP_UID:-10001}
+        APP_GID: ${AC_APP_GID:-10001}
+    image: ${AC_COORDINATOR_IMAGE:-agentconsistency/coordinator:1.0.0-pilot}
+    restart: unless-stopped
+    environment:
+      AC_IDENTITY_MODE: trusted-header
+      AC_IDENTITY_HEADER: X-Authenticated-Subject
+      AC_IDENTITY_PROJECTS_HEADER: X-Authenticated-Projects
+      # Optional trusted roles header from Caddy. Default X-Authenticated-Roles;
+      # set empty to disable coordinator roles parsing (e.g. when no custom auth
+      # proxy supplies roles). The shipped oauth2-proxy/Keycloak groups claim
+      # maps to projects only and never emits roles.
+      AC_IDENTITY_ROLES_HEADER: ${AC_IDENTITY_ROLES_HEADER-X-Authenticated-Roles}
+      # Maker-checker approver allowlist for the shipped stack: comma-separated
+      # `subject` or `project:subject` entries (e.g. P9:alice@example.com,bob@example.com).
+      # Empty = no env approvers; coordinator validates at startup and fails fast
+      # on malformed entries. Subjects are not credentials; keep real values only
+      # in deploy/.env, never in .env.example or logs.
+      AC_APPROVER_SUBJECTS: ${AC_APPROVER_SUBJECTS:-}
+      # GitHub Issue webhook intake (Round 6; optional; disabled by default).
+      # Empty/whitespace AC_GITHUB_WEBHOOK_SECRET makes the integration inert
+      # and ignores the other AC_GITHUB_* settings. When the secret is set,
+      # AC_GITHUB_REPOS must be a valid `owner/repo=project:node[,...]` map or
+      # the coordinator fails startup; optional default scenario must be an
+      # existing maker-checker pack; limits are validated. Keep real secrets
+      # only in git-ignored deploy/.env, never in .env.example or logs. The
+      # public edge exposes only exact POST /integrations/github/issues (no
+      # OIDC); Caddy rewrites to /v1/integrations/github/issues.
+      AC_GITHUB_WEBHOOK_SECRET: ${AC_GITHUB_WEBHOOK_SECRET:-}
+      AC_GITHUB_REPOS: ${AC_GITHUB_REPOS:-}
+      AC_GITHUB_DEFAULT_SCENARIO: ${AC_GITHUB_DEFAULT_SCENARIO:-}
+      # No implicit default: required when the intake is enabled; missing
+      # value fails coordinator startup if AC_GITHUB_WEBHOOK_SECRET is set.
+      AC_GITHUB_HARNESS: ${AC_GITHUB_HARNESS:-}
+      AC_GITHUB_MODE: ${AC_GITHUB_MODE:-MANAGED_WRITE}
+      AC_GITHUB_CAPABILITY_REF: ${AC_GITHUB_CAPABILITY_REF:-K1}
+      AC_GITHUB_SOP_REF: ${AC_GITHUB_SOP_REF:-issue-intake@1}
+      AC_GITHUB_MAX_BODY_CHARS: ${AC_GITHUB_MAX_BODY_CHARS:-4000}
+      AC_GITHUB_MAX_REQUEST_BYTES: ${AC_GITHUB_MAX_REQUEST_BYTES:-1048576}
+      AC_NODE_AUTH_MODE: ${AC_NODE_AUTH_MODE:-per-node}
+      AC_COORDINATOR_HOST: 0.0.0.0
+      AC_COORDINATOR_PORT: "8080"
+      AC_COORDINATOR_DB: /var/lib/agentconsistency/coordinator/coordinator.sqlite3
+      AC_ENFORCE_DEVICE_SCOPE: ${AC_ENFORCE_DEVICE_SCOPE:-1}
+      AC_ENFORCE_PAIRING_IDENTITY: ${AC_ENFORCE_PAIRING_IDENTITY:-1}
+      AC_LOG_LEVEL: ${AC_LOG_LEVEL:-INFO}
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUNBUFFERED: "1"
+    secrets:
+      - node_tokens
+    volumes:
+      - coordinator_data:/var/lib/agentconsistency/coordinator
+    networks:
+      - backend
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    stop_grace_period: 15s
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8080/v1/health', timeout=3).status == 200 else 1)"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    logging: *default-logging
+
+  # -------------------------------------------------------------------------
+  # Optional approval notification worker (`--profile notify`; excluded from
+  # the default stack). Reads the coordinator outbox and POSTs approval events
+  # to one configured webhook. No published ports; internal backend only.
+  # Shares coordinator_data (reads outbox, writes only notification tables,
+  # migration 016); mount it read/write. AC_NOTIFY_WEBHOOK_URL is a secret
+  # (Slack/Feishu/DingTalk URLs embed tokens): keep it in deploy/.env, never
+  # in .env.example/logs. Empty URL = disabled: --loop/--once exit 0 without
+  # sending; activating this profile requires a URL (see deploy/README.md).
+  # The healthcheck reports DB/migration readiness via `--status`; it does not
+  # require a webhook URL. Build the coordinator image first: `docker compose
+  # --profile notify up -d --build` (or `docker compose build coordinator`).
+  # -------------------------------------------------------------------------
+  notifier:
+    image: ${AC_COORDINATOR_IMAGE:-agentconsistency/coordinator:1.0.0-pilot}
+    profiles: ["notify"]
+    command: ["python", "-m", "services.coordinator.notifier", "--loop"]
+    restart: unless-stopped
+    depends_on:
+      coordinator:
+        condition: service_healthy
+    environment:
+      AC_NOTIFY_DB: ${AC_NOTIFY_DB:-/var/lib/agentconsistency/coordinator/coordinator.sqlite3}
+      AC_COORDINATOR_DB: /var/lib/agentconsistency/coordinator/coordinator.sqlite3
+      # Treated as a secret by the notifier (never logged/stored; DB stores a
+      # sha256 target key). Empty/unset disables delivery; profile activation
+      # requires a real webhook URL in git-ignored deploy/.env.
+      AC_NOTIFY_WEBHOOK_URL: ${AC_NOTIFY_WEBHOOK_URL:-}
+      # Optional HMAC-SHA256 signing secret (X-AgentConsistency-Signature).
+      AC_NOTIFY_SECRET: ${AC_NOTIFY_SECRET:-}
+      AC_NOTIFY_FORMAT: ${AC_NOTIFY_FORMAT:-generic}
+      AC_NOTIFY_EVENTS: ${AC_NOTIFY_EVENTS:-ApprovalOpened,ApprovalDecided}
+      AC_NOTIFY_PUBLIC_URL: ${AC_NOTIFY_PUBLIC_URL:-}
+      AC_NOTIFY_TIMEOUT_SECONDS: ${AC_NOTIFY_TIMEOUT_SECONDS:-5}
+      AC_NOTIFY_MAX_ATTEMPTS: ${AC_NOTIFY_MAX_ATTEMPTS:-5}
+      AC_NOTIFY_BACKOFF_SECONDS: ${AC_NOTIFY_BACKOFF_SECONDS:-5}
+      AC_NOTIFY_POLL_SECONDS: ${AC_NOTIFY_POLL_SECONDS:-10}
+      AC_NOTIFY_BACKFILL: ${AC_NOTIFY_BACKFILL:-0}
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      - coordinator_data:/var/lib/agentconsistency/coordinator
+    networks:
+      - backend
+      # Outbound webhook egress only (backend is internal). No ports/edge.
+      - notify-egress
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    stop_grace_period: 10s
+    healthcheck:
+      # --status is read-only, needs no webhook URL, and exits 0 only when the
+      # DB exists with migration-016 notification tables (2 otherwise).
+      test: ["CMD", "python", "-m", "services.coordinator.notifier", "--status"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    logging: *default-logging
+
+  # -------------------------------------------------------------------------
+  # Node runner: real Codex/Claude harness. Internal only, no published ports,
+  # persistent node state + workspace volumes, read-only source repository.
+  # -------------------------------------------------------------------------
+  node-runner:
+    build:
+      context: ..
+      dockerfile: deploy/node/Dockerfile
+      args:
+        NODE_BASE_IMAGE: ${AC_NODE_BASE_IMAGE:-node:22-bookworm-slim}
+        PYTHON_BASE_IMAGE: ${AC_PYTHON_BASE_IMAGE:-python:3.12-slim}
+        CODEX_CLI_VERSION: ${AC_CODEX_CLI_VERSION:-0.179.0}
+        CLAUDE_CODE_VERSION: ${AC_CLAUDE_CODE_VERSION:-2.1.355}
+        APP_UID: ${AC_APP_UID:-10001}
+        APP_GID: ${AC_APP_GID:-10001}
+    image: ${AC_NODE_IMAGE:-agentconsistency/node-runner:1.0.0-pilot}
+    restart: unless-stopped
+    init: true
+    depends_on:
+      coordinator:
+        condition: service_healthy
+    env_file:
+      - path: ${AC_NODE_ENV_FILE:-./secrets/node.env}
+        required: false
+    environment:
+      AC_COORDINATOR_URL: http://coordinator:8080
+      AC_NODE_ID: ${AC_NODE_ID:-N3}
+      AC_NODE_PROJECT_ID: ${AC_NODE_PROJECT_ID:-P9}
+      AC_NODE_CAPABILITY_REF: ${AC_NODE_CAPABILITY_REF:-K1}
+      # Required, explicit choice (codex|claude); no default. Compose fails
+      # closed when AC_NODE_HARNESS is unset/empty.
+      AC_NODE_HARNESS: ${AC_NODE_HARNESS:?AC_NODE_HARNESS must be set explicitly to codex or claude}
+      AC_NODE_SOURCE_DIR: /srv/source/repo
+      AC_NODE_ASSERTION_PACKS: ${AC_NODE_ASSERTION_PACKS:?set AC_NODE_ASSERTION_PACKS in deploy/.env}
+      AC_NODE_WORKSPACE_ROOT: /var/lib/agentconsistency/workspaces
+      AC_NODE_STORE: /var/lib/agentconsistency/node/node.sqlite3
+      AC_NODE_CODEX_SANDBOX: ${AC_NODE_CODEX_SANDBOX:-workspace-write}
+      AC_NODE_CODEX_APPROVAL_POLICY: ${AC_NODE_CODEX_APPROVAL_POLICY:-never}
+      AC_NODE_CLAUDE_PERMISSION_MODE: ${AC_NODE_CLAUDE_PERMISSION_MODE:-acceptEdits}
+      AC_NODE_MODEL: ${AC_NODE_MODEL:-}
+      AC_NODE_POLL_SECONDS: ${AC_NODE_POLL_SECONDS:-2}
+      AC_NODE_HEARTBEAT_SECONDS: ${AC_NODE_HEARTBEAT_SECONDS:-15}
+      AC_NODE_TURN_TIMEOUT: ${AC_NODE_TURN_TIMEOUT:-300}
+      AC_NODE_APPROVAL_TTL_SECONDS: ${AC_NODE_APPROVAL_TTL_SECONDS:-900}
+      HOME: /var/lib/agentconsistency/node/home
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUNBUFFERED: "1"
+    secrets:
+      - node_token
+    volumes:
+      - node_data:/var/lib/agentconsistency/node
+      - node_workspaces:/var/lib/agentconsistency/workspaces
+      - type: bind
+        source: ${AC_NODE_SOURCE_HOST_PATH:?set AC_NODE_SOURCE_HOST_PATH in deploy/.env}
+        target: /srv/source/repo
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${AC_NODE_ASSERTIONS_HOST_PATH:?set AC_NODE_ASSERTIONS_HOST_PATH in deploy/.env}
+        target: /srv/source/assertions
+        read_only: true
+        bind:
+          create_host_path: false
+    networks:
+      - backend
+      - node-egress
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 20s
+    healthcheck:
+      test: ["CMD", "python3", "/usr/local/bin/healthcheck.py"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    logging: *default-logging

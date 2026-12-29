@@ -1,0 +1,114 @@
+{
+  "cases": [
+    {
+      "caseId": "duplicate-seq-different-content",
+      "operation": "E1",
+      "existing": {
+        "schemaVersion": "1",
+        "eventId": "EVT16",
+        "kind": "ActionProposed",
+        "taskId": "T42",
+        "runId": "R1",
+        "epoch": "7",
+        "goalVersion": "G1",
+        "streamId": "node-N3-R1",
+        "seq": "16",
+        "causedBy": "EVT15",
+        "turnRef": "U2",
+        "callId": "X1",
+        "parentCallId": null,
+        "action": "write",
+        "objectRef": "protected-store",
+        "effect": "UNKNOWN",
+        "payloadRef": "local:call-X1-original",
+        "observedAt": "2026-12-22T09:00:00Z"
+      },
+      "incoming": {
+        "schemaVersion": "1",
+        "eventId": "EVT17",
+        "kind": "ActionProposed",
+        "taskId": "T42",
+        "runId": "R1",
+        "epoch": "7",
+        "goalVersion": "G1",
+        "streamId": "node-N3-R1",
+        "seq": "16",
+        "causedBy": "EVT15",
+        "turnRef": "U2",
+        "callId": "X1",
+        "parentCallId": null,
+        "action": "write",
+        "objectRef": "protected-store",
+        "effect": "UNKNOWN",
+        "payloadRef": "local:call-X1-changed",
+        "observedAt": "2026-12-22T09:00:01Z"
+      },
+      "expectedStatus": 409,
+      "expectedError": "EVENT_SEQ_CONFLICT",
+      "description": "Same streamId and seq must not carry different content."
+    },
+    {
+      "caseId": "same-idempotency-key-different-payload",
+      "operation": "P2",
+      "idempotencyKey": "mobile-draft-81",
+      "first": {
+        "clientTaskId": "mobile-draft-81",
+        "goalDigest": "sha256:goal-G1"
+      },
+      "second": {
+        "clientTaskId": "mobile-draft-81",
+        "goalDigest": "sha256:goal-G2"
+      },
+      "expectedStatus": 409,
+      "expectedError": "KEY_REUSED",
+      "description": "A retry with the same key and different payload must not create a new command."
+    },
+    {
+      "caseId": "missing-required-field",
+      "operation": "P2",
+      "request": {
+        "clientTaskId": "mobile-draft-81",
+        "projectId": "P9"
+      },
+      "expectedStatus": 400,
+      "expectedError": "MISSING_FIELD",
+      "description": "nodeId, goal and capabilityRef are required."
+    },
+    {
+      "caseId": "stale-task-revision",
+      "operation": "A3-Decide",
+      "expectedTaskRev": "5",
+      "currentTaskRev": "6",
+      "expectedStatus": 409,
+      "expectedError": "REV_CONFLICT",
+      "description": "Approval consumption after a legal task-revision advance must check the current expected phase and version."
+    },
+    {
+      "caseId": "expired-approval",
+      "operation": "A4-Consume",
+      "expiresAt": "2026-12-22T09:00:00Z",
+      "now": "2026-12-22T09:00:01Z",
+      "expectedStatus": 410,
+      "expectedError": "EXPIRED",
+      "description": "An expired approval cannot produce an executable permission."
+    },
+    {
+      "caseId": "workspace-or-preview-baseline-changed",
+      "operation": "A4-Consume",
+      "previewWorkspaceRev": "W0",
+      "currentWorkspaceRev": "W0b",
+      "expectedStatus": 412,
+      "expectedError": "WORKSPACE_CHANGED",
+      "description": "A preview and approval are invalid if the workspace or preview baseline changes before consumption."
+    },
+    {
+      "caseId": "second-user-on-same-harness",
+      "operation": "A3-Decide",
+      "sessionOwner": "actor:U7",
+      "actor": "actor:U8",
+      "expectedStatus": 403,
+      "expectedError": "SESSION_OWNER_MISMATCH",
+      "description": "A managed Harness session is single-owner; another user cannot approve, correct or take over."
+    }
+  ]
+}

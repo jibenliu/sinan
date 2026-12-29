@@ -1,0 +1,102 @@
+{
+  "schemaVersion": "1",
+  "stage": "Stage 7A",
+  "task": "task-167",
+  "baseline": {
+    "stage": "Stage 6C",
+    "webDigest": "b846b1dca98070853c0601fc87e2440a43c9541e0a807bd988d3ebb7a6306a7f",
+    "files": 43,
+    "bytes": 4133945,
+    "evidenceHashes": {
+      "report": "4c75a4752e949ead99ebfec5b352697fdf6835f42eaf0ca45f61a7d0233d57ef",
+      "manifest": "13a513aad321d3848604eedd7d61bad78b0e95f3f3be3dcadfbfa51e09f7cb28",
+      "checks": "bd6faa06d9e04f52d632a4f4075cf931b98ceb1911aa80cc6f02bcc658f1267b",
+      "metrics": "588e94b60997eb16eaf943947740e7a5d5b12a846226ae98a96ea24fa80fc7fe",
+      "capture": "d8ce4837e042f30a7f2b38e55da1f91b2c54a8e095ecc01bf885440e83371499",
+      "tests": "c07381563cd398bf45c7bd7a7d9a4e3d9782126095180e320b8f196bf01c0e7b"
+    },
+    "checks": 16,
+    "metricsAssertions": 53,
+    "capture": {
+      "images": 82,
+      "unique": 80
+    }
+  },
+  "targets": {
+    "defaultOverview": {
+      "a1Px": 937,
+      "holdingPx": 929,
+      "runningPx": 900,
+      "donePx": 900,
+      "queuedPx": 900,
+      "tolerancePx": 0
+    },
+    "defaultApprovalsCollapsed": {
+      "a1Px": 1487,
+      "stage6CPx": 1469,
+      "deltaPx": 18,
+      "note": "Stage 7B-UI revised honest choices hint (#consoleApprovalChoicesHint) wraps one extra line (+18px) on the default Approvals tab; queue row remains hidden for 1 pending; 6C baseline 1469, 7A-only interim 1469; Overview 937/929 and Approvals empty 900 unchanged. Documented intentional 7B-UI copy delta."
+    },
+    "defaultApprovalsEmpty": {
+      "a1Px": 900,
+      "tolerancePx": 0
+    },
+    "approvalsExpanded": {
+      "baseline6CPx": 2586,
+      "mode": "measured-only (7A rich diff viewer intentionally expands the expanded preview)"
+    },
+    "richPreview": {
+      "expectedSummary": "8 files \u00b7 +34 \u221216",
+      "files": 8,
+      "hunks": 9,
+      "folds": 3,
+      "rows": 82,
+      "noNewlineMarkers": 1
+    },
+    "axe": {
+      "critical": 0,
+      "serious": 0,
+      "moderate": 0
+    },
+    "writes": 0,
+    "comments": {
+      "max": 12,
+      "maxChars": 500
+    }
+  },
+  "fixture": {
+    "flag": "--stage7",
+    "totalTasks": 241,
+    "keys": [
+      "richReview",
+      "richFinal",
+      "reviewEdge",
+      "reasonPendingPartial",
+      "reasonDecided",
+      "reasonLong",
+      "legacyDecided"
+    ],
+    "richFiles": 8,
+    "edgeEntries": 6
+  },
+  "regressions": {
+    "stage1": 38,
+    "stage2": 18,
+    "stage3a": 20,
+    "stage3b": 15,
+    "stage4": 15,
+    "stage5": 15,
+    "stage6a": 21,
+    "stage6b": 14,
+    "stage6c": 16,
+    "rename": 10
+  },
+  "frozenWeb": {
+    "digest": "f726361f1a503f8b6af58dd2e190a4f56fcff975dd22f3cfbeb5f645afc05260",
+    "files": 46,
+    "bytes": 4387227,
+    "frozenAt": "2026-12-25T15:39:39+08:00",
+    "stage": "Stage 7 final combined freeze (7A + 7B-UI + explicit harness; supersedes c72db963 and 6C b846b1dc)"
+  },
+  "note": "frozenWeb is filled at the final Stage 7 web freeze; baseline6C values stay as the 7A height baseline."
+}

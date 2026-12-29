@@ -1,0 +1,17 @@
+{
+  "name": "sinan-ui-stage1-harness",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Dev-only UI Stage 1 browser harness (Playwright-core + system Chrome + axe-core). Not part of the runtime web image.",
+  "type": "module",
+  "scripts": {
+    "fixture": "python3 run_fixture.py --serve",
+    "checks": "node run_checks.mjs",
+    "capture": "node capture.mjs",
+    "all": "node run_checks.mjs && node capture.mjs"
+  },
+  "dependencies": {
+    "axe-core": "4.14.1",
+    "playwright-core": "1.66.1"
+  }
+}

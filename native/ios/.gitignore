@@ -1,0 +1,13 @@
+# SwiftPM / Xcode build products
+.build/
+.swiftpm/
+build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+
+# Python helper caches
+__pycache__/
+*.pyc
+
+.DS_Store

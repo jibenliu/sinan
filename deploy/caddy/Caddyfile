@@ -1,0 +1,402 @@
+# AgentConsistency commercial-pilot public edge.
+#
+# Trust boundary (see deploy/README.md):
+#   browser -> Caddy (TLS termination, header stripping/injection, API
+#   allowlist) -> oauth2-proxy (/oauth2/auth) and web client (static + /api).
+#   GitHub -> Caddy (TLS termination, exact webhook route, no OIDC) ->
+#   coordinator webhook endpoint (`/v1/integrations/github/issues`), which
+#   authenticates the raw body with HMAC-SHA256.
+#
+# The coordinator, node runner and their other endpoints are never reachable
+# through this proxy; they stay on the internal backend network. The only
+# coordinator path reachable through Caddy is the rewritten exact GitHub
+# webhook endpoint; all other coordinator routes remain internal-only.
+#
+# Required environment variables (set by compose.yaml, or export them for
+# `caddy validate --config deploy/caddy/Caddyfile --adapter caddyfile`):
+#   AC_PUBLIC_HOST       public hostname (must match the TLS certificate SAN)
+#   AC_TLS_CERT_FILE     full-chain certificate path inside the Caddy container
+#   AC_TLS_KEY_FILE      private key path inside the Caddy container
+#   AC_OAUTH2_UPSTREAM   oauth2-proxy address, e.g. oauth2-proxy:4180
+#   AC_WEB_UPSTREAM      web client address, e.g. web:8081
+#   AC_COORDINATOR_UPSTREAM  internal coordinator address for the GitHub
+#                            webhook route, e.g. coordinator:8080 (default)
+#   AC_GITHUB_MAX_REQUEST_BYTES  edge request-body cap for the webhook route
+#                            in bytes (default 1048576 = 1 MiB; coordinator
+#                            also enforces its own 413 limit)
+#   AC_CADDY_ROLES_HEADER  trusted roles header name (optional; default
+#                          X-Authenticated-Roles; compose derives it from
+#                          AC_IDENTITY_ROLES_HEADER)
+#
+# Trusted identity headers injected toward the web client:
+#   X-Authenticated-Subject   <- oauth2-proxy X-Auth-Request-User (required)
+#   X-Authenticated-Projects  <- oauth2-proxy X-Auth-Request-Groups (optional;
+#                                comma-separated project ids such as "P9,P10")
+#   X-Authenticated-Roles     <- ONLY an optional trusted-upstream header from
+#                                a custom auth proxy's /oauth2/auth response
+#                                (default name; configurable via
+#                                AC_CADDY_ROLES_HEADER). It is NEVER derived
+#                                from OIDC groups and NEVER injected from an
+#                                untrusted source. The shipped oauth2-proxy /
+#                                Keycloak stack does not emit it; maker-checker
+#                                approver authority for that stack uses the
+#                                coordinator's AC_APPROVER_SUBJECTS allowlist.
+#
+# The node protocol token header X-Node-Token is NEVER injected or forwarded by
+# this proxy: Caddy strips any client-supplied X-Node-Token (and X-Node-Id) at
+# the edge and redacts both from logs. Node protocol authentication happens
+# only on the internal node-runner -> coordinator path; node routes are not
+# exposed through Caddy at all.
+#
+# The OIDC groups claim (OAUTH2_PROXY_OIDC_GROUPS_CLAIM, default "groups") must
+# therefore contain bare project ids (or a dedicated projects claim must be
+# mapped to the groups claim in oauth2-proxy); see deploy/README.md. When the
+# claim is absent/empty, X-Authenticated-Projects is omitted entirely so the
+# coordinator falls back to device binding (mobile/device-bound actors).
+#
+# Pinned Caddy 2.11.9 includes the fix for CVE-2026-30851 (forward_auth
+# copy_headers did not strip client-supplied identity headers before 2.11.2).
+# Regardless of version, this file strips every identity header at the edge
+# before oauth2-proxy is consulted, so a client-supplied copy can never reach
+# the web client or coordinator.
+#
+# Roles boundary: any client-supplied X-Authenticated-Roles, X-Auth-Request-Roles
+# or configured AC_CADDY_ROLES_HEADER is stripped before forward_auth and
+# redacted from logs (the default X-Authenticated-Roles / X-Auth-Request-Roles
+# are deleted explicitly). A custom auth proxy may return the configured roles
+# header from /oauth2/auth; forward_auth copy_headers forwards that verified
+# value unchanged. It is never synthesized from project groups.
+#
+# GitHub Issue webhook route (Round 6): exact public
+# `POST /integrations/github/issues` only, no query string, no OIDC and no
+# forward_auth. The route strips client identity/node/auth/cookie headers,
+# forwards the GitHub headers (`X-Hub-Signature-256`, `X-GitHub-Event`,
+# `X-GitHub-Delivery`, `Content-Type`), rewrites to
+# `/v1/integrations/github/issues` and proxies directly to
+# `AC_COORDINATOR_UPSTREAM`. Non-POST gets 405, query variants get 400 (never
+# proxied), and other paths keep the normal OIDC/web behaviour. Both log
+# filters redact `X-Hub-Signature-256`/`X-Hub-Signature`; no request body or
+# issue text is logged. The optional host-node profile is unchanged (no
+# webhook route).
+{
+	# Admin API stays on loopback inside the container only; it is used by the
+	# container healthcheck and is not reachable from the edge network.
+	admin localhost:2019
+
+	# Default logger (including error logs) must not persist cookies or
+	# identity headers. The site access log repeats the same redaction.
+	log {
+		output stdout
+		format filter {
+			wrap json
+			fields {
+				request>headers>Cookie delete
+				request>headers>Authorization delete
+				request>headers>X-Authenticated-Subject delete
+				request>headers>X-Authenticated-Projects delete
+				request>headers>X-Authenticated-Roles delete
+				request>headers>X-Auth-Request-User delete
+				request>headers>X-Auth-Request-Email delete
+				request>headers>X-Auth-Request-Groups delete
+				request>headers>X-Auth-Request-Roles delete
+				request>headers>X-Auth-Request-Preferred-Username delete
+				request>headers>X-Forwarded-User delete
+				request>headers>X-Forwarded-Email delete
+				request>headers>X-Forwarded-Groups delete
+				request>headers>X-Actor delete
+				request>headers>X-Node-Id delete
+				request>headers>X-Node-Token delete
+				request>headers>X-Verifier-Token delete
+				request>headers>X-Hub-Signature-256 delete
+				request>headers>X-Hub-Signature delete
+				request>uri query {
+					delete code
+					delete state
+					delete session_state
+					delete iss
+				}
+			}
+		}
+	}
+}
+
+# Authenticate with oauth2-proxy, strip the intermediate X-Auth-Request-*
+# headers, and forward only the trusted identity/project headers to the web
+# client. Imported by both the /api/* and static//identity handlers so the
+# boundary cannot diverge between them.
+(auth_and_proxy) {
+	forward_auth {$AC_OAUTH2_UPSTREAM} {
+		uri /oauth2/auth
+		# copy_headers copies ONLY verified auth-response headers. The roles
+		# header is optional and comes from a custom auth proxy; oauth2-proxy
+		# emits only X-Auth-Request-User/Email/Groups for the shipped stack.
+		copy_headers X-Auth-Request-User X-Auth-Request-Email X-Auth-Request-Groups {$AC_CADDY_ROLES_HEADER:X-Authenticated-Roles}
+		header_up X-Real-IP {remote_host}
+		@unauth status 401
+		handle_response @unauth {
+			redir * /oauth2/sign_in?rd={scheme}://{host}{uri} 302
+		}
+	}
+	# Inject X-Authenticated-Projects only when the verified OIDC groups claim
+	# yielded at least one project id. With no project claim the header is
+	# omitted entirely so the coordinator falls back to device binding.
+	#
+	# Note: do NOT add `header_up -X-Authenticated-Projects` here. Caddy applies
+	# header_up deletions after sets for the same field, which would remove the
+	# value injected below. Client-supplied copies are already deleted by the
+	# `request_header -X-Authenticated-Projects` lines at the top of the route,
+	# before forward_auth; only the verified value is set afterwards.
+	@has_projects expression {http.request.header.X-Auth-Request-Groups} != ""
+	handle @has_projects {
+		reverse_proxy {$AC_WEB_UPSTREAM} {
+			header_up -X-Auth-Request-Groups
+			header_up -X-Auth-Request-User
+			header_up -X-Auth-Request-Email
+			header_up -X-Auth-Request-Preferred-Username
+			header_up -X-Auth-Request-Roles
+			header_up -X-Actor
+			header_up -X-Node-Id
+			header_up -X-Node-Token
+			header_up -X-Verifier-Token
+			header_up X-Authenticated-Subject {http.request.header.X-Auth-Request-User}
+			header_up X-Authenticated-Projects {http.request.header.X-Auth-Request-Groups}
+		}
+	}
+	handle {
+		reverse_proxy {$AC_WEB_UPSTREAM} {
+			header_up -X-Auth-Request-Groups
+			header_up -X-Auth-Request-User
+			header_up -X-Auth-Request-Email
+			header_up -X-Auth-Request-Preferred-Username
+			header_up -X-Auth-Request-Roles
+			header_up -X-Actor
+			header_up -X-Node-Id
+			header_up -X-Node-Token
+			header_up -X-Verifier-Token
+			header_up X-Authenticated-Subject {http.request.header.X-Auth-Request-User}
+		}
+	}
+}
+
+{$AC_PUBLIC_HOST} {
+	tls {$AC_TLS_CERT_FILE} {$AC_TLS_KEY_FILE} {
+		protocols tls1.2 tls1.3
+	}
+	encode zstd gzip
+
+	# Access log to stdout (captured by the json-file driver). Sensitive
+	# headers (session cookies, identity headers) are deleted before logging.
+	log {
+		output stdout
+		format filter {
+			wrap json
+			fields {
+				request>headers>Cookie delete
+				request>headers>Authorization delete
+				request>headers>X-Authenticated-Subject delete
+				request>headers>X-Authenticated-Projects delete
+				request>headers>X-Authenticated-Roles delete
+				request>headers>X-Auth-Request-User delete
+				request>headers>X-Auth-Request-Email delete
+				request>headers>X-Auth-Request-Groups delete
+				request>headers>X-Auth-Request-Roles delete
+				request>headers>X-Auth-Request-Preferred-Username delete
+				request>headers>X-Forwarded-User delete
+				request>headers>X-Forwarded-Email delete
+				request>headers>X-Forwarded-Groups delete
+				request>headers>X-Actor delete
+				request>headers>X-Node-Id delete
+				request>headers>X-Node-Token delete
+				request>headers>X-Verifier-Token delete
+				request>headers>X-Hub-Signature-256 delete
+				request>headers>X-Hub-Signature delete
+				request>uri query {
+					delete code
+					delete state
+					delete session_state
+					delete iss
+				}
+				resp_headers>Set-Cookie delete
+			}
+		}
+	}
+
+	header {
+		-Server
+		X-Content-Type-Options nosniff
+		Referrer-Policy same-origin
+		X-Frame-Options DENY
+		# Enable HSTS only after every pilot browser trusts the certificate:
+		# Strict-Transport-Security "max-age=31536000"
+	}
+
+	# Everything below runs in explicit order. The identity headers are removed
+	# BEFORE forward_auth and before any upstream proxy call, so client-supplied
+	# copies (including X-Actor, X-Node-Id, X-Node-Token and
+	# X-Authenticated-Projects) never reach oauth2-proxy, the web client or the
+	# coordinator.
+	route {
+		request_header -X-Authenticated-Subject
+		request_header -X-Authenticated-Projects
+		request_header -X-Authenticated-Roles
+		request_header -X-Auth-Request-Roles
+		request_header -{$AC_CADDY_ROLES_HEADER:X-Authenticated-Roles}
+		request_header -X-Auth-Request-User
+		request_header -X-Auth-Request-Email
+		request_header -X-Auth-Request-Groups
+		request_header -X-Auth-Request-Preferred-Username
+		request_header -X-Forwarded-User
+		request_header -X-Forwarded-Email
+		request_header -X-Forwarded-Groups
+		request_header -X-Actor
+		request_header -X-Node-Id
+		request_header -X-Node-Token
+		request_header -X-Verifier-Token
+		request_header -X-Real-IP
+		request_header -X-Forwarded-Uri
+		request_header -X-Forwarded-Method
+		request_header -X-Forwarded-Host
+		request_header -X-Forwarded-Proto
+
+		# GitHub Issue webhook intake (Round 6): exact public path, POST only,
+		# no query string and no OIDC/forward_auth. Strips client identity,
+		# node, auth, cookie and forwarded headers; forwards the GitHub
+		# signature/event/delivery/Content-Type headers; rewrites to the
+		# coordinator endpoint and proxies directly on the internal backend.
+		# Other /integrations/* paths fall through to the normal OIDC/web
+		# catch-all (never proxied to the coordinator directly).
+		@github_webhook_path path /integrations/github/issues
+		handle @github_webhook_path {
+			request_header -Cookie
+			request_header -Authorization
+			request_header -X-Authenticated-Subject
+			request_header -X-Authenticated-Projects
+			request_header -X-Authenticated-Roles
+			request_header -X-Auth-Request-User
+			request_header -X-Auth-Request-Email
+			request_header -X-Auth-Request-Groups
+			request_header -X-Auth-Request-Roles
+			request_header -X-Auth-Request-Preferred-Username
+			request_header -X-Forwarded-User
+			request_header -X-Forwarded-Email
+			request_header -X-Forwarded-Groups
+			request_header -X-Forwarded-For
+			request_header -X-Actor
+			request_header -X-Node-Id
+			request_header -X-Node-Token
+			request_header -X-Verifier-Token
+			@github_webhook_post method POST
+			handle @github_webhook_post {
+				@github_webhook_query expression {http.request.uri.query} != ""
+				handle @github_webhook_query {
+					respond `{"code":"INVALID_REQUEST","message":"webhook query parameters are not allowed"}` 400
+				}
+				handle {
+					request_body {
+						max_size {$AC_GITHUB_MAX_REQUEST_BYTES:1048576}
+					}
+					rewrite * /v1/integrations/github/issues
+					reverse_proxy {$AC_COORDINATOR_UPSTREAM:coordinator:8080} {
+						header_up -Cookie
+						header_up -Authorization
+						header_up -X-Authenticated-Subject
+						header_up -X-Auth-Request-User
+						header_up -X-Auth-Request-Email
+						header_up -X-Auth-Request-Groups
+						header_up -X-Auth-Request-Roles
+						header_up -X-Auth-Request-Preferred-Username
+						header_up -X-Forwarded-User
+						header_up -X-Forwarded-Email
+						header_up -X-Forwarded-Groups
+						header_up -X-Actor
+						header_up -X-Node-Id
+						header_up -X-Node-Token
+						header_up -X-Verifier-Token
+					}
+				}
+			}
+			handle {
+				respond `{"code":"METHOD_NOT_ALLOWED","message":"method not allowed"}` 405
+			}
+		}
+
+		# OIDC login, callback and logout endpoints. These are the only
+		# browser-auth unauthenticated routes at the edge; oauth2-proxy handles
+		# the session. The exact GitHub webhook route above is the only other
+		# unauthenticated route (HMAC-verified by the coordinator, no OIDC).
+		handle /oauth2/* {
+			reverse_proxy {$AC_OAUTH2_UPSTREAM} {
+				header_up X-Real-IP {remote_host}
+				header_up X-Forwarded-Uri {uri}
+			}
+		}
+
+		# Public browser API: method-aware explicit allowlist. It mirrors the
+		# web client's trusted-mode allowlist (clients/web/server/routes.py) as defence
+		# in depth. P3 goal revision is exposed only as
+		# POST /api/v1/tasks/{taskId}/goals (GET /goals stays blocked at the
+		# edge). Q6 ContextManifest audit is exposed read-only as
+		# GET /api/v1/tasks/{taskId}/context-manifests (query runId/afterCursor/
+		# limit allowed); writes and GET /api/v1/runs/{id}/context-manifests stay
+		# blocked. Same-node run takeover is exposed only as
+		# POST /api/v1/tasks/{taskId}/takeover (POST-only, no GET route). Node,
+		# run, command, pairing, device and unknown routes are intentionally
+		# absent and get 403 before touching the web client. The stateless
+		# GoalCompiler candidate helper is exposed only as POST
+		# /api/v1/goals/compile (POST-only, no GET route). The Scenario Pack
+		# catalog is read-only: GET /api/v1/scenario-packs and
+		# GET /api/v1/scenario-packs/{packId} only; writes stay blocked.
+		# Stage 2 read-only SOP/Plan/Evidence projection is GET-only:
+		# GET /api/v1/sops, GET /api/v1/sops/{sopId}/versions/{version},
+		# GET /api/v1/tasks/{taskId}/sop (query runId) and
+		# GET /api/v1/tasks/{taskId}/evidence-bundles (query runId/limit).
+		# Safe path segments mirror the coordinator: sopId
+		# [a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?, version
+		# [A-Za-z0-9][A-Za-z0-9._-]{0,31}, taskId
+		# [A-Za-z0-9][A-Za-z0-9._:-]{0,127}; no percent/traversal/extra
+		# segments/trailing slash. These remain OIDC user routes; writes,
+		# /api/v1/runs/*, node routes and the host-node profile stay unchanged.
+		# The project management overview is read-only:
+		# GET /api/v1/projects/{projectId}/overview only; writes, extra segments
+		# and encoded/traversal variants stay blocked. Project ids are limited to
+		# the coordinator's safe slug shape (no percent/slash/whitespace).
+		# The web server's local delivery-profile catalog is read-only:
+		# GET /api/v1/delivery-profiles only; writes and extra segments stay
+		# blocked.
+		# First-class project registry reads are limited to the project list
+		# and one project detail: GET /api/v1/projects and
+		# GET /api/v1/projects/{projectId}. Host project adds/removes and
+		# directory browsing use the loopback Host bridge and are never
+		# exposed through the public edge.
+		# Development session metadata is read-only for browser clients:
+		# GET /api/v1/projects/{projectId}/development-sessions and
+		# GET .../development-sessions/{sessionId} only; writes and
+		# node-facing report routes stay blocked.
+		# Full evidence content is read-only: GET
+		# /api/v1/tasks/{taskId}/evidence-artifacts/{64-hex} only; Q10 remains
+		# the bounded list projection.
+		@public_api_read {
+			method GET
+			path_regexp public_api_read ^/api/v1/(health|delivery-profiles|projects(/[A-Za-z0-9][A-Za-z0-9._:-]{0,127})?|tasks/[A-Za-z0-9][A-Za-z0-9._:-]{0,127}/acceptance(/evidence/[A-Za-z0-9][A-Za-z0-9._:-]{0,127}:[0-9]+)?|tasks(/[^/]+(/(events|context-manifests))?)?|tasks/[A-Za-z0-9][A-Za-z0-9._:-]{0,127}/(sop|evidence-bundles|evidence-artifacts/[0-9a-f]{64})|approvals/[^/]+|projects/[A-Za-z0-9][A-Za-z0-9._:-]{0,127}/(nodes|overview|development-sessions(/[A-Za-z0-9][A-Za-z0-9._-]{0,63})?)|scenario-packs(/[^/%]+)?|sops(/[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?/versions/[A-Za-z0-9][A-Za-z0-9._-]{0,31})?)$
+		}
+		@public_api_write {
+			method POST
+			path_regexp public_api_write ^/api/v1/(acceptance/(preview|tasks|approvals/[A-Za-z0-9][A-Za-z0-9._:-]{0,127}/decisions)|tasks/[A-Za-z0-9][A-Za-z0-9._:-]{0,127}/acceptance/actions|tasks(/[^/]+(/hold|/commands|/goals|/takeover))?|approvals/[^/]+/decisions|goals/compile)$
+		}
+		handle /api/* {
+			handle @public_api_read {
+				import auth_and_proxy
+			}
+			handle @public_api_write {
+				import auth_and_proxy
+			}
+			respond `{"code":"FORBIDDEN","message":"API route is not exposed through the public edge"}` 403
+		}
+
+		# Static PWA shell and /identity. Authenticated; oauth2-proxy redirects
+		# unauthenticated browsers to the OIDC sign-in page.
+		handle {
+			import auth_and_proxy
+		}
+	}
+}

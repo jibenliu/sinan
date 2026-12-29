@@ -1,0 +1,847 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AgentConsistency · 任务执行时间线</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f5f7fa;
+      --panel: #ffffff;
+      --border: #d8dee6;
+      --text: #1f2933;
+      --muted: #5f6b7a;
+      --accent: #1f5fbf;
+      --danger: #b42318;
+      --warning: #8a5a00;
+      --warning-bg: #fff7e0;
+      --danger-bg: #fdecec;
+    }
+    * { box-sizing: border-box; }
+    html, body { max-width: 100%; overflow-x: hidden; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", "PingFang SC", sans-serif;
+      color: var(--text);
+      background: var(--bg);
+      line-height: 1.5;
+    }
+    .app-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 14px 16px;
+      background: #10243e;
+      color: #ffffff;
+    }
+    .app-header h1 { margin: 0; font-size: 18px; }
+    .viewer { font-size: 12px; color: #cfe0f5; overflow-wrap: anywhere; }
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 280px) minmax(0, 1fr) minmax(0, 320px);
+      gap: 16px;
+      align-items: start;
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+    .panel {
+      min-width: 0;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+    }
+    .panel h2 { margin: 0 0 10px; font-size: 15px; }
+    label { font-size: 13px; color: var(--muted); display: block; margin-bottom: 4px; }
+    input[type="text"] {
+      width: 100%;
+      min-height: 44px;
+      padding: 8px 10px;
+      font-size: 15px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+    button, .button-like {
+      min-height: 44px;
+      min-width: 44px;
+      padding: 8px 12px;
+      font-size: 14px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #ffffff;
+      color: var(--text);
+      cursor: pointer;
+    }
+    button:focus-visible, input:focus-visible, a:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    button[aria-pressed="true"] {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+    .task-form { display: grid; gap: 8px; }
+    .tracks, .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+    .snapshot, .muted { font-size: 12px; color: var(--muted); margin: 8px 0 0; overflow-wrap: anywhere; }
+    .notice {
+      margin: 8px 0;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--warning-bg);
+      color: var(--warning);
+      font-size: 13px;
+      overflow-wrap: anywhere;
+    }
+    .refresh-hint { border: 1px dashed #d4a72c; }
+    .error {
+      margin: 8px 0;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--danger-bg);
+      color: var(--danger);
+      font-size: 13px;
+      overflow-wrap: anywhere;
+    }
+    .timeline-list { list-style: none; margin: 8px 0 0; padding: 0; }
+    .timeline-item {
+      min-width: 0;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 10px;
+      background: #fbfcfe;
+    }
+    .item-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 10px;
+      margin-bottom: 6px;
+    }
+    .time-label, .tool-label, .kind-label {
+      display: inline-block;
+      max-width: 100%;
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #eef2f7;
+      color: #334155;
+      overflow-wrap: anywhere;
+    }
+    .time-label { font-variant-numeric: tabular-nums; }
+    .summary-text {
+      display: block;
+      margin: 4px 0;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+      white-space: normal;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #eef2f7;
+      color: #334155;
+      overflow-wrap: anywhere;
+    }
+    .badge.failed { background: var(--danger-bg); color: var(--danger); }
+    .badge.pending { background: var(--warning-bg); color: var(--warning); }
+    .badge.orphan { background: var(--warning-bg); color: var(--warning); }
+    .association-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin: 6px 0;
+      font-size: 12px;
+      color: var(--muted);
+      overflow-wrap: anywhere;
+    }
+    .item-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+    .link-button {
+      min-height: 36px;
+      padding: 4px 10px;
+      font-size: 12px;
+    }
+    .evidence-link, .evidence-missing { font-size: 12px; overflow-wrap: anywhere; }
+    .evidence-link { color: var(--accent); }
+    .evidence-missing { color: var(--muted); }
+    .empty-state {
+      margin: 12px 0;
+      padding: 16px;
+      border: 1px dashed var(--border);
+      border-radius: 10px;
+      text-align: center;
+      color: var(--muted);
+    }
+    .pager { display: flex; justify-content: center; margin-top: 10px; }
+    .detail-panel dl { margin: 0; }
+    .detail-panel .detail-row { margin-bottom: 8px; }
+    .detail-panel dt { font-size: 12px; color: var(--muted); }
+    .detail-panel dd { margin: 2px 0 0; font-size: 13px; overflow-wrap: anywhere; word-break: break-word; }
+    .detail-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+    @media (max-width: 720px) {
+      .layout {
+        grid-template-columns: minmax(0, 1fr);
+        padding: 12px;
+        gap: 12px;
+      }
+      .panel { padding: 12px; }
+      .timeline-item { padding: 10px; }
+      .detail-panel { position: static; }
+    }
+  </style>
+</head>
+<body>
+  <header class="app-header">
+    <h1>AgentConsistency · 任务执行时间线</h1>
+    <span class="viewer" id="viewer-label">只读视图 · 默认查看者 actor:U7</span>
+  </header>
+  <main class="layout">
+    <section class="panel task-panel" aria-label="任务与快照">
+      <h2>任务</h2>
+      <form class="task-form" id="task-form">
+        <div>
+          <label for="task-input">任务编号</label>
+          <input id="task-input" type="text" value="F7" autocomplete="off">
+        </div>
+        <div class="row">
+          <button id="open-task" type="submit">打开任务</button>
+          <button id="refresh-button" type="button">刷新</button>
+        </div>
+      </form>
+      <p class="snapshot" id="snapshot-info" data-snapshot=""></p>
+      <p class="notice refresh-hint" id="refresh-hint" data-refresh-hint hidden></p>
+    </section>
+
+    <section class="panel timeline-panel" aria-label="时间线">
+      <h2>时间线 <span class="muted" id="timeline-count"></span></h2>
+      <div class="tracks" role="tablist" aria-label="轨道">
+        <button type="button" id="track-execution" class="track-button" data-track="execution" aria-pressed="true">执行轨</button>
+        <button type="button" id="track-audit" class="track-button" data-track="audit" aria-pressed="false">审计轨</button>
+      </div>
+      <div class="filters" role="group" aria-label="筛选">
+        <button type="button" id="filter-all" class="filter-button" data-filter="all" aria-pressed="true">全部</button>
+        <button type="button" id="filter-failed" class="filter-button" data-filter="failed" aria-pressed="false">失败</button>
+        <button type="button" id="filter-approval" class="filter-button" data-filter="approval" aria-pressed="false">审批</button>
+      </div>
+      <p class="notice" id="state-notice" data-notice hidden></p>
+      <p class="error" id="error-banner" role="alert" data-error hidden></p>
+      <ol id="timeline-list" class="timeline-list" data-state=""></ol>
+      <div id="empty-state" class="empty-state" data-empty-state="" hidden>
+        <p id="empty-state-text">暂无时间线记录</p>
+      </div>
+      <div class="pager">
+        <button id="next-page" type="button" data-action="next-page" hidden>加载更多</button>
+      </div>
+    </section>
+
+    <aside class="panel detail-panel" id="detail-panel" aria-label="事件详情" data-event-key="" hidden>
+      <div class="detail-header">
+        <h2>事件详情</h2>
+        <button id="detail-close" type="button">关闭</button>
+      </div>
+      <dl>
+        <div class="detail-row"><dt>事件键</dt><dd id="detail-event-key"></dd></div>
+        <div class="detail-row"><dt>轨道</dt><dd id="detail-track"></dd></div>
+        <div class="detail-row"><dt>序号 / rev</dt><dd id="detail-ordinal"></dd></div>
+        <div class="detail-row"><dt>类型</dt><dd id="detail-kind"></dd></div>
+        <div class="detail-row"><dt>时间</dt><dd id="detail-time"></dd></div>
+        <div class="detail-row"><dt>时间依据</dt><dd id="detail-time-basis"></dd></div>
+        <div class="detail-row"><dt>摘要</dt><dd id="detail-summary"></dd></div>
+        <div class="detail-row"><dt>结果</dt><dd id="detail-outcome"></dd></div>
+        <div class="detail-row"><dt>调用引用</dt><dd id="detail-call-ref"></dd></div>
+        <div class="detail-row"><dt>关联</dt><dd id="detail-association"></dd></div>
+        <div class="detail-row"><dt>证据引用</dt><dd id="detail-evidence"></dd></div>
+      </dl>
+    </aside>
+  </main>
+
+  <script>
+    "use strict";
+
+    var UNKNOWN_LABEL = "UNKNOWN";
+    var TRACK_LABELS = { execution: "执行轨", audit: "审计轨" };
+    var FILTER_LABELS = { all: "全部", failed: "失败", approval: "审批" };
+    var KIND_LABELS = {
+      user: "用户",
+      tool: "工具",
+      result: "结果",
+      assistant: "助手",
+      approval: "审批",
+      audit: "审计",
+      legacy_sync: "旧同步",
+      mystery: "未知类别"
+    };
+
+    var state = {
+      taskId: "F7",
+      track: "execution",
+      filter: "all",
+      limit: 50,
+      cursor: null,
+      items: [],
+      snapshot: null,
+      hasNewerData: false,
+      loading: false,
+      detailKey: null,
+      initialized: false,
+      pendingHashOpen: false,
+      pendingReset: false
+    };
+
+    function byId(id) {
+      return document.getElementById(id);
+    }
+
+    function setText(id, value) {
+      var element = byId(id);
+      if (element) {
+        element.textContent = value === null || value === undefined ? "" : String(value);
+      }
+    }
+
+    function formatTime(item) {
+      if (item.displayTime === null || item.displayTime === undefined || item.displayTime === "") {
+        return UNKNOWN_LABEL;
+      }
+      return String(item.displayTime);
+    }
+
+    function formatTool(item) {
+      if (item.track === "audit") {
+        return item.isApproval ? "审批" : "审计";
+      }
+      if (item.kind === "tool") {
+        return item.tool ? String(item.tool) : UNKNOWN_LABEL;
+      }
+      return KIND_LABELS[item.kind] || UNKNOWN_LABEL;
+    }
+
+    function formatKind(item) {
+      if (item.track === "audit") {
+        return item.isApproval ? "审批" : "审计";
+      }
+      return KIND_LABELS[item.kind] || UNKNOWN_LABEL;
+    }
+
+    function formatOutcome(item) {
+      if (item.outcome === "failed") return "失败";
+      if (item.outcome === "returned") return "已返回";
+      if (item.outcome) return String(item.outcome);
+      return item.track === "audit" ? "无" : "未记录";
+    }
+
+    function associationText(item) {
+      var association = item.association;
+      if (!association) {
+        if (item.track === "audit") {
+          return item.isApproval ? "审批事件" : "人工操作（非审批）";
+        }
+        return "";
+      }
+      if (association.role === "call") {
+        if (association.status === "pending") {
+          return "调用 #" + association.callRef + " 待返回";
+        }
+        return "调用 #" + association.callRef + " → 结果 #" + association.resultRef +
+          "（" + association.status + "）";
+      }
+      if (association.role === "result") {
+        if (!association.attached) {
+          var suffix = association.callRef === null || association.callRef === undefined
+            ? "（callRef 缺失）"
+            : "（callRef #" + association.callRef + "）";
+          return "未关联调用" + suffix;
+        }
+        return "来自调用 #" + association.callRef + "（" + association.status + "）";
+      }
+      return "";
+    }
+
+    function associationClass(item) {
+      var association = item.association;
+      if (!association) return "";
+      if (association.status === "pending") return "pending";
+      if (association.status === "orphan") return "orphan";
+      return "";
+    }
+
+    function clearError() {
+      var banner = byId("error-banner");
+      banner.hidden = true;
+      banner.textContent = "";
+      banner.setAttribute("data-error", "");
+    }
+
+    function showError(message) {
+      var banner = byId("error-banner");
+      banner.hidden = false;
+      banner.textContent = message;
+      banner.setAttribute("data-error", message);
+    }
+
+    function showNotice(message) {
+      var notice = byId("state-notice");
+      notice.hidden = false;
+      notice.textContent = message;
+      notice.setAttribute("data-notice", message);
+    }
+
+    function clearNotice() {
+      var notice = byId("state-notice");
+      notice.hidden = true;
+      notice.textContent = "";
+      notice.setAttribute("data-notice", "");
+    }
+
+    function updateControls() {
+      ["execution", "audit"].forEach(function (track) {
+        var button = byId("track-" + track);
+        button.setAttribute("aria-pressed", state.track === track ? "true" : "false");
+      });
+      ["all", "failed", "approval"].forEach(function (filter) {
+        var button = byId("filter-" + filter);
+        button.setAttribute("aria-pressed", state.filter === filter ? "true" : "false");
+      });
+    }
+
+    function buildItemElement(item) {
+      var listItem = document.createElement("li");
+      listItem.className = "timeline-item";
+      listItem.setAttribute("data-event-key", item.eventKey);
+      listItem.setAttribute("data-track", item.track);
+      listItem.setAttribute("data-ordinal", String(item.ordinal));
+      listItem.setAttribute("data-kind", String(item.kind));
+      listItem.setAttribute("data-time-basis", item.timeBasis);
+
+      var header = document.createElement("div");
+      header.className = "item-header";
+
+      var time = document.createElement("span");
+      time.className = "time-label";
+      time.setAttribute("data-time-label", "");
+      time.textContent = formatTime(item);
+      header.appendChild(time);
+
+      var tool = document.createElement("span");
+      tool.className = "tool-label";
+      tool.setAttribute("data-tool-label", "");
+      tool.textContent = formatTool(item);
+      header.appendChild(tool);
+
+      var kind = document.createElement("span");
+      kind.className = "kind-label";
+      kind.setAttribute("data-kind-label", "");
+      kind.textContent = formatKind(item);
+      header.appendChild(kind);
+
+      if (item.outcome === "failed" || item.outcome === "returned") {
+        var outcome = document.createElement("span");
+        outcome.className = "badge" + (item.outcome === "failed" ? " failed" : "");
+        outcome.setAttribute("data-outcome", item.outcome);
+        outcome.textContent = formatOutcome(item);
+        header.appendChild(outcome);
+      }
+      listItem.appendChild(header);
+
+      var summary = document.createElement("span");
+      summary.className = "summary-text";
+      summary.setAttribute("data-summary", "");
+      summary.textContent = item.summary;
+      listItem.appendChild(summary);
+
+      var associationLine = associationText(item);
+      if (associationLine) {
+        var associationRow = document.createElement("div");
+        associationRow.className = "association-row";
+        var association = item.association;
+        associationRow.setAttribute(
+          "data-association",
+          association ? association.status : (item.track === "audit" ? "audit" : "none")
+        );
+        if (association && association.callRef !== null && association.callRef !== undefined) {
+          associationRow.setAttribute("data-call-ref", String(association.callRef));
+        }
+        if (association && association.resultRef !== null && association.resultRef !== undefined) {
+          associationRow.setAttribute("data-result-ref", String(association.resultRef));
+        }
+        var associationLabel = document.createElement("span");
+        associationLabel.setAttribute("data-association-text", "");
+        associationLabel.textContent = associationLine;
+        associationRow.appendChild(associationLabel);
+
+        if (
+          association &&
+          ((association.role === "call" && association.resultRef !== null && association.resultRef !== undefined) ||
+            (association.role === "result" && association.attached))
+        ) {
+          var targetOrdinal = association.role === "call" ? association.resultRef : association.callRef;
+          var targetKind = association.role === "call" ? "result" : "tool";
+          var target = state.items.find(function (candidate) {
+            return candidate.track === "execution" &&
+              candidate.kind === targetKind &&
+              candidate.ordinal === targetOrdinal &&
+              candidate.streamId === item.streamId;
+          });
+          var jumpButton = document.createElement("button");
+          jumpButton.type = "button";
+          jumpButton.className = "link-button";
+          jumpButton.setAttribute("data-action", "jump");
+          jumpButton.textContent = association.role === "call"
+            ? "查看结果 #" + association.resultRef
+            : "查看调用 #" + association.callRef;
+          if (target) {
+            jumpButton.setAttribute("data-jump-key", target.eventKey);
+            jumpButton.addEventListener("click", function () {
+              openDetailByKey(target.eventKey, { fromHash: false });
+            });
+          } else {
+            jumpButton.setAttribute("data-jump-key", "");
+            jumpButton.addEventListener("click", function () {
+              showNotice("关联事件在另一页，请翻页后查看");
+            });
+          }
+          associationRow.appendChild(jumpButton);
+        }
+        listItem.appendChild(associationRow);
+      }
+
+      var actions = document.createElement("div");
+      actions.className = "item-actions";
+      var detailButton = document.createElement("button");
+      detailButton.type = "button";
+      detailButton.className = "detail-button";
+      detailButton.setAttribute("data-action", "detail");
+      detailButton.setAttribute("data-detail-key", item.eventKey);
+      detailButton.textContent = "查看详情";
+      detailButton.addEventListener("click", function () {
+        openDetailByKey(item.eventKey, { fromHash: false });
+      });
+      actions.appendChild(detailButton);
+      listItem.appendChild(actions);
+
+      if (item.evidenceRef) {
+        var evidenceLink = document.createElement("a");
+        evidenceLink.className = "evidence-link";
+        evidenceLink.setAttribute("data-evidence-link", "");
+        evidenceLink.setAttribute("href", item.evidenceRef);
+        evidenceLink.textContent = "原始证据：" + item.evidenceRef;
+        listItem.appendChild(evidenceLink);
+      }
+
+      var associationClassValue = associationClass(item);
+      if (associationClassValue) {
+        listItem.setAttribute("data-association-state", associationClassValue);
+      }
+      return listItem;
+    }
+
+    function renderList() {
+      var list = byId("timeline-list");
+      list.replaceChildren();
+      state.items.forEach(function (item) {
+        list.appendChild(buildItemElement(item));
+      });
+    }
+
+    function render(payload, reset) {
+      state.cursor = payload.page.nextCursor || null;
+      state.snapshot = payload.snapshot;
+      state.hasNewerData = !!payload.hasNewerData;
+
+      var list = byId("timeline-list");
+      list.setAttribute("data-state", payload.state);
+      list.setAttribute("data-track", payload.track);
+      list.setAttribute("data-filter", payload.filter);
+      list.setAttribute("data-item-count", String(state.items.length));
+      renderList();
+
+      var empty = byId("empty-state");
+      var isEmpty = state.items.length === 0;
+      empty.hidden = !isEmpty;
+      empty.setAttribute("data-empty-state", isEmpty ? payload.state : "");
+      setText(
+        "empty-state-text",
+        payload.state === "EMPTY" ? "暂无时间线记录" : "当前筛选没有可展示的记录"
+      );
+
+      if (payload.notice) {
+        showNotice(payload.notice);
+      } else {
+        clearNotice();
+      }
+
+      var snapshotInfo = byId("snapshot-info");
+      snapshotInfo.setAttribute("data-task", payload.taskId);
+      snapshotInfo.setAttribute("data-track", payload.track);
+      snapshotInfo.setAttribute("data-filter", payload.filter);
+      snapshotInfo.setAttribute("data-upper-bound", String(payload.snapshot.upperBound));
+      snapshotInfo.setAttribute("data-ordinal-upper-bound", String(payload.snapshot.ordinalUpperBound));
+      snapshotInfo.setAttribute("data-loaded", String(state.items.length));
+      snapshotInfo.textContent =
+        "任务 " + payload.taskId + " · " + TRACK_LABELS[payload.track] + " · " +
+        FILTER_LABELS[payload.filter] + " · 快照上界 #" +
+        (payload.snapshot.ordinalUpperBound === null ? "—" : payload.snapshot.ordinalUpperBound) +
+        " · 已加载 " + state.items.length + " 条";
+
+      var refreshHint = byId("refresh-hint");
+      if (payload.hasNewerData) {
+        refreshHint.hidden = false;
+        refreshHint.textContent = "检测到新记录；当前仍显示固定快照，点击“刷新”查看最新内容。";
+        refreshHint.setAttribute("data-refresh-hint", "newer-data");
+      } else {
+        refreshHint.hidden = true;
+        refreshHint.textContent = "";
+        refreshHint.setAttribute("data-refresh-hint", "");
+      }
+
+      var nextButton = byId("next-page");
+      nextButton.hidden = !payload.page.nextCursor;
+      nextButton.disabled = !payload.page.nextCursor;
+      nextButton.setAttribute("data-has-more", payload.page.nextCursor ? "true" : "false");
+
+      setText("timeline-count", "共 " + state.items.length + " 条已加载");
+
+      if (reset && state.detailKey) {
+        var stillPresent = state.items.some(function (item) {
+          return item.eventKey === state.detailKey;
+        });
+        if (!stillPresent) {
+          closeDetail(false);
+        }
+      }
+    }
+
+    function setDetailText(id, value) {
+      setText(id, value);
+    }
+
+    function openDetailByKey(key, options) {
+      var item = state.items.find(function (candidate) {
+        return candidate.eventKey === key;
+      });
+      if (!item) {
+        showNotice("详情事件不在当前页");
+        return false;
+      }
+      var fromHash = !!(options && options.fromHash);
+      state.detailKey = key;
+      var panel = byId("detail-panel");
+      panel.hidden = false;
+      panel.setAttribute("data-event-key", key);
+      setDetailText("detail-event-key", item.eventKey);
+      setDetailText("detail-track", item.track);
+      setDetailText("detail-ordinal", String(item.ordinal));
+      setDetailText("detail-kind", formatKind(item));
+      setDetailText("detail-time", formatTime(item));
+      setDetailText("detail-time-basis", item.timeBasis);
+      setDetailText("detail-summary", item.summary);
+      setDetailText("detail-outcome", formatOutcome(item));
+      setDetailText(
+        "detail-call-ref",
+        item.callRef === null || item.callRef === undefined ? "—" : String(item.callRef)
+      );
+      setDetailText("detail-association", associationText(item) || "无");
+
+      var evidenceHost = byId("detail-evidence");
+      evidenceHost.replaceChildren();
+      if (item.evidenceRef) {
+        var link = document.createElement("a");
+        link.className = "evidence-link";
+        link.setAttribute("data-evidence-link", "");
+        link.setAttribute("href", item.evidenceRef);
+        link.textContent = item.evidenceRef;
+        evidenceHost.appendChild(link);
+      } else {
+        var missing = document.createElement("span");
+        missing.className = "evidence-missing";
+        missing.setAttribute("data-evidence-missing", "");
+        missing.textContent = "证据引用不可得";
+        evidenceHost.appendChild(missing);
+      }
+      if (!fromHash) {
+        window.location.hash = "#event=" + encodeURIComponent(key);
+      }
+      return true;
+    }
+
+    function closeDetail(clearHash) {
+      state.detailKey = null;
+      var panel = byId("detail-panel");
+      panel.hidden = true;
+      panel.setAttribute("data-event-key", "");
+      if (clearHash !== false && window.location.hash) {
+        window.location.hash = "";
+      }
+    }
+
+    function eventKeyFromHash() {
+      var hash = window.location.hash || "";
+      if (hash.indexOf("#event=") !== 0) return null;
+      try {
+        return decodeURIComponent(hash.slice("#event=".length));
+      } catch (error) {
+        return null;
+      }
+    }
+
+    function openDetailFromHash() {
+      var key = eventKeyFromHash();
+      if (!key) return false;
+      if (!state.items.some(function (item) { return item.eventKey === key; })) {
+        if (state.items.length) {
+          showNotice("详情事件不在当前页");
+        }
+        return false;
+      }
+      return openDetailByKey(key, { fromHash: true });
+    }
+
+    async function loadTimeline(options) {
+      var reset = !!(options && options.reset);
+      if (state.loading) {
+        if (reset) state.pendingReset = true;
+        return;
+      }
+      state.loading = true;
+      clearError();
+      if (reset) {
+        state.cursor = null;
+        state.items = [];
+      }
+      var params = new URLSearchParams();
+      params.set("track", state.track);
+      params.set("filter", state.filter);
+      params.set("limit", String(state.limit));
+      if (!reset && state.cursor) {
+        params.set("cursor", state.cursor);
+      }
+      var url = "/api/task/" + encodeURIComponent(state.taskId) + "/timeline?" + params.toString();
+      try {
+        var response = await fetch(url);
+        var payload = await response.json();
+        if (!response.ok) {
+          state.items = [];
+          state.cursor = null;
+          state.snapshot = null;
+          state.hasNewerData = false;
+          var list = byId("timeline-list");
+          list.replaceChildren();
+          list.setAttribute("data-state", "ERROR");
+          list.setAttribute("data-item-count", "0");
+          byId("empty-state").hidden = true;
+          byId("next-page").hidden = true;
+          byId("refresh-hint").hidden = true;
+          clearNotice();
+          var message = response.status === 404
+            ? "任务不存在或无权查看"
+            : (payload.error && payload.error.message) || "加载失败";
+          showError(message);
+          return;
+        }
+        if (reset) {
+          state.items = payload.items;
+        } else {
+          state.items = state.items.concat(payload.items);
+        }
+        render(payload, reset);
+        if (reset) {
+          openDetailFromHash();
+        }
+      } catch (error) {
+        state.items = [];
+        renderList();
+        showError("加载失败：" + (error && error.message ? error.message : "unknown"));
+      } finally {
+        state.loading = false;
+        if (state.pendingReset) {
+          state.pendingReset = false;
+          resetAndLoad();
+        }
+      }
+    }
+
+    function resetAndLoad() {
+      state.cursor = null;
+      loadTimeline({ reset: true });
+    }
+
+    function attachHandlers() {
+      byId("task-form").addEventListener("submit", function (event) {
+        if (event && event.preventDefault) event.preventDefault();
+        var nextTask = byId("task-input").value.trim();
+        if (!nextTask) {
+          showError("请输入任务编号");
+          return;
+        }
+        state.taskId = nextTask;
+        closeDetail(true);
+        resetAndLoad();
+      });
+      byId("refresh-button").addEventListener("click", function () {
+        resetAndLoad();
+      });
+      byId("track-execution").addEventListener("click", function () {
+        if (state.track === "execution") return;
+        state.track = "execution";
+        state.filter = "all";
+        updateControls();
+        resetAndLoad();
+      });
+      byId("track-audit").addEventListener("click", function () {
+        if (state.track === "audit") return;
+        state.track = "audit";
+        state.filter = "all";
+        updateControls();
+        resetAndLoad();
+      });
+      ["all", "failed", "approval"].forEach(function (filter) {
+        byId("filter-" + filter).addEventListener("click", function () {
+          if (state.filter === filter) return;
+          state.filter = filter;
+          updateControls();
+          resetAndLoad();
+        });
+      });
+      byId("next-page").addEventListener("click", function () {
+        if (state.cursor) {
+          loadTimeline({ reset: false });
+        }
+      });
+      byId("detail-close").addEventListener("click", function () {
+        closeDetail(true);
+      });
+      window.addEventListener("hashchange", function () {
+        openDetailFromHash();
+      });
+    }
+
+    function init() {
+      var search = window.location.search || "";
+      var params = new URLSearchParams(search);
+      state.taskId = params.get("task") || "F7";
+      state.track = params.get("track") === "audit" ? "audit" : "execution";
+      var filterParam = params.get("filter");
+      state.filter = filterParam === "failed" || filterParam === "approval" ? filterParam : "all";
+      var limitParam = parseInt(params.get("limit") || "", 10);
+      state.limit = Number.isFinite(limitParam) && limitParam >= 1 && limitParam <= 100 ? limitParam : 50;
+      byId("task-input").value = state.taskId;
+      updateControls();
+      attachHandlers();
+      state.initialized = true;
+      loadTimeline({ reset: true });
+    }
+
+    init();
+  </script>
+</body>
+</html>

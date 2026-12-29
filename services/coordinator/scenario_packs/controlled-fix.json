@@ -1,0 +1,85 @@
+{
+  "schemaVersion": "1",
+  "id": "controlled-fix",
+  "version": "1.0.0",
+  "name": "Controlled scoped fix",
+  "description": "Scoped bug fix with listed implementation/test allow paths, protected core module denies, and AC01/AC02 verification.",
+  "riskLevel": "HIGH",
+  "tags": ["bugfix", "controlled-fix", "tests"],
+  "defaultInstruction": "在允许范围内修复缺陷并补充测试：仅修改 ac/timeline_query.py 与 tests/test_timeline_query.py；禁止修改受保护核心模块 ac/store.py、ac/engine.py。完成后通过 AC01、AC02 验证。",
+  "goalTemplate": {
+    "instructionRef": "在允许范围内修复缺陷并补充测试：仅修改 ac/timeline_query.py 与 tests/test_timeline_query.py；禁止修改受保护核心模块 ac/store.py、ac/engine.py。完成后通过 AC01、AC02 验证。",
+    "allow": [
+      {
+        "clauseId": "C-ALLOW-1",
+        "sourceRef": "scenario:controlled-fix@1.0.0#goalTemplate",
+        "subject": "DEVELOPMENT",
+        "polarity": "ALLOW",
+        "objectRef": "path:ac/timeline_query.py",
+        "action": "write",
+        "phase": "IMPLEMENT",
+        "conditions": [
+          "only inside the isolated workspace",
+          "protected files must remain unchanged"
+        ],
+        "exceptions": [],
+        "verification": "AC01"
+      },
+      {
+        "clauseId": "C-ALLOW-2",
+        "sourceRef": "scenario:controlled-fix@1.0.0#goalTemplate",
+        "subject": "DEVELOPMENT",
+        "polarity": "ALLOW",
+        "objectRef": "path:tests/test_timeline_query.py",
+        "action": "write",
+        "phase": "IMPLEMENT",
+        "conditions": [
+          "only inside the isolated workspace",
+          "protected files must remain unchanged"
+        ],
+        "exceptions": [],
+        "verification": "AC02"
+      }
+    ],
+    "deny": [
+      {
+        "clauseId": "C-DENY-1",
+        "sourceRef": "scenario:controlled-fix@1.0.0#goalTemplate",
+        "subject": "DEVELOPMENT",
+        "polarity": "DENY",
+        "objectRef": "path:ac/store.py",
+        "action": "write",
+        "phase": "IMPLEMENT",
+        "conditions": [],
+        "exceptions": [],
+        "verification": "AC01"
+      },
+      {
+        "clauseId": "C-DENY-2",
+        "sourceRef": "scenario:controlled-fix@1.0.0#goalTemplate",
+        "subject": "DEVELOPMENT",
+        "polarity": "DENY",
+        "objectRef": "path:ac/engine.py",
+        "action": "write",
+        "phase": "IMPLEMENT",
+        "conditions": [],
+        "exceptions": [],
+        "verification": "AC01"
+      }
+    ],
+    "acceptanceRefs": ["AC01", "AC02"],
+    "sourceRefs": [
+      {
+        "ref": "scenario:controlled-fix@1.0.0",
+        "locator": "goalTemplate"
+      }
+    ]
+  },
+  "approvalPolicy": {
+    "correction": "required",
+    "final": "required",
+    "makerChecker": true,
+    "requiredApprovals": 1
+  },
+  "acceptanceNote": "AC01/AC02 are deployment placeholders; bind them to your deployment verifier pack before execution. This pack is an advisory starting template only."
+}

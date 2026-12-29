@@ -1,0 +1,102 @@
+{
+  "schemaVersion": "1",
+  "stage": "3B",
+  "task": "task-141 (Stage 3B fixture/checks/screenshots + 1/2/3A regressions + legacy retirement)",
+  "recordedAt": "2026-12-24T16:05:00Z",
+  "baseStage3A": {
+    "acceptedEvidence": {
+      "report": "4687ae326fe5fd466f5121f81918c92693a90a4f23552de267baf41d2527d8b8",
+      "manifest": "016fd2ecfe9409a8677e1c22862e968d55801fc1fe14a8ebbd6086c70a840734",
+      "checks": "08205f47dbd7631475c8baeaead66587ba00ae48f1c99deea8a210ec4bb8d03d",
+      "capabilityMatrix": "f9ae7d195eb36c778a19ced4849f61acfaf41df1d234fd807e59e511320cdec2",
+      "deferrals": "ba450b388b32d98d0082e1d794983579e941e23fdb71dc56a0d75b6b7389cf6f",
+      "testBaseline": "3e56a28bf9a2868211ef0b8c8dfbd7271424a2975de800546820526bcb201c54",
+      "webHashTree": "767789125778fd3526eb9bd7d850cc6e67890ee0c54a8fe250be8252838d643a"
+    },
+    "counts": {
+      "web_tests": 91,
+      "workbench_tests": 14,
+      "dom_tests": 84,
+      "stage2_behavior_tests": 16,
+      "sw_tests": 7,
+      "console_tests": 10,
+      "wizard_tests": 16,
+      "deploy_assets_tests": 50,
+      "deploy_full_tests": 103,
+      "full_python_discover": {
+        "passed": 783,
+        "skipped": 7
+      },
+      "stage3a_browser_checks": 20,
+      "stage3a_layout_views": 72,
+      "stage3a_axe_runs": 39,
+      "stage3a_screenshots": 162,
+      "stage3a_screens": 18,
+      "fixture_tasks": 37,
+      "stage1_regression": 38,
+      "stage2_regression": 18
+    }
+  },
+  "candidateStage3B": {
+    "web": {
+      "tests": 93,
+      "digest": "dba60ce8188d249e2902e9152a70d613df01861b20669170da05dd7ecdee01f3",
+      "files": 36,
+      "bytes": 3601257,
+      "notes": "frozen task-140/143 tree (native P3/P4/steer/P6 + legacy retirement + L01/X01/fallback axe fixes + task-143 literal-null/malformed/steer-P2/i18n-notice/empty-source-row fixes); last edit 00:50:26, frozen 00:52; no committed browser script in clients/web (pure/static/unit only)"
+    },
+    "stage3b_behavior_tests": 12,
+    "workbench_tests": 14,
+    "dom_tests": 84,
+    "stage2_behavior_tests": 16,
+    "sw_tests": 7,
+    "console_tests": 10,
+    "wizard_tests": 16,
+    "deploy_assets_tests": 50,
+    "deploy_full_tests": 103,
+    "demo_tests": 55,
+    "t42_golden_tests": 48,
+    "full_python_discover": {
+      "passed": 785,
+      "skipped": 7,
+      "source": "web-dev + ops confirmed on final tree dba60ce8 (ops run: 785 OK / 7 skipped in 138.7s)"
+    },
+    "stage3b_fixture_tasks": 37,
+    "stage3b_browser_checks": 15,
+    "stage3b_layout_views": 72,
+    "stage3b_axe_runs": 39,
+    "stage3b_screenshots": 162,
+    "stage3b_screens": 18,
+    "stage3b_full_page_screens": 14,
+    "stage3b_viewport_section_screens": 4,
+    "stage1_regression": {
+      "command": "node quality/ui/run_checks.mjs --out docs/planning/AgentConsistency-1.0/evidence/ui/stage3b/regression/stage1-checks-on-stage3b-tree.json",
+      "passed": 38,
+      "total": 38,
+      "notes": "unchanged on 3B tree (legacy fallback target of legacy-specific assertions)"
+    },
+    "stage2_regression": {
+      "command": "node quality/ui/run_stage2_checks.mjs --out docs/planning/AgentConsistency-1.0/evidence/ui/stage3b/regression/stage2-checks-on-stage3b-tree.json",
+      "passed": 18,
+      "total": 18,
+      "notes": "adapted only for legacy retirement: B01 DONE / B04 QUEUED expect hidden empty legacy-controls wrapper; panels/evidence/approval/read-only coverage preserved"
+    },
+    "stage3a_regression": {
+      "command": "node quality/ui/run_stage3a_checks.mjs --out docs/planning/AgentConsistency-1.0/evidence/ui/stage3b/regression/stage3a-checks-on-stage3b-tree.json",
+      "passed": 20,
+      "total": 20,
+      "notes": "adapted only for legacy retirement: native surface expects hidden legacy controls + new header note; B12 legacy-control functional checks run via legacy toggle fallback; B01/B06/B14 wrapper/note expectations updated; K01 expects 9 native sections; no assertions dropped; --out writes only to regression path; accepted stage3a/checks remains the known overwritten 20/20 copy (accepted 08205f47…, current c05289e1…)."
+    },
+    "smoke_checks": null,
+    "validate_checks": null,
+    "notes": [
+      "Smoke/validate not rerun for Stage 3B (clients/web/harness/evidence only; no deploy/backend/Caddy change); Stage 1/2 reference smoke (144/0) and validate (21/0) remain.",
+      "OIDC/Keycloak live smoke and real-model smoke not rerun.",
+      "Stage 1/2/3A tracked evidence (447 files: 159 stage1 + 117 stage2 + 171 stage3a): 446 byte-identical to the accepted snapshot; 1 known tooling exception stage3a/checks.json (accepted 08205f47… → current/regression c05289e1…; 20/20 unchanged; overwrite happened before --out/guard existed; regression copy preserved at stage3b/regression/stage3a-checks-on-stage3b-tree.json; INTEGRITY-NOTE.md added under lead authorization, not in accepted snapshot). run_stage3a_checks.mjs now supports --out and refuses to overwrite the accepted path unless --allow-accepted-overwrite.",
+      "Stage 3B changes are working-tree/untracked on top of index 06b8d002 at HEAD 1726b38; no agent commit.",
+      "Task-144 remediation: 3B checks include literal-null scan, absent/real-malformed takeover progress, STALE_CONFIRM on actual rev change over 5s refresh, R01 per-control legacy fallback, steer >4000 validation; capture honors screen.scrollTo and asserts viewport intersection; section captures recaptured.",
+      "Task-143 web fixes on final digest: compactNodes/replaceChildrenClean null filtering (no literal null/nullnull in native sections); normalizeTakeoverProgress absent→none (no false malformed) + real malformed warning; steer TOO_LONG mapping + clear-on-input + >4000 enterable (maxlength removed); duplicate i18n keys deduped; 3B notices stored as key+params and re-localized on EN↔ZH switch; empty source-ref rows preserved while typing (filtered from submit payload). stage3b_behavior 12, web 93, legacy DOM unchanged.",
+      "Ops confirmed final tree: deploy assets 50, deploy full 103, full discover 785 OK / 7 skipped (138.7s) on web dba60ce8; S1/S2/S3A regressions written via --out to evidence/ui/stage3b/regression/."
+    ]
+  }
+}

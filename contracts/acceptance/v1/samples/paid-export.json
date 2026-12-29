@@ -1,0 +1,147 @@
+{
+  "requirement": "在页面筛选已付款订单，导出全部两页，每笔已付款订单恰好一次，不包含未付款订单。",
+  "context": {
+    "projectId": "P9",
+    "nodeId": "N3",
+    "harness": "codex",
+    "goalVersion": "G1",
+    "contextRef": "ctx:paid-export:1",
+    "projectFacts": [{"ref": "paid-export.facts@1", "fact": "按页下载 CSV，可用通用浏览器动作和文件解析器，没有导出模板。"}]
+  },
+  "goal": {
+    "instructionRef": "req:paid-export:1",
+    "allow": [
+      {
+        "clauseId": "C-ALLOW",
+        "sourceRef": "req:paid-export:1#p1",
+        "subject": "DEVELOPMENT",
+        "polarity": "ALLOW",
+        "objectRef": "path:web/orders.js",
+        "action": "write",
+        "phase": "IMPLEMENT",
+        "conditions": ["isolated workspace only"]
+      }
+    ],
+    "deny": [
+      {
+        "clauseId": "C-DENY",
+        "sourceRef": "req:paid-export:1#p1",
+        "subject": "DEVELOPMENT",
+        "polarity": "DENY",
+        "objectRef": "path:tests/",
+        "action": "write",
+        "phase": "IMPLEMENT",
+        "conditions": ["isolated workspace only"]
+      }
+    ],
+    "acceptanceRefs": ["AC-EXPORT"],
+    "sourceRefs": [{"ref": "req:paid-export:1", "locator": "p1"}]
+  },
+  "contract": {
+    "schemaVersion": "acceptance/v1",
+    "requirementRef": "req:paid-export:1",
+    "catalogVersion": "demo@1",
+    "criteria": [
+      {
+        "id": "AC-EXPORT",
+        "description": "全部页面的已付款订单逐个匹配且不重复",
+        "source": "USER_REQUIREMENT",
+        "required": true,
+        "objective": "FEATURE",
+        "checks": [
+          {
+            "id": "orders.complete",
+            "probeRef": "compose@1",
+            "comparatorRef": "ids.multiset@1",
+            "inputs": {"fixture": "orders@1", "trials": 1},
+            "expectedSourceRef": "paidRows@1",
+            "expected": {"counts": {"O1": 1, "O3": 1, "O4": 1}},
+            "requiredEvidence": ["interaction", "filterState", "pageTrail", "downloadEvent", "artifactDigest", "rows", "parserReport"],
+            "minimumEvidence": "INDEPENDENT_VERIFIER",
+            "selfCheckRef": "equalCountMissingId@1"
+          }
+        ],
+        "sourceRef": "req:paid-export:1#p1"
+      }
+    ],
+    "reviewQuestions": [],
+    "assumptions": []
+  },
+  "effectivePolicy": {
+    "policyVersion": "local@1",
+    "makerChecker": true,
+    "requiredApprovals": 1,
+    "allowAutoFinal": false,
+    "allowAutoRework": false,
+    "maxReworks": 0,
+    "maxReverifies": 0,
+    "allowedActions": [
+      "browser.open@1",
+      "browser.filter@1",
+      "browser.pages@1",
+      "browser.download@1",
+      "file.parseCsv@1",
+      "browser.menu@1",
+      "http.get@1"
+    ],
+    "budget": {"toolCalls": 40, "durationMs": 300000, "modelCostMicros": 0}
+  },
+  "methodProposal": {
+    "origin": "COMPOSED",
+    "steps": [
+      {
+        "id": "open",
+        "actionRef": "browser.open@1",
+        "inputRef": "subject",
+        "outputType": "page",
+        "successSignal": "ready",
+        "timeoutMs": 5000,
+        "maxCalls": 1,
+        "fallbacks": ["role", "stableId"]
+      },
+      {
+        "id": "filter",
+        "actionRef": "browser.filter@1",
+        "inputRef": "open",
+        "outputType": "filtered",
+        "successSignal": "applied",
+        "timeoutMs": 5000,
+        "maxCalls": 1,
+        "fallbacks": ["role", "stableId"]
+      },
+      {
+        "id": "pages",
+        "actionRef": "browser.pages@1",
+        "inputRef": "filter",
+        "outputType": "pageSet",
+        "successSignal": "allPages",
+        "timeoutMs": 5000,
+        "maxCalls": 1,
+        "fallbacks": ["nextButton", "pageNumber"]
+      },
+      {
+        "id": "download",
+        "actionRef": "browser.download@1",
+        "inputRef": "pages",
+        "outputType": "fileSet",
+        "successSignal": "downloaded",
+        "timeoutMs": 5000,
+        "maxCalls": 1,
+        "fallbacks": ["completionEvent"]
+      },
+      {
+        "id": "parseCsv",
+        "actionRef": "file.parseCsv@1",
+        "inputRef": "download",
+        "outputType": "rowSet",
+        "successSignal": "parsed",
+        "timeoutMs": 5000,
+        "maxCalls": 1,
+        "fallbacks": []
+      }
+    ],
+    "bindings": [{"checkId": "orders.complete", "instanceId": "trial-1", "outputRef": "parseCsv"}],
+    "expectedCost": {"toolCalls": 14, "durationMs": 70000, "modelCostMicros": 0},
+    "reason": "从固定夹具读取期望，筛选并遍历两页，各下载一次，再解析并逐 ID 比较出现次数。"
+  }
+}

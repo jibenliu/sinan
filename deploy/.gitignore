@@ -1,0 +1,20 @@
+# Local deployment configuration and credentials. Never commit these.
+.env
+.env.*
+!.env.example
+
+# OIDC client/cookie secrets, node API keys and optional proxy extras.
+secrets/*
+!secrets/README.md
+!secrets/*.example
+
+# TLS certificates and private keys issued by the operator or corporate CA.
+certs/*
+!certs/README.md
+
+# Backup archives created by scripts/backup.sh.
+backups/*
+!backups/.gitkeep
+
+# Ephemeral output of scripts/validate.sh and tests/smoke/run_smoke.sh.
+.smoke/

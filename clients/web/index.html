@@ -1,0 +1,981 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>Sinan — Minimal Client</title>
+    <meta
+      name="description"
+      content="Sinan — approval-gated managed agent task console."
+    />
+    <meta name="theme-color" content="#1463d6" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Sinan" />
+    <meta
+      name="apple-mobile-web-app-status-bar-style"
+      content="default"
+    />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="stylesheet" href="/styles.css" />
+    <link rel="stylesheet" href="/console/console.css" />
+    <script src="/engine/common.js" defer></script>
+    <script src="/engine/api.js" defer></script>
+    <script src="/legacy/links.js" defer></script>
+    <script src="/legacy/issues.js" defer></script>
+    <script src="/legacy/notices.js" defer></script>
+    <script src="/legacy/preview.js" defer></script>
+    <script src="/legacy/handoff.js" defer></script>
+    <script src="/legacy/audit.js" defer></script>
+    <script src="/engine/goal.js" defer></script>
+    <script src="/legacy/compiler.js" defer></script>
+    <script src="/legacy/scenarios.js" defer></script>
+    <script src="/legacy/tasks.js" defer></script>
+    <script src="/engine/revision.js" defer></script>
+    <script src="/engine/controls/specs.js" defer></script>
+    <script src="/engine/controls/model.js" defer></script>
+    <script src="/engine/controls/view.js" defer></script>
+    <script src="/engine/controls/actions.js" defer></script>
+    <script src="/engine/controls.js" defer></script>
+    <script src="/engine/steer.js" defer></script>
+    <script src="/legacy/takeover.js" defer></script>
+    <script src="/engine/takeover.js" defer></script>
+    <script src="/legacy/task-details.js" defer></script>
+    <script src="/legacy/approval.js" defer></script>
+    <script src="/legacy/overview.js" defer></script>
+    <script src="/engine/selection.js" defer></script>
+    <script src="/engine/refresh.js" defer></script>
+    <script src="/engine/submit.js" defer></script>
+    <script src="/app.js" defer></script>
+    <script type="module" src="/console/main.js"></script>
+  </head>
+  <body>
+    <div id="consoleLegacyBanner" hidden></div>
+    <div id="consoleRoot"></div>
+    <div id="legacyShell" data-legacy-root="true">
+    <header class="topbar">
+      <div>
+        <h1>Sinan</h1>
+        <p class="subtitle">Minimal desktop / mobile client</p>
+      </div>
+      <div class="connection">
+        <span
+          id="identityDisplay"
+          class="identity-display"
+          role="status"
+          aria-live="polite"
+          hidden
+        ></span>
+        <span
+          id="projectDisplay"
+          class="identity-display project-display"
+          role="status"
+          aria-live="polite"
+          hidden
+        ></span>
+        <span
+          id="identityRoles"
+          class="identity-display roles-display"
+          role="status"
+          aria-live="polite"
+          hidden
+        ></span>
+        <label id="actorField">
+          Actor
+          <input id="actor" value="actor:U7" autocomplete="off" />
+        </label>
+        <label>
+          Project
+          <input id="projectId" value="P9" autocomplete="off" />
+        </label>
+      </div>
+    </header>
+
+    <main>
+      <div
+        id="deepLinkNotice"
+        class="alert warning"
+        role="status"
+        aria-live="polite"
+        hidden
+      ></div>
+      <section class="card" id="legacyNodesSection">
+        <h2>Nodes</h2>
+        <div class="row">
+          <label class="grow">
+            Harness
+            <input id="nodeHarness" placeholder="all harnesses" />
+          </label>
+          <label class="grow">
+            Required mode
+            <input id="requiredMode" value="MANAGED_WRITE" />
+          </label>
+          <button id="loadNodes" type="button">Load nodes</button>
+        </div>
+        <div id="nodes" class="nodes" aria-live="polite"></div>
+      </section>
+
+      <section class="card" id="legacyCreateSection">
+        <h2>Create task</h2>
+        <div class="grid">
+          <label>
+            Node
+            <input id="nodeId" value="N3" />
+          </label>
+          <label>
+            Harness
+            <input id="harness" placeholder="e.g. codex or claude" autocomplete="off" spellcheck="false" aria-describedby="harnessRequiredHint" />
+          </label>
+          <label>
+            Mode
+            <input id="mode" value="MANAGED_WRITE" />
+          </label>
+          <label>
+            Capability
+            <input id="capabilityRef" value="K1" />
+          </label>
+          <label>
+            Client task id
+            <input id="clientTaskId" value="ui-task-1" />
+          </label>
+          <label>
+            SOP
+            <input id="sopRef" value="timeline-change@1" />
+          </label>
+        </div>
+        <div class="scenario-picker">
+          <label class="grow">
+            Scenario template
+            <select id="scenarioPackSelect" disabled>
+              <option value="">Custom / none</option>
+            </select>
+          </label>
+          <button id="refreshScenarioPacksButton" type="button">
+            Refresh templates
+          </button>
+        </div>
+        <div
+          id="scenarioPackStatus"
+          class="hint"
+          role="status"
+          aria-live="polite"
+        >
+          Loading scenario templates…
+        </div>
+        <div
+          id="scenarioPackAlert"
+          class="alert warning"
+          role="status"
+          aria-live="polite"
+          hidden
+        ></div>
+        <div id="scenarioPackDetail" class="callout neutral" hidden>
+          <div id="scenarioPackBadges" class="row-badges"></div>
+          <p id="scenarioPackDescription"></p>
+          <p id="scenarioPackRequirement" class="hint"></p>
+          <p id="scenarioPackAcceptance" class="hint"></p>
+          <p id="scenarioPackApproval" class="hint"></p>
+          <p id="scenarioPackTemplateNote" class="hint">
+            Starting point only: the template pre-fills the Goal JSON for
+            editing, with instructionRef set from the pack requirement
+            (defaultInstruction) and the remaining goalTemplate fields preserved;
+            it is not permission or approval and nothing is submitted until you
+            click Create task. The task goal remains authoritative and the
+            scenario origin is advisory.
+          </p>
+        </div>
+        <div id="makerCheckerCustomRow" class="policy-option">
+          <label class="inline">
+            <input id="createMakerChecker" type="checkbox" />
+            Require maker-checker approval (different approver must decide)
+          </label>
+          <p id="createMakerCheckerHint" class="hint">
+            Custom tasks only. When off, the task uses the default creator-only
+            approval flow. When on, a different approver must decide and the
+            create idempotency key changes.
+          </p>
+        </div>
+        <div id="createRequiredApprovalsRow" class="policy-option" hidden>
+          <label class="inline">
+            Required approvals
+            <select id="createRequiredApprovals" disabled>
+              <option value="1">1 (single approver)</option>
+              <option value="2">2 approvers</option>
+              <option value="3">3 approvers</option>
+              <option value="4">4 approvers</option>
+              <option value="5">5 approvers</option>
+            </select>
+          </label>
+          <p id="createRequiredApprovalsHint" class="hint">
+            Quorum applies to maker-checker approvals: this many distinct
+            authorized approvers must record the positive decision (CORRECT or
+            ACCEPT). Any other choice is an immediate single-approver veto.
+          </p>
+        </div>
+        <label>
+          Goal JSON
+          <textarea id="goal" rows="9" spellcheck="false"></textarea>
+        </label>
+        <p class="hint" id="harnessRequiredHint">
+          Harness is required — enter it explicitly (for example codex or claude).
+          No default harness is applied and nothing is submitted while it is empty.
+        </p>
+        <p class="hint">
+          The client task id rotates automatically after a successful create,
+          so you can submit the next task immediately.
+        </p>
+        <div class="row">
+          <button id="sampleGoal" type="button">Sample goal</button>
+          <button id="newClientTaskId" type="button">New client task id</button>
+          <button id="createTask" class="primary" type="button">Create task</button>
+        </div>
+        <div
+          id="createTaskAlert"
+          class="alert error"
+          role="status"
+          aria-live="polite"
+          hidden
+        ></div>
+      </section>
+
+      <section class="card" id="legacyTasksSection">
+        <h2>Your tasks &amp; approver queue</h2>
+        <div class="row">
+          <button id="loadTasks" type="button">Load tasks</button>
+          <button id="loadApproverQueue" type="button">
+            Load approver queue
+          </button>
+          <span id="taskListSummary" class="hint inline-hint" aria-live="polite">
+            No tasks loaded.
+          </span>
+        </div>
+        <p id="taskListHint" class="hint">
+          Load tasks shows your own tasks. Authorized approvers also see
+          maker-checker tasks in their approver projects; Load approver queue
+          requests own plus maker-checker tasks without creator or project
+          filters (the coordinator authorizes the queue).
+        </p>
+        <div id="taskList" class="nodes" aria-live="polite"></div>
+      </section>
+
+      <section class="card" id="overviewCard">
+        <div class="row">
+          <h2 class="grow">Management overview</h2>
+          <span id="overviewProjectLabel" class="badge muted">
+            Project: P9
+          </span>
+          <button id="refreshOverviewButton" type="button">
+            Refresh overview
+          </button>
+        </div>
+        <p id="overviewHint" class="hint">
+          Read-only management metrics and your actionable pending-approval
+          queue for the current Project input. Enable Auto refresh (2s) to keep
+          this overview current while the page is visible; project changes
+          reload it. Open/Review below only load the task and approval for
+          review — nothing is approved, rejected or created from this card.
+        </p>
+        <div
+          id="overviewNotice"
+          class="alert error"
+          role="status"
+          aria-live="polite"
+          hidden
+        ></div>
+        <div
+          id="overviewStatus"
+          class="hint"
+          role="status"
+          aria-live="polite"
+        >
+          No overview loaded.
+        </div>
+        <div id="overviewContent" hidden>
+          <div id="overviewGeneratedAt" class="hint"></div>
+          <div id="overviewAccessHint" class="callout neutral"></div>
+          <div id="overviewEmptyNote" class="hint" hidden></div>
+          <div class="overview-grid">
+            <div class="overview-section">
+              <h3>Tasks</h3>
+              <div id="overviewTasks" class="overview-metrics"></div>
+            </div>
+            <div class="overview-section">
+              <h3>Approvals &amp; waits</h3>
+              <div id="overviewApprovals" class="overview-metrics"></div>
+            </div>
+          </div>
+          <div class="overview-section">
+            <h3>Pending approval queue (actionable, oldest first)</h3>
+            <div id="overviewQueueSummary" class="hint"></div>
+            <div id="overviewQueue" class="nodes" aria-live="polite"></div>
+            <p id="overviewQueueEmpty" class="hint" hidden>
+              No actionable pending approvals for your actor in this project.
+            </p>
+          </div>
+          <div class="overview-grid">
+            <div class="overview-section">
+              <h3>Nodes</h3>
+              <div id="overviewNodes" class="overview-metrics"></div>
+            </div>
+            <div class="overview-section">
+              <h3>Controls, takeovers &amp; handoffs</h3>
+              <div id="overviewControls" class="overview-metrics"></div>
+            </div>
+          </div>
+          <div class="overview-grid">
+            <div class="overview-section">
+              <h3>Notifications</h3>
+              <div id="overviewNotifications" class="overview-metrics"></div>
+            </div>
+            <div class="overview-section">
+              <h3>Evidence &amp; audit</h3>
+              <div id="overviewEvidence" class="overview-metrics"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <p
+        class="ac-legacy-surface-label"
+        id="consoleLegacySurfaceLabel"
+        data-i18n="workspaceLegacySurfaceLabel"
+      ></p>
+      <section class="card" id="legacyTaskSection">
+        <h2>Task</h2>
+        <div class="row">
+          <label class="grow">
+            Task id
+            <input id="taskId" placeholder="task-1" />
+          </label>
+          <button id="loadTask" type="button">Load</button>
+          <button id="holdTask" type="button">Hold</button>
+          <button id="copyTaskLink" type="button">Copy task link</button>
+          <label class="inline auto-refresh-label">
+            <input id="autoRefresh" type="checkbox" />
+            Auto refresh (2s)
+          </label>
+        </div>
+        <div class="status-line" aria-live="polite">
+          <span id="taskPhaseBadge" class="badge phase" hidden></span>
+          <span id="taskGoalVersionBadge" class="badge goal" hidden></span>
+          <span id="taskPendingBadge" class="badge pending" hidden></span>
+          <span id="taskScenarioBadge" class="badge muted" hidden></span>
+          <span id="taskMakerCheckerBadge" class="badge policy" hidden></span>
+        </div>
+        <div id="taskIssueOrigin" class="issue-origin" hidden></div>
+        <div
+          id="taskCopyStatus"
+          class="alert success"
+          role="status"
+          aria-live="polite"
+          hidden
+        ></div>
+        <label id="taskCopyFallbackField" class="copy-fallback" hidden>
+          Manual copy (task link)
+          <input id="taskCopyFallback" readonly />
+        </label>
+        <div
+          id="approvalAlert"
+          class="alert pending"
+          role="status"
+          aria-live="polite"
+          hidden
+        ></div>
+        <div
+          id="taskNotice"
+          class="alert success"
+          role="status"
+          aria-live="polite"
+          hidden
+        ></div>
+        <pre
+          id="taskOutput"
+          class="output"
+          tabindex="0"
+          aria-label="Task output (scrollable)"
+        >No task loaded.</pre>
+        <h3>Task approvals</h3>
+        <div id="taskApprovals" class="approval"></div>
+        <div class="row">
+          <button id="loadTaskEvents" type="button">Load events</button>
+        </div>
+        <pre
+          id="taskEvents"
+          class="output small"
+          tabindex="0"
+          aria-label="Task events (scrollable)"
+        >No events loaded.</pre>
+      </section>
+
+      <section class="card" id="handoffCard" hidden>
+        <div class="row">
+          <h2 class="grow">Run handoff (advisory)</h2>
+          <div
+            id="handoffBadges"
+            class="row-badges"
+            aria-live="polite"
+          ></div>
+        </div>
+        <div
+          id="handoffAlert"
+          class="alert warning"
+          role="status"
+          aria-live="polite"
+          hidden
+        ></div>
+        <div id="handoffSummary" class="handoff-summary"></div>
+        <div
+          id="handoffWarnings"
+          class="alert warning"
+          role="status"
+          aria-live="polite"
+          hidden
+        ></div>
+        <div id="handoffBody" class="handoff-body">
+          <div id="handoffBundle" class="handoff-section"></div>
+          <div id="handoffAssertions" class="handoff-section"></div>
+          <div id="handoffApprovals" class="handoff-section"></div>
+          <div id="handoffManifests" class="handoff-section"></div>
+          <div id="handoffInstructions" class="handoff-section"></div>
+          <div id="handoffEffects" class="handoff-section"></div>
+        </div>
+        <p id="handoffNote" class="hint">
+          Advisory prior-run context only: this handoff never grants write
+          permission, expands allow policy or overrides P0, hard guard or deny
+          rules. P0 and the current goal remain authoritative; approval and A4
+          still govern execution.
+        </p>
+      </section>
+
+      <section class="card" id="contextAuditCard" hidden>
+        <div class="row">
+          <h2 class="grow">Context manifest audit (Q6)</h2>
+          <button
+            id="refreshContextAuditButton"
+            type="button"
+            title="Refresh context-manifest audit summaries for the current task"
+          >
+            Refresh context audit
+          </button>
+        </div>
+        <div
+          id="contextAuditAlert"
+          class="alert error"
+          role="status"
+          aria-live="polite"
+          hidden
+        ></div>
+        <p id="contextAuditMeta" class="hint" aria-live="polite"></p>
+        <div
+          id="contextAuditBounded"
+          class="callout neutral"
+          role="status"
+          aria-live="polite"
+          hidden
+        ></div>
+        <div id="contextAuditList" class="audit-list" aria-live="polite"></div>
+        <div class="row">
+          <button id="loadMoreContextAuditButton" type="button" hidden>
+            Load more records
+          </button>
+        </div>
+        <p id="contextAuditHint" class="hint">
+          Summaries only: goal version, run/command references, P0 and manifest
+          digests, token estimate, renderer, counts and timestamps. Raw manifest
+          evidence contents, cookies and tokens are not displayed. Q6
+          authorization follows task read access; in trusted deployments the
+          web/edge allowlist must expose GET
+          /api/v1/tasks/{taskId}/context-manifests.
+        </p>
+      </section>
+
+      <div
+        id="consoleLegacyControls"
+        class="ac-legacy-controls"
+        data-legacy-controls="true"
+      >
+        <p
+          id="consoleLegacyControlsLabel"
+          class="ac-legacy-controls-label"
+          data-i18n="wbLegacyControlsLabel"
+        ></p>
+        <p
+          class="ac-legacy-controls-note"
+          data-i18n="wbLegacyControlsNote"
+        ></p>
+      <section class="card" id="taskControlCard" hidden>
+        <h2>Task control (P4)</h2>
+        <div
+          id="controlState"
+          class="callout neutral"
+          role="status"
+          aria-live="polite"
+          hidden
+        ></div>
+        <div
+          id="controlOutcome"
+          class="alert"
+          role="status"
+          aria-live="polite"
+          hidden
+        ></div>
+        <div id="controlActions" class="row" hidden>
+          <button id="requestStopButton" type="button" title="Ask the node to stop the current turn; the node must confirm before the task is cancelled">
+            Request stop
+          </button>
+          <button id="cancelRunButton" type="button" class="danger" title="Request cancellation of the active run; the node must confirm before the task is cancelled">
+            Cancel run
+          </button>
+          <button id="replanButton" type="button" title="Request a replan while keeping the task in WAITING_DECISION">
+            Replan
+          </button>
+          <button id="retryStopButton" type="button" hidden title="Retry stopping the task from degraded STOPPING; queues a fresh P4 control command">
+            Retry stop
+          </button>
+          <button id="retryCancelButton" type="button" class="danger" hidden title="Retry cancelling the active run from degraded STOPPING; queues a fresh P4 control command">
+            Retry cancel
+          </button>
+        </div>
+        <div
+          id="controlConfirm"
+          class="callout pending control-confirm"
+          role="alertdialog"
+          aria-live="assertive"
+          hidden
+        >
+          <p id="controlConfirmText"></p>
+          <div class="row">
+            <button id="controlConfirmButton" type="button" class="primary">
+              Confirm
+            </button>
+            <button id="controlConfirmCancelButton" type="button">
+              Cancel
+            </button>
+          </div>
+        </div>
+        <p id="controlHint" class="hint">
+          Request stop asks the node to stop the current turn; Cancel run
+          requests cancellation of the active run. Both queue a P4 command, move
+          the task to STOPPING, and are confirmed only by a node receipt:
+          APPLIED becomes CANCELLED, while UNSUPPORTED/rejected leaves the task
+          STOPPING. When STOPPING has no in-flight control and the latest control
+          is UNSUPPORTED/REJECTED/UNKNOWN/EXPIRED (or absent), Retry stop/Retry
+          cancel queues a fresh P4 command for the same run and epoch; it may
+          still be UNSUPPORTED and does not extend the node lease. Replan keeps
+          WAITING_DECISION and supersedes pending approvals; revise the goal (P3)
+          afterwards. HTTP 202 never means cancelled immediately.
+        </p>
+      </section>
+
+      <section class="card" id="takeoverCard" hidden>
+        <h2>Run takeover (same node) or cross-node</h2>
+        <p id="takeoverHint" class="hint">
+          Explicit same-node takeover closes the current run and queues a new
+          run/thread on the same node. The workspace is preserved via the node's
+          fork/handoff, the goal version stays unchanged, pending approvals are
+          superseded and in-flight controls are expired. Only the task creator
+          (same subject) may take over; there is no target-node picker. Takeover
+          is available only in HOLDING, WAITING_DECISION or AWAITING_ACCEPTANCE —
+          stop or cancel an active turn first.
+        </p>
+        <p id="takeoverCrossHint" class="hint">
+          Cross-node takeover (optional): select another online node in the same
+          project as the target. The source node exports the workspace as a
+          bundle, relays it through the coordinator, and the target node imports
+          it before starting the new run/thread; workspace bundle bytes and
+          archives are never shown. The task stays QUEUED while progress moves
+          EXPORT_PENDING → READY → CLAIMED; a failed export/import or claim
+          leaves the task BLOCKED (fail-closed). The default option remains
+          same-node fork.
+        </p>
+        <div id="takeoverTargetArea" class="takeover-target">
+          <label>
+            Target node
+            <select id="takeoverTargetNode" disabled>
+              <option value="">Same node — fork workspace</option>
+            </select>
+          </label>
+          <button id="takeoverRefreshNodesButton" type="button">
+            Refresh nodes
+          </button>
+          <div
+            id="takeoverTargetInfo"
+            class="hint"
+            role="status"
+            aria-live="polite"
+          ></div>
+          <div
+            id="takeoverNodesAlert"
+            class="alert warning"
+            role="status"
+            aria-live="polite"
+            hidden
+          ></div>
+        </div>
+        <div id="takeoverState" class="callout neutral" role="status" aria-live="polite" hidden></div>
+        <div class="row">
+          <button id="takeoverButton" type="button" disabled>
+            Take over run (new thread)
+          </button>
+        </div>
+        <div
+          id="takeoverConfirm"
+          class="callout pending takeover-confirm"
+          role="alertdialog"
+          aria-live="assertive"
+          hidden
+        >
+          <p id="takeoverConfirmText"></p>
+          <label class="inline">
+            <input id="takeoverConfirmCheckbox" type="checkbox" />
+            I understand this queues a new run on the same node, supersedes
+            pending approvals, expires in-flight controls, keeps the goal
+            unchanged, and is not complete until the node claims the new
+            START_RUN. For cross-node takeover the target node runs the new run
+            after the workspace bundle relay.
+          </label>
+          <label>
+            Takeover reason (required, max 1000 characters)
+            <input
+              id="takeoverReason"
+              maxlength="1000"
+              autocomplete="off"
+              placeholder="Why is this run being taken over?"
+            />
+          </label>
+          <div class="row">
+            <button id="takeoverConfirmButton" type="button" class="primary">
+              Confirm takeover
+            </button>
+            <button id="takeoverCancelButton" type="button">Cancel</button>
+          </div>
+        </div>
+        <div
+          id="takeoverAlert"
+          class="alert error"
+          role="status"
+          aria-live="polite"
+          hidden
+        ></div>
+        <div
+          id="takeoverOutcome"
+          class="alert pending"
+          role="status"
+          aria-live="polite"
+          hidden
+        ></div>
+        <div id="takeoverProgress" class="takeover-progress" hidden>
+          <h3>Takeover progress</h3>
+          <div
+            id="takeoverProgressSummary"
+            class="summary takeover-progress-summary"
+          ></div>
+          <div
+            id="takeoverProgressWarnings"
+            class="alert warning"
+            role="status"
+            aria-live="polite"
+            hidden
+          ></div>
+          <p class="hint">
+            Progress is metadata from Q1 latestTakeover only — no workspace
+            bundle contents, archive bytes or secrets are shown. EXPORT_PENDING
+            and READY are in progress and not complete; FAILED blocks the task
+            fail-closed.
+          </p>
+        </div>
+      </section>
+
+      <section class="card" id="steerCard" hidden>
+        <h2>Steer active turn (soft)</h2>
+        <p id="steerNote" class="hint">
+          Soft guidance for the active turn only. Steer cannot expand
+          permissions or override the goal, hard guard, P0 or deny rules; the
+          node may reject a stale or unsupported steer (F10: steers arriving
+          after the turn ended or changed are rejected). Delivery is shown only
+          after an APPLIED control receipt — a queued 202 is not delivery.
+        </p>
+        <div id="steerInputArea">
+          <label>
+            Steer instruction (max 4000 characters)
+            <textarea
+              id="steerInstruction"
+              rows="3"
+              maxlength="4000"
+              spellcheck="true"
+              placeholder="Optional soft guidance for the currently active turn"
+              disabled
+            ></textarea>
+          </label>
+          <div class="row">
+            <button
+              id="sendSteerButton"
+              type="button"
+              class="primary"
+              disabled
+            >
+              Send steer
+            </button>
+            <button id="clearSteerButton" type="button" disabled>Clear</button>
+            <span id="steerCharCount" class="hint inline-hint"
+              >0 / 4000</span
+            >
+          </div>
+        </div>
+        <div
+          id="steerAlert"
+          class="alert error"
+          role="status"
+          aria-live="polite"
+          hidden
+        ></div>
+        <div
+          id="steerState"
+          class="callout neutral"
+          role="status"
+          aria-live="polite"
+          hidden
+        ></div>
+        <div
+          id="steerOutcome"
+          class="alert"
+          role="status"
+          aria-live="polite"
+          hidden
+        ></div>
+        <p id="steerLatestInstruction" class="steer-instruction" hidden></p>
+      </section>
+
+      <section class="card" id="goalRevisionCard" hidden>
+        <h2>Revise goal (P3)</h2>
+        <p id="revisionHint" class="hint">
+          Load a task in HOLDING or WAITING_DECISION to revise its goal.
+        </p>
+        <div class="grid">
+          <label>
+            Parent goal version
+            <input
+              id="reviseParentGoalVersion"
+              autocomplete="off"
+              placeholder="1"
+            />
+          </label>
+          <label>
+            Expected task rev
+            <input id="reviseExpectedTaskRev" autocomplete="off" placeholder="5" />
+          </label>
+          <label>
+            Reason
+            <input
+              id="reviseReason"
+              autocomplete="off"
+              placeholder="Why is the goal changing?"
+            />
+          </label>
+        </div>
+        <label>
+          Goal JSON
+          <textarea id="reviseGoal" rows="12" spellcheck="false"></textarea>
+        </label>
+        <p class="hint">
+          The goal is prefilled from the task's current goal (without its
+          digest). Submitting P3 supersedes pending approvals, closes the
+          current run and queues a new START_RUN for the next goal version.
+        </p>
+        <div id="goalCompilerPanel" class="goal-compiler">
+          <h3>Goal compiler (candidate)</h3>
+          <p id="goalCompilerPolicy" class="hint">
+            Candidate draft only: nothing is applied or submitted until you
+            confirm and submit P3. The compiler is a deterministic conservative
+            helper; it never expands permissions, unknown wording abstains, and
+            unresolved questions are shown for review. Nothing is written until
+            the normal P3 goal revision is submitted. This remains a candidate draft only; nothing is applied or submitted until you confirm and submit P3.
+          </p>
+          <label>
+            Requirement for candidate compilation (max 8000 characters)
+            <textarea
+              id="goalCompilerRequirement"
+              rows="3"
+              maxlength="8000"
+              spellcheck="true"
+              placeholder="Describe the requirement, e.g. only modify web/index.html and keep queries read-only"
+            ></textarea>
+          </label>
+          <div class="row">
+            <button id="compileGoalButton" type="button">
+              Compile candidates
+            </button>
+            <span id="goalCompilerCharCount" class="hint inline-hint"
+              >0 / 8000</span
+            >
+          </div>
+          <div
+            id="goalCompilerAlert"
+            class="alert error"
+            role="status"
+            aria-live="polite"
+            hidden
+          ></div>
+          <div id="goalCompilerResults" hidden>
+            <div
+              id="goalCompilerPolicyBanner"
+              class="alert pending"
+              role="status"
+              aria-live="polite"
+              hidden
+            ></div>
+            <div
+              id="goalCompilerBadges"
+              class="row-badges"
+              aria-live="polite"
+            ></div>
+            <div
+              id="goalCompilerSummary"
+              class="summary goal-compiler-summary"
+            ></div>
+            <div
+              id="goalCompilerWarnings"
+              class="alert warning"
+              role="status"
+              aria-live="polite"
+              hidden
+            ></div>
+            <div id="goalCompilerQuestions" class="goal-compiler-section"></div>
+            <div id="goalCompilerClauses" class="goal-compiler-section"></div>
+            <div
+              id="goalCompilerSuggested"
+              class="goal-compiler-section"
+              hidden
+            >
+              <h4>Suggested goal draft (advisory)</h4>
+              <div
+                id="goalCompilerSuggestedSummary"
+                class="summary goal-compiler-summary"
+              ></div>
+            </div>
+            <div class="row">
+              <button id="applySelectedClausesButton" type="button" disabled>
+                Apply selected ALLOW/DENY clauses
+              </button>
+              <button id="loadSuggestedGoalButton" type="button" disabled>
+                Load suggested draft into P3 editor
+              </button>
+            </div>
+            <div
+              id="goalCompilerApplyNotice"
+              class="alert success"
+              role="status"
+              aria-live="polite"
+              hidden
+            ></div>
+          </div>
+        </div>
+        <div class="row">
+          <button id="resetRevisionForm" type="button">Reset from task</button>
+          <button id="reviseGoalButton" class="primary" type="button">
+            Revise goal (P3)
+          </button>
+        </div>
+      </section>
+
+      </div>
+
+      <section class="card" id="legacyApprovalSection">
+        <h2>Approval</h2>
+        <div class="row">
+          <label class="grow">
+            Approval id
+            <input id="approvalId" placeholder="approval-1" />
+          </label>
+          <button id="loadApproval" type="button">Load</button>
+          <button id="copyApprovalLink" type="button">
+            Copy approval link
+          </button>
+        </div>
+        <p class="hint">
+          Pending CORRECTION/FINAL approvals are discovered automatically when
+          a task loads or auto-refreshes. You can still paste an approval id
+          (for example from the node's A1-Open or E2 response) and click Load.
+        </p>
+        <div id="approvalCard" class="approval"></div>
+        <div
+          id="approvalDecisionNotice"
+          class="alert success"
+          role="status"
+          aria-live="polite"
+          hidden
+        ></div>
+        <div
+          id="approvalCopyStatus"
+          class="alert success"
+          role="status"
+          aria-live="polite"
+          hidden
+        ></div>
+        <label
+          id="approvalCopyFallbackField"
+          class="copy-fallback"
+          hidden
+        >
+          Manual copy (approval link)
+          <input id="approvalCopyFallback" readonly />
+        </label>
+        <div
+          id="approvalDecisionAlert"
+          class="alert error"
+          role="alert"
+          aria-live="assertive"
+          hidden
+        ></div>
+        <div id="approvalPreviewCard" class="preview-card" hidden>
+          <div class="row">
+            <h3 class="grow">Workspace preview (advisory)</h3>
+            <div
+              id="approvalPreviewBadges"
+              class="row-badges"
+              aria-live="polite"
+            ></div>
+          </div>
+          <div
+            id="approvalPreviewAlert"
+            class="alert warning"
+            role="status"
+            aria-live="polite"
+            hidden
+          ></div>
+          <div id="approvalPreviewSummary" class="preview-summary"></div>
+          <div
+            id="approvalPreviewWarnings"
+            class="alert warning preview-warnings"
+            role="status"
+            aria-live="polite"
+            hidden
+          ></div>
+          <div id="approvalPreviewFiles" class="preview-files"></div>
+          <p id="approvalPreviewNote" class="hint">
+            Advisory only: this workspace preview is UI/audit information, not execution proof or approval.
+            A4 revalidates the workspace and approval boundDigest before applying; preview content may be
+            truncated or redacted by the node. Decision buttons remain gated by approval state and executability.
+          </p>
+        </div>
+      </section>
+
+      <section class="card" id="legacyLogSection">
+        <h2>Activity</h2>
+        <pre
+          id="log"
+          class="output small"
+          tabindex="0"
+          aria-label="Activity log (scrollable)"
+        >Ready.</pre>
+      </section>
+    </main>
+    </div>
+  </body>
+</html>

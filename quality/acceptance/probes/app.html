@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="zh">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>隔离验收样本</title>
+<style>
+body { margin: 12px; font: 16px system-ui; text-align: center; }
+input { max-width: 12em; }
+button { padding: 8px; margin: 4px; }
+#plate { position: relative; width: 220px; margin: 20px auto 4px; }
+#pointer { position: absolute; top: -12px; left: 100px; color: #751450; width: 20px; z-index: 1; }
+output { display: block; }
+</style>
+<button id="menu">打开</button>
+<main hidden></main>
+<script>
+const { fixture, config, trial } = window.input;
+const byId = id => document.getElementById(id);
+const main = document.querySelector("main");
+function renderWheel() {
+  let prizes = [...fixture.prizes];
+  let rounds = 0;
+  main.innerHTML = `
+    <div id="entries"></div><button id="add">新增</button>
+    <div id="plate"><div id="pointer">▼</div><svg id="wheel" viewBox="0 0 220 220"></svg></div>
+    <button id="spin">抽奖</button><output id="result"></output>`;
+  const wheel = byId("wheel");
+  function render() {
+    const arc = 360 / prizes.length;
+    const point = (degrees, radius) => {
+      const radians = degrees * Math.PI / 180;
+      return [110 + radius * Math.sin(radians), 110 - radius * Math.cos(radians)];
+    };
+    wheel.replaceChildren();
+    byId("entries").replaceChildren();
+    prizes.forEach((label, i) => {
+      const start = i * arc;
+      const [x, y] = point(start + arc / 2, 68);
+      const group = document.createElementNS(wheel.namespaceURI, "g");
+      group.innerHTML = `<path fill="${["#ffdd98", "#98cddd", "#c9c5f2"][i%3]}"
+        d="M${point(start, 108)} A108 108 0 0 1 ${point(start + arc, 108)} L110 110 Z"/>
+        <text x="${x}" y="${y}" text-anchor="middle"></text>`;
+      group.querySelector("text").textContent =
+        config.staleSector && !prizes.includes("A") && label === "B2" ? "B" : label;
+      wheel.append(group);
+      const input = document.createElement("input");
+      input.value = label;
+      input.onchange = () => { prizes[i] = input.value; render(); };
+      const remove = document.createElement("button");
+      remove.textContent = "删除";
+      remove.onclick = () => { prizes.splice(i, 1); render(); };
+      const row = document.createElement("div");
+      row.append(input, remove);
+      byId("entries").append(row);
+    });
+  }
+  render();
+  byId("spin").disabled = Boolean(config.disabled);
+  byId("add").onclick = () => { prizes.push("C"); render(); };
+  byId("spin").onclick = () => {
+    const output = byId("result");
+    byId("spin").disabled = true;
+    output.textContent = "";
+    const degrees = config.degrees ?? [210, 90, 330][(trial - 1 + rounds) % 3];
+    let frame = 0;
+    function tick() {
+      frame += 1;
+      if (!config.skipMovement) wheel.style.transform = `rotate(${degrees * frame/6}deg)`;
+      if (frame < 6) return requestAnimationFrame(tick);
+      const position = Math.floor((360 - degrees) / 360 * prizes.length);
+      output.textContent = config.deletedResult && !prizes.includes("A") && !rounds
+        ? "A" : prizes[(position + (config.offsetLabel ?? 0)) % prizes.length];
+      rounds++;
+      if (config.hideResult && innerWidth <= 390 && rounds === 2) output.style.opacity = "0";
+      output.dataset.round = String(config.skipRound && rounds === 2 ? 3 : rounds);
+      byId("spin").disabled = false;
+    }
+    requestAnimationFrame(tick);
+  };
+}
+function renderRows() {
+  let page = 0;
+  let filtered = false;
+  main.innerHTML = `
+    <button id="filter" aria-pressed="false">筛选</button>
+    <ul></ul><output id="number"></output><button id="next">下一页</button>
+    <button id="download">${config.asyncDownload ? "生成文件" : "下载"}</button>`;
+  function rows() {
+    if (fixture.pages) {
+      return fixture.pages[page].filter(id => !filtered || fixture[fixture.filter].includes(id));
+    }
+    const size = fixture.pageSize;
+    const ids = filtered ? fixture[fixture.filter] : fixture.rows;
+    const items = ids.slice(page * size, (page + 1)*size);
+    if (page && (filtered ? config.overlapFiltered : config.overlap)) items[0] = ids[page*size - 1];
+    return config.reverse ? items.reverse() : items;
+  }
+  function render() {
+    const ids = filtered ? fixture[fixture.filter] : fixture.rows;
+    const count = fixture.pages?.length ?? Math.ceil(ids.length / fixture.pageSize);
+    main.querySelector("ul").replaceChildren(...rows().map(id => {
+      const row = document.createElement("li");
+      row.textContent = id;
+      return row;
+    }));
+    byId("next").disabled = page + 1 === count;
+    byId("number").textContent = page + 1;
+    byId("filter").setAttribute("aria-pressed", String(filtered));
+  }
+  byId("next").onclick = () => { page += 1; render(); };
+  byId("filter").onclick = () => { filtered = true; page = 0; render(); };
+  byId("download").onclick = () => {
+    let ids = config.includeUnfiltered ? fixture.pages[page] : rows();
+    if (config.firstPageOnly && page) ids = [];
+    if (config.repeatLast && ids.length > 1) ids[ids.length - 1] = ids.at(-2);
+    const header = config.brokenHeader ? "bad" : "id";
+    const blob = new Blob([[header, ...ids, ""].join("\r\n")], {type: "text/csv"});
+    function save() {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "rows.csv";
+      a.click();
+    }
+    if (config.asyncDownload) setTimeout(save, 50);
+    else save();
+  };
+  render();
+}
+function open() {
+  byId("menu").hidden = true;
+  main.hidden = false;
+  if (config.error) main.innerHTML = '<div role="alert">无法加载</div>';
+  else if (fixture.prizes) renderWheel();
+  else renderRows();
+}
+byId("menu").onclick = open;
+if (location.pathname === "/view") open();
+</script>
+</html>

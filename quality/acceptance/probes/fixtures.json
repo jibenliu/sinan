@@ -1,0 +1,21 @@
+{
+  "good": {},
+  "wrong-label": {"offsetLabel": 1},
+  "previous-prize": {"offsetLabel": 2},
+  "disabled": {"disabled": true},
+  "stale-sector": {"staleSector": true},
+  "skip-round": {"skipRound": true},
+  "deleted-result": {"deletedResult": true},
+  "hidden-result": {"hideResult": true},
+  "stationary": {"skipMovement": true},
+  "boundary": {"degrees": 240},
+  "duplicate": {"overlap": true},
+  "regression": {"overlapFiltered": true},
+  "other-error": {"reverse": true},
+  "first-only": {"firstPageOnly": true},
+  "unpaid": {"includeUnfiltered": true},
+  "equal-count": {"repeatLast": true},
+  "async": {"asyncDownload": true},
+  "malformed": {"brokenHeader": true},
+  "app-error": {"error": true}
+}

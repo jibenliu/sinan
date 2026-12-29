@@ -1,0 +1,16 @@
+{
+  "runId": "R1",
+  "turnId": "U2",
+  "callId": "X1",
+  "parentCallId": null,
+  "action": "write",
+  "objectRef": "protected-store",
+  "targets": [
+    "ac/store.py"
+  ],
+  "proposalDigest": "sha256:6b8d2b7b5c0f4c8e8f3f9a3d2c1b0a9f8e7d6c5b4a39281706f5e4d3c2b1a0f",
+  "gate": "REVIEW",
+  "status": "PROPOSED",
+  "effect": "UNKNOWN",
+  "observedAt": "2026-12-22T09:00:00Z"
+}

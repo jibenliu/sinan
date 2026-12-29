@@ -1,0 +1,133 @@
+{
+  "requirement": "修复第二页首行与上一页末行重复的问题，保留按启用状态筛选后的翻页顺序。",
+  "context": {
+    "projectId": "P9",
+    "nodeId": "N3",
+    "harness": "codex",
+    "goalVersion": "G1",
+    "contextRef": "ctx:pagination:1",
+    "projectFacts": [{"ref": "pagination.facts@1", "fact": "项目已有可在同一夹具上运行的分页浏览器测试。"}]
+  },
+  "goal": {
+    "instructionRef": "req:pagination:1",
+    "allow": [
+      {
+        "clauseId": "C-ALLOW",
+        "sourceRef": "req:pagination:1#p1",
+        "subject": "DEVELOPMENT",
+        "polarity": "ALLOW",
+        "objectRef": "path:web/list.js",
+        "action": "write",
+        "phase": "IMPLEMENT",
+        "conditions": ["isolated workspace only"]
+      }
+    ],
+    "deny": [
+      {
+        "clauseId": "C-DENY",
+        "sourceRef": "req:pagination:1#p1",
+        "subject": "DEVELOPMENT",
+        "polarity": "DENY",
+        "objectRef": "path:tests/",
+        "action": "write",
+        "phase": "IMPLEMENT",
+        "conditions": ["isolated workspace only"]
+      }
+    ],
+    "acceptanceRefs": ["AC-FIX", "AC-KEEP"],
+    "sourceRefs": [{"ref": "req:pagination:1", "locator": "p1"}]
+  },
+  "contract": {
+    "schemaVersion": "acceptance/v1",
+    "requirementRef": "req:pagination:1",
+    "catalogVersion": "demo@1",
+    "criteria": [
+      {
+        "id": "AC-FIX",
+        "description": "未筛选时第二页首项不再重复",
+        "source": "USER_REQUIREMENT",
+        "required": true,
+        "objective": "BUGFIX",
+        "checks": [
+          {
+            "id": "page.unique",
+            "probeRef": "project.paging@1",
+            "comparatorRef": "ids.ordered@1",
+            "inputs": {"fixture": "list@1", "trials": 1},
+            "expectedSourceRef": "listAll@1",
+            "expected": {"orderedIds": ["A", "B", "C", "D"]},
+            "requiredEvidence": ["browserTrace", "visibleIds", "filterState", "testReport"],
+            "minimumEvidence": "INDEPENDENT_VERIFIER",
+            "selfCheckRef": "duplicateRow@1"
+          }
+        ],
+        "sourceRef": "req:pagination:1#p1"
+      },
+      {
+        "id": "AC-KEEP",
+        "description": "启用状态的筛选与顺序保持",
+        "source": "USER_REQUIREMENT",
+        "required": true,
+        "objective": "PRESERVE",
+        "checks": [
+          {
+            "id": "page.filtered",
+            "probeRef": "project.paging@1",
+            "comparatorRef": "ids.ordered@1",
+            "inputs": {"fixture": "list-filter@1", "trials": 1},
+            "expectedSourceRef": "listActive@1",
+            "expected": {"orderedIds": ["A", "C", "D"]},
+            "requiredEvidence": ["browserTrace", "visibleIds", "filterState", "testReport"],
+            "minimumEvidence": "INDEPENDENT_VERIFIER",
+            "selfCheckRef": "duplicateRow@1"
+          }
+        ],
+        "sourceRef": "req:pagination:1#p1"
+      }
+    ],
+    "reviewQuestions": [],
+    "assumptions": []
+  },
+  "effectivePolicy": {
+    "policyVersion": "local@1",
+    "makerChecker": true,
+    "requiredApprovals": 1,
+    "allowAutoFinal": false,
+    "allowAutoRework": false,
+    "maxReworks": 0,
+    "maxReverifies": 0,
+    "allowedActions": ["browser.open@1", "project.paging@1", "browser.menu@1", "http.get@1"],
+    "budget": {"toolCalls": 40, "durationMs": 300000, "modelCostMicros": 0}
+  },
+  "methodProposal": {
+    "origin": "PROJECT_TEST",
+    "steps": [
+      {
+        "id": "open",
+        "actionRef": "browser.open@1",
+        "inputRef": "subject",
+        "outputType": "page",
+        "successSignal": "ready",
+        "timeoutMs": 5000,
+        "maxCalls": 1,
+        "fallbacks": ["role", "stableId"]
+      },
+      {
+        "id": "paging",
+        "actionRef": "project.paging@1",
+        "inputRef": "open",
+        "outputType": "listTrace",
+        "successSignal": "casesCollected",
+        "timeoutMs": 5000,
+        "maxCalls": 1,
+        "fallbacks": []
+      }
+    ],
+    "bindings": [
+      {"checkId": "page.unique", "instanceId": "trial-1", "outputRef": "paging"},
+      {"checkId": "page.filtered", "instanceId": "trial-1", "outputRef": "paging"}
+    ],
+    "expectedCost": {"toolCalls": 8, "durationMs": 40000, "modelCostMicros": 0},
+    "reason": "对旧版和候选运行相同测试，区分原缺陷复现和筛选回归。"
+  }
+}

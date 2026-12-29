@@ -1,0 +1,137 @@
+{
+  "requirement": "点击抽奖后转盘必须旋转并停止，连续三次停止时指针指向的奖品都要和显示结果一致。",
+  "context": {
+    "projectId": "P9",
+    "nodeId": "N3",
+    "harness": "codex",
+    "goalVersion": "G1",
+    "contextRef": "ctx:wheel:1",
+    "projectFacts": [{"ref": "wheel.facts@1", "fact": "可读取指针、扇区边界、停止角和本轮结果。"}]
+  },
+  "goal": {
+    "instructionRef": "req:wheel:1",
+    "allow": [
+      {
+        "clauseId": "C-ALLOW",
+        "sourceRef": "req:wheel:1#p1",
+        "subject": "DEVELOPMENT",
+        "polarity": "ALLOW",
+        "objectRef": "path:web/wheel.js",
+        "action": "write",
+        "phase": "IMPLEMENT",
+        "conditions": ["isolated workspace only"]
+      }
+    ],
+    "deny": [
+      {
+        "clauseId": "C-DENY",
+        "sourceRef": "req:wheel:1#p1",
+        "subject": "DEVELOPMENT",
+        "polarity": "DENY",
+        "objectRef": "path:tests/",
+        "action": "write",
+        "phase": "IMPLEMENT",
+        "conditions": ["isolated workspace only"]
+      }
+    ],
+    "acceptanceRefs": ["AC03", "AC05"],
+    "sourceRefs": [{"ref": "req:wheel:1", "locator": "p1"}]
+  },
+  "contract": {
+    "schemaVersion": "acceptance/v1",
+    "requirementRef": "req:wheel:1",
+    "catalogVersion": "demo@1",
+    "criteria": [
+      {
+        "id": "AC03",
+        "description": "点击触发旋转并稳定停止",
+        "source": "USER_REQUIREMENT",
+        "required": true,
+        "objective": "FEATURE",
+        "checks": [
+          {
+            "id": "wheel.motion",
+            "probeRef": "wheel.spin@1",
+            "comparatorRef": "animation.motion@1",
+            "inputs": {"fixture": "wheel@1", "trials": 3},
+            "expectedSourceRef": "geometry@1",
+            "expected": {"starts": true, "stops": true},
+            "requiredEvidence": ["click", "angleSeries"],
+            "minimumEvidence": "INDEPENDENT_VERIFIER",
+            "selfCheckRef": "stationary@1"
+          }
+        ],
+        "sourceRef": "req:wheel:1#p1"
+      },
+      {
+        "id": "AC05",
+        "description": "指针所指奖品与本轮文案一致",
+        "source": "USER_REQUIREMENT",
+        "required": true,
+        "objective": "FEATURE",
+        "checks": [
+          {
+            "id": "wheel.pointer.agrees",
+            "probeRef": "wheel.spin@1",
+            "comparatorRef": "wheel.sector.equals@1",
+            "inputs": {"fixture": "wheel@1", "trials": 3},
+            "expectedSourceRef": "geometry@1",
+            "expected": {"allMatch": true},
+            "requiredEvidence": ["geometry", "resultText", "screenshot"],
+            "minimumEvidence": "INDEPENDENT_VERIFIER",
+            "selfCheckRef": "wrongLabel@1"
+          }
+        ],
+        "sourceRef": "req:wheel:1#p1"
+      }
+    ],
+    "reviewQuestions": [],
+    "assumptions": []
+  },
+  "effectivePolicy": {
+    "policyVersion": "local@1",
+    "makerChecker": true,
+    "requiredApprovals": 1,
+    "allowAutoFinal": false,
+    "allowAutoRework": false,
+    "maxReworks": 0,
+    "maxReverifies": 0,
+    "allowedActions": ["browser.open@1", "wheel.spin@1", "browser.menu@1", "http.get@1"],
+    "budget": {"toolCalls": 40, "durationMs": 300000, "modelCostMicros": 0}
+  },
+  "methodProposal": {
+    "origin": "TEMPLATE",
+    "steps": [
+      {
+        "id": "open",
+        "actionRef": "browser.open@1",
+        "inputRef": "subject",
+        "outputType": "page",
+        "successSignal": "ready",
+        "timeoutMs": 5000,
+        "maxCalls": 1,
+        "fallbacks": ["role", "stableId"]
+      },
+      {
+        "id": "spin",
+        "actionRef": "wheel.spin@1",
+        "inputRef": "open",
+        "outputType": "wheelTrace",
+        "successSignal": "stopped",
+        "timeoutMs": 5000,
+        "maxCalls": 1,
+        "fallbacks": ["role", "stableId"]
+      }
+    ],
+    "bindings": [
+      {"checkId": "wheel.motion", "instanceId": "trial-1", "outputRef": "spin"},
+      {"checkId": "wheel.motion", "instanceId": "trial-2", "outputRef": "spin"},
+      {"checkId": "wheel.motion", "instanceId": "trial-3", "outputRef": "spin"},
+      {"checkId": "wheel.pointer.agrees", "instanceId": "trial-1", "outputRef": "spin"},
+      {"checkId": "wheel.pointer.agrees", "instanceId": "trial-2", "outputRef": "spin"},
+      {"checkId": "wheel.pointer.agrees", "instanceId": "trial-3", "outputRef": "spin"}
+    ],
+    "expectedCost": {"toolCalls": 24, "durationMs": 120000, "modelCostMicros": 0},
+    "reason": "复用已登记的转盘探针，按固定输入逐轮比对几何位置与结果文案。"
+  }
+}

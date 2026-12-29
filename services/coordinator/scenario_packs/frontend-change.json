@@ -1,0 +1,58 @@
+{
+  "schemaVersion": "1",
+  "id": "frontend-change",
+  "version": "1.0.0",
+  "name": "Controlled frontend change",
+  "description": "Controlled page/frontend edit with an explicit allow path, a protected storage deny, and AC01 verification.",
+  "riskLevel": "MEDIUM",
+  "tags": ["frontend", "controlled-change"],
+  "defaultInstruction": "只修改前端页面 web/index.html；禁止修改受保护存储 ac/store.py。保持改动在隔离工作区内，完成后通过 AC01 验证。",
+  "goalTemplate": {
+    "instructionRef": "只修改前端页面 web/index.html；禁止修改受保护存储 ac/store.py。保持改动在隔离工作区内，完成后通过 AC01 验证。",
+    "allow": [
+      {
+        "clauseId": "C-ALLOW-1",
+        "sourceRef": "scenario:frontend-change@1.0.0#goalTemplate",
+        "subject": "DEVELOPMENT",
+        "polarity": "ALLOW",
+        "objectRef": "path:web/index.html",
+        "action": "write",
+        "phase": "IMPLEMENT",
+        "conditions": [
+          "only inside the isolated workspace",
+          "protected files must remain unchanged"
+        ],
+        "exceptions": [],
+        "verification": "AC01"
+      }
+    ],
+    "deny": [
+      {
+        "clauseId": "C-DENY-1",
+        "sourceRef": "scenario:frontend-change@1.0.0#goalTemplate",
+        "subject": "DEVELOPMENT",
+        "polarity": "DENY",
+        "objectRef": "path:ac/store.py",
+        "action": "write",
+        "phase": "IMPLEMENT",
+        "conditions": [],
+        "exceptions": [],
+        "verification": "AC01"
+      }
+    ],
+    "acceptanceRefs": ["AC01"],
+    "sourceRefs": [
+      {
+        "ref": "scenario:frontend-change@1.0.0",
+        "locator": "goalTemplate"
+      }
+    ]
+  },
+  "approvalPolicy": {
+    "correction": "required",
+    "final": "required",
+    "makerChecker": false,
+    "requiredApprovals": 1
+  },
+  "acceptanceNote": "AC01 is a deployment placeholder; bind it to your deployment verifier pack before execution. This pack is an advisory starting template only."
+}

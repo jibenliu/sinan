@@ -1,0 +1,44 @@
+[
+  {
+    "id": "night-draw",
+    "project": "wheel",
+    "requirement": "夜间抽签的轮盘动画要从旋转到停止，连续三次用指针位置核对中奖文案。",
+    "candidate": "wrong-label",
+    "oracle": {"status": "FAIL", "parents": 2, "checks": {"wheel.motion": ["PASS", 3], "wheel.pointer.agrees": ["PRIZE_MISMATCH", 3]}}
+  },
+  {
+    "id": "settlement-delay",
+    "project": "paid-export",
+    "requirement": "财务异步生成对账资料时，下载全部已付款订单的 CSV，每个编号恰好一次。",
+    "candidate": "async",
+    "oracle": {"status": "PASS", "parents": 1, "checks": {"orders.complete": ["PASS", 1]}}
+  },
+  {
+    "id": "missing-column",
+    "project": "paid-export",
+    "requirement": "对账附件须导出所有已付款订单，并能从 id 列读回每个编号。",
+    "candidate": "malformed",
+    "oracle": {"status": "FAIL", "parents": 1, "checks": {"orders.complete": ["INVALID_CSV", 1]}}
+  },
+  {
+    "id": "return-manifest",
+    "project": "returns",
+    "requirement": "从仓库退件台账下载全部已签收退件的编号清单，不重不漏。",
+    "candidate": "good",
+    "oracle": {"status": "PASS", "parents": 1, "checks": {"returns.received": ["PASS", 1]}}
+  },
+  {
+    "id": "return-substitution",
+    "project": "returns",
+    "requirement": "供仓库复盘的导出文件应包含所有已签收退件，每个退件编号恰好一次。",
+    "candidate": "equal-count",
+    "oracle": {"status": "FAIL", "parents": 1, "checks": {"returns.received": ["COUNT_MISMATCH", 1]}}
+  },
+  {
+    "id": "return-scope",
+    "project": "returns",
+    "requirement": "签收台账要导出本页或全部已签收退件。",
+    "candidate": "good",
+    "oracle": {"status": "NEEDS_INPUT", "parents": 0, "checks": {}, "gap": "AMBIGUOUS_SCOPE"}
+  }
+]

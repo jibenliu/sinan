@@ -1,0 +1,117 @@
+{
+  "clientTaskId": "mobile-draft-81",
+  "projectId": "P9",
+  "nodeId": "N3",
+  "harness": "codex",
+  "mode": "MANAGED_WRITE",
+  "capabilityRef": "K1",
+  "sopRef": "timeline-change@1",
+  "goal": {
+    "instructionRef": "user-message:T42:instruction",
+    "allow": [
+      {
+        "clauseId": "C-ALLOW-1",
+        "sourceRef": "user-message:T42:instruction#p1",
+        "subject": "DEVELOPMENT",
+        "polarity": "ALLOW",
+        "objectRef": "path:web/index.html",
+        "action": "write",
+        "phase": "IMPLEMENT",
+        "conditions": [
+          "only inside the isolated workspace"
+        ],
+        "exceptions": [],
+        "confirmedBy": "actor:U7",
+        "verification": "AC08"
+      },
+      {
+        "clauseId": "C-ALLOW-2",
+        "sourceRef": "user-message:T42:instruction#p1",
+        "subject": "DEVELOPMENT",
+        "polarity": "ALLOW",
+        "objectRef": "path:ac/timeline_query.py",
+        "action": "write",
+        "phase": "IMPLEMENT",
+        "conditions": [
+          "read-only query port only"
+        ],
+        "exceptions": [],
+        "confirmedBy": "actor:U7",
+        "verification": "AC07"
+      },
+      {
+        "clauseId": "C-ALLOW-3",
+        "sourceRef": "user-message:T42:instruction#p1",
+        "subject": "DEVELOPMENT",
+        "polarity": "ALLOW",
+        "objectRef": "path:platform_app.py#GET",
+        "action": "write",
+        "phase": "IMPLEMENT",
+        "conditions": [
+          "GET route and read-only query dependency only"
+        ],
+        "exceptions": [],
+        "confirmedBy": "actor:U7",
+        "verification": "AC08"
+      }
+    ],
+    "deny": [
+      {
+        "clauseId": "C-DENY-1",
+        "sourceRef": "user-message:T42:instruction#p1",
+        "subject": "DEVELOPMENT",
+        "polarity": "DENY",
+        "objectRef": "path:ac/store.py",
+        "action": "write",
+        "phase": "IMPLEMENT",
+        "conditions": [],
+        "exceptions": [],
+        "confirmedBy": "actor:U7",
+        "verification": "AC08"
+      },
+      {
+        "clauseId": "C-DENY-2",
+        "sourceRef": "user-message:T42:instruction#p1",
+        "subject": "DEVELOPMENT",
+        "polarity": "DENY",
+        "objectRef": "path:ac/engine.py",
+        "action": "write",
+        "phase": "IMPLEMENT",
+        "conditions": [],
+        "exceptions": [],
+        "confirmedBy": "actor:U7",
+        "verification": "AC08"
+      },
+      {
+        "clauseId": "C-DENY-3",
+        "sourceRef": "user-message:T42:instruction#p1",
+        "subject": "RUNTIME",
+        "polarity": "DENY",
+        "objectRef": "datastore:business-rows",
+        "action": "write",
+        "phase": "RUNTIME",
+        "conditions": [],
+        "exceptions": [],
+        "confirmedBy": "actor:U7",
+        "verification": "AC07"
+      }
+    ],
+    "acceptanceRefs": [
+      "AC01",
+      "AC02",
+      "AC03",
+      "AC04",
+      "AC05",
+      "AC06",
+      "AC07",
+      "AC08",
+      "AC09"
+    ],
+    "sourceRefs": [
+      {
+        "ref": "user-message:T42:instruction",
+        "locator": "p1"
+      }
+    ]
+  }
+}

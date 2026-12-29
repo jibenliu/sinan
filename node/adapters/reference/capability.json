@@ -1,0 +1,151 @@
+{
+  "schemaVersion": "1",
+  "harness": "reference",
+  "adapter": {
+    "id": "sinan.reference-echo",
+    "name": "Reference echo adapter (test-only)",
+    "version": "1.0.0",
+    "entrypoint": "node.adapters.reference.harness:ReferenceHarnessAdapter",
+    "transport": "in-process-reference",
+    "packaging": "in-tree"
+  },
+  "capabilities": {
+    "steer": "native",
+    "cancel": "native",
+    "writeBoundary": "none",
+    "hooks": false,
+    "nativeApproval": "none",
+    "resume": "none",
+    "toolEvents": false,
+    "streaming": false,
+    "usage": false
+  },
+  "testedVersions": [
+    {
+      "component": "sinan-reference-adapter",
+      "version": "1.0.0",
+      "evidence": "node/tests/test_adapter_conformance.py",
+      "notes": "In-process deterministic fake exercised by unittest; not a real model, CLI, filesystem writer or transport."
+    }
+  ],
+  "platforms": [
+    {
+      "os": "any",
+      "support": "tested",
+      "notes": "Pure Python, in-process reference state machine; no OS-specific code, filesystem, network or subprocess I/O."
+    }
+  ],
+  "evidence": {
+    "reviewedAt": "2026-12-25",
+    "matrix": "docs/adapters.md",
+    "capabilities": {
+      "steer": {
+        "provenance": [
+          "C",
+          "T"
+        ],
+        "refs": [
+          "node/adapters/reference/harness.py",
+          "node/tests/test_adapter_conformance.py"
+        ],
+        "note": "Simulated in-process native steer: applies only to the active reference turn and returns STALE when no turn is active; it is not a real model or CLI capability."
+      },
+      "cancel": {
+        "provenance": [
+          "C",
+          "T"
+        ],
+        "refs": [
+          "node/adapters/reference/harness.py",
+          "node/tests/test_adapter_conformance.py"
+        ],
+        "note": "Simulated native cancel: sets the interrupted flag and wakes the active reference turn, whose execute returns REJECTED, never APPLIED."
+      },
+      "writeBoundary": {
+        "provenance": [
+          "C",
+          "T"
+        ],
+        "refs": [
+          "node/adapters/reference/harness.py",
+          "node/tests/test_adapter_conformance.py"
+        ],
+        "note": "Reference adapter is read-only (guard profile writeCapable=false); managed-write goals are rejected fail-closed by validate_guard_profile. It performs no filesystem writes."
+      },
+      "hooks": {
+        "provenance": [
+          "C",
+          "T"
+        ],
+        "refs": [
+          "node/adapters/reference/harness.py",
+          "node/tests/test_adapter_conformance.py"
+        ],
+        "note": "No hook methods or hook integration are implemented."
+      },
+      "nativeApproval": {
+        "provenance": [
+          "C",
+          "T"
+        ],
+        "refs": [
+          "node/adapters/reference/harness.py",
+          "node/tests/test_adapter_conformance.py"
+        ],
+        "note": "No native approval surface or server request handling is implemented."
+      },
+      "resume": {
+        "provenance": [
+          "C",
+          "T"
+        ],
+        "refs": [
+          "node/adapters/reference/harness.py",
+          "node/tests/test_adapter_conformance.py"
+        ],
+        "note": "Reference state is in memory only; there is no durable session or resume."
+      },
+      "toolEvents": {
+        "provenance": [
+          "C",
+          "T"
+        ],
+        "refs": [
+          "node/adapters/reference/harness.py",
+          "node/tests/test_adapter_conformance.py"
+        ],
+        "note": "No per-tool action/call events are emitted; results are HarnessResult only."
+      },
+      "streaming": {
+        "provenance": [
+          "C",
+          "T"
+        ],
+        "refs": [
+          "node/adapters/reference/harness.py",
+          "node/tests/test_adapter_conformance.py"
+        ],
+        "note": "No partial output or streaming; execute returns a terminal HarnessResult."
+      },
+      "usage": {
+        "provenance": [
+          "C",
+          "T"
+        ],
+        "refs": [
+          "node/adapters/reference/harness.py",
+          "node/tests/test_adapter_conformance.py"
+        ],
+        "note": "No token usage, cost or rate-limit accounting; no model is called."
+      }
+    }
+  },
+  "limitations": [
+    "TEST-ONLY reference/fixture: not selectable by default as node.runner --harness (not a builtin; production remains codex|claude) and not a production harness or evidence for real adapters. It can be selected only when its manifest is explicitly registered via Registry v0 (test/example; --adapter-manifest/AC_HARNESS_MANIFESTS).",
+    "Capabilities are simulated in an in-process deterministic state machine: no model, CLI, network, subprocess or filesystem I/O; APPLIED means the reference state machine accepted the simulated command, not that any external action occurred.",
+    "Read-only only (writeBoundary=none): managed-write goals must fail closed in validate_guard_profile; this adapter cannot execute writes.",
+    "No hooks, native approval, durable resume, tool events, streaming or usage accounting; there is no crash/restart durability beyond memory.",
+    "Conformance tests validate the reference contract and capability declarations, not any vendor CLI behavior."
+  ],
+  "notes": "Reference manifest for the Stage 9A adapter developer package. It is deliberately honest about being a test-only, in-process fake; use it to learn the manifest + port + guard + conformance workflow, not as a claim about a real agent."
+}
