@@ -1,0 +1,159 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentconsistency.local/contracts/policy/v1/workflow.schema.json",
+  "title": "Workflow",
+  "description": "Versioned SOP graph. Cross-reference, duplicate-node and multi-edge checks are semantic validation steps, not JSON Schema constraints.",
+  "type": "object",
+  "required": [
+    "id",
+    "version",
+    "start",
+    "steps",
+    "edges"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "$ref": "#/$defs/nonEmptyString"
+    },
+    "version": {
+      "$ref": "#/$defs/nonEmptyString"
+    },
+    "start": {
+      "$ref": "#/$defs/nonEmptyString"
+    },
+    "steps": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "allowed"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/nonEmptyString"
+          },
+          "title": {
+            "$ref": "#/$defs/nonEmptyString"
+          },
+          "enterWhen": {
+            "type": "string"
+          },
+          "allowed": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/$defs/nonEmptyString"
+            }
+          },
+          "exitEvidence": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/nonEmptyString"
+            }
+          },
+          "onFailure": {
+            "type": "string"
+          },
+          "maxAttempts": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    },
+    "edges": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "from",
+          "to",
+          "trigger"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "$ref": "#/$defs/nonEmptyString"
+          },
+          "to": {
+            "$ref": "#/$defs/nonEmptyString"
+          },
+          "trigger": {
+            "enum": [
+              "EVENT",
+              "VERIFIER_RESULT",
+              "USER_DECISION",
+              "TIMEOUT",
+              "MANUAL"
+            ]
+          },
+          "when": {
+            "type": "string"
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "retry": {
+            "type": "object",
+            "required": [
+              "maxAttempts"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "maxAttempts": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "backoffSeconds": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    "checkers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "version"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/nonEmptyString"
+          },
+          "version": {
+            "$ref": "#/$defs/nonEmptyString"
+          },
+          "when": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "maxAutoCorrections": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "description": {
+      "type": "string"
+    }
+  },
+  "$defs": {
+    "nonEmptyString": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

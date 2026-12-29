@@ -1,0 +1,26 @@
+{
+  "wheel": {
+    "contractDigest": "sha256:c23400cef993a46ac58bae78917b0ce0889825ede42ff6219842d586fe3e21f3",
+    "previewDigest": "sha256:4a04d79f6b0fb28897004f7ccc24dbfc3daf7faad196eb82e31e2d476461a50a",
+    "verificationPlanDigest": "sha256:2c0068fa4e21453c75e84ff4f2d6d0ed90f55fba7ceaa8fb77491a75d8f4de6b",
+    "menuPlanDigest": "sha256:34ed225dcb06d59387bc2813e2e7dc00d5d87866e0325d2546b2442556a71dda",
+    "instances": 6,
+    "worstCase": {"toolCalls": 24, "durationMs": 120000, "modelCostMicros": 0}
+  },
+  "pagination": {
+    "contractDigest": "sha256:933a020b025161b2031f139d2ebaac4d82337751466d46c3e3b87cf27b2862ed",
+    "previewDigest": "sha256:d13960f16d55791869c42c31d825d2058e10e5acc01794eae97df2327dea732c",
+    "verificationPlanDigest": "sha256:3f72dba71ca4bcbfbf8aada96471a7b6839d7535e85d9dfc2e7de1a2a1d409fe",
+    "menuPlanDigest": "sha256:9bdbc13acb88420fca40173558482de8a37f27df2b22c8c52cd3781db6fc6479",
+    "instances": 2,
+    "worstCase": {"toolCalls": 8, "durationMs": 40000, "modelCostMicros": 0}
+  },
+  "paid-export": {
+    "contractDigest": "sha256:c7c5093a9a53447d713de0c95b6fa56362f85f59d36d80413e4bc53631b348bb",
+    "previewDigest": "sha256:a7db7215cdfb4ba1b39d2a55be594de6efceb682d8b4662c1fac9197c0d5f0a0",
+    "verificationPlanDigest": "sha256:e145701a295094c391260e0306c4aa55700b24c1c7536cdd5a01926ab34cd043",
+    "menuPlanDigest": "sha256:27370c5edb3b71aabd7a6d977a7ff36bab9b611d4ad7ba2fa36d2d76a1e38ce5",
+    "instances": 1,
+    "worstCase": {"toolCalls": 14, "durationMs": 70000, "modelCostMicros": 0}
+  }
+}

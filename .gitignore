@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+.pytest_cache/
+.agentconsistency/
+/.artifacts/
+/examples/t42-target/evidence/
+
+# Local dev databases accidentally created from the repo root
+/coordinator.sqlite3
+/coordinator.sqlite3-*

@@ -1,0 +1,540 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 60;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		6E4BF02D9CFFE3F6639CA85F /* AppModel+ContextAudit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74FBE7BCCEC5C19BF73F43C0 /* AppModel+ContextAudit.swift */; };
+		579A80AFFD6D5BB6E2E33B58 /* AppModel+Controls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60B06A9687C3D70CF4421F1F /* AppModel+Controls.swift */; };
+		83153E4EB3327B5242B95FA8 /* AppModel+Projects.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECEB3F6428C20A2740D0EDF1 /* AppModel+Projects.swift */; };
+		B5140E16DD06B5660FE4028C /* AppModel+Takeover.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1AD2CE3D2A8CCD43C15012CA /* AppModel+Takeover.swift */; };
+		D2537E4D896B9CDA29165999 /* AppModel+Tasks.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5B0F6AF2790D93F0E7D0EC6 /* AppModel+Tasks.swift */; };
+		154382E5BDA2435E2537AA0F /* AppModel+WebLinks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30765E4D00AB85452C0388FF /* AppModel+WebLinks.swift */; };
+		715731E73FA399FA7D899B1B /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F704C34AE8D4BDFE8E9E5FE9 /* AppModel.swift */; };
+		B973D55B7CB1F75EADCADF69 /* NodeClientApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24271DC418AA00F5FDD50FC1 /* NodeClientApp.swift */; };
+		6E0B5CF8FA210FE4FB1B527B /* Platform.swift in Sources */ = {isa = PBXBuildFile; fileRef = 194E87ED74CFAD99F61488DD /* Platform.swift */; };
+		AAD993A7F14A582C6D2ED640 /* WebLogin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FB29B77E0780FD47A219B72 /* WebLogin.swift */; };
+		87EB7D70C6D71BEF2AF0A609 /* ApprovalCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3EA92A820BAD1D3017273ED /* ApprovalCardView.swift */; };
+		960C79898CCA682E484A055B /* ApprovalPreviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D73D07EDA68007AEE02C158 /* ApprovalPreviewView.swift */; };
+		A4E2C75CE9EA9C1D4F9B535D /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = F770292BDADD3BFB21930B32 /* Components.swift */; };
+		060A8BAF16248FCDD5F29307 /* ContextAuditSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7653BA431492B0C31A0B18AA /* ContextAuditSection.swift */; };
+		29E657CB95306B732CBB935D /* CreateTaskView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200A329D102B1D4401C6397E /* CreateTaskView.swift */; };
+		75E82EC13C9B7A466F33C634 /* LoginSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59943BA1B8B3CF3F097B8983 /* LoginSheet.swift */; };
+		FB17A5AD7B42566525BB987C /* ReviseGoalView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0B9585193C14EB240DF46FE /* ReviseGoalView.swift */; };
+		7D20488A63527E274630B00D /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04A972C6504157C99ED2BACB /* RootView.swift */; };
+		C8C11536A69E37BDDAA6FBFF /* RunHandoffCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8887959E40BDCE197D55DEC6 /* RunHandoffCard.swift */; };
+		91ADB1E7280D3922B09A2882 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47331551AE92725DC9A3B56D /* SettingsView.swift */; };
+		85CF40DB25B77BDAC478BF30 /* SteerCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE04314C1A9C3039B5390996 /* SteerCard.swift */; };
+		DEF1E4AA7CBEAC6421D5A4F2 /* TakeoverCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3148C823DA9D0D5B9DDF38D7 /* TakeoverCard.swift */; };
+		50AA78D723F764A455E69442 /* TaskControlCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4379C06F324EE1976C7FE236 /* TaskControlCard.swift */; };
+		CEA7B622FF283593BC652BA1 /* TaskDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CEFE0358C7D4242F3F849CE /* TaskDetailView.swift */; };
+		399E36641B2270235050977F /* TaskListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD84CA40C9E2E26C74766379 /* TaskListView.swift */; };
+		0C0899F04BF484582AE5692A /* NodeClientCore in Frameworks */ = {isa = PBXBuildFile; productRef = 346EC822350AB04921EC0730 /* NodeClientCore */; };
+		C1BA58E31E42F106CE4ECD38 /* AppModel+ContextAudit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74FBE7BCCEC5C19BF73F43C0 /* AppModel+ContextAudit.swift */; };
+		F2C8B5CCADB7467458EC5812 /* AppModel+Controls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60B06A9687C3D70CF4421F1F /* AppModel+Controls.swift */; };
+		B17B4591755668049C45F77B /* AppModel+Projects.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECEB3F6428C20A2740D0EDF1 /* AppModel+Projects.swift */; };
+		198E78C1D5A14206EA4E472A /* AppModel+Takeover.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1AD2CE3D2A8CCD43C15012CA /* AppModel+Takeover.swift */; };
+		3E4F1850BB693B6552006227 /* AppModel+Tasks.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5B0F6AF2790D93F0E7D0EC6 /* AppModel+Tasks.swift */; };
+		010E2119B3EA4D59615192BE /* AppModel+WebLinks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30765E4D00AB85452C0388FF /* AppModel+WebLinks.swift */; };
+		D4861C4183055493D4DC63E1 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F704C34AE8D4BDFE8E9E5FE9 /* AppModel.swift */; };
+		71FB8F96990D79C212BFF293 /* NodeClientApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24271DC418AA00F5FDD50FC1 /* NodeClientApp.swift */; };
+		A97F9B98A931D134778DCC84 /* Platform.swift in Sources */ = {isa = PBXBuildFile; fileRef = 194E87ED74CFAD99F61488DD /* Platform.swift */; };
+		6856FECD2DEBE687269B157F /* WebLogin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FB29B77E0780FD47A219B72 /* WebLogin.swift */; };
+		1EA709EAE077F73E5AFD8F5C /* ApprovalCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3EA92A820BAD1D3017273ED /* ApprovalCardView.swift */; };
+		F98692D7958FC823DA87C39E /* ApprovalPreviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D73D07EDA68007AEE02C158 /* ApprovalPreviewView.swift */; };
+		C469B8F94A6E1BC55BB0CA63 /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = F770292BDADD3BFB21930B32 /* Components.swift */; };
+		BBBAB1E3E9B984FB2CA51974 /* ContextAuditSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7653BA431492B0C31A0B18AA /* ContextAuditSection.swift */; };
+		BA5F3297702421BA4B67532F /* CreateTaskView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200A329D102B1D4401C6397E /* CreateTaskView.swift */; };
+		E3DB5DEF166698311AAC4847 /* LoginSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59943BA1B8B3CF3F097B8983 /* LoginSheet.swift */; };
+		686489F36FC69AB18643542F /* ReviseGoalView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0B9585193C14EB240DF46FE /* ReviseGoalView.swift */; };
+		CB6B4CC5D6CA245E87A8F6F9 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04A972C6504157C99ED2BACB /* RootView.swift */; };
+		DC70DD3A68ECC025D4F7761F /* RunHandoffCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8887959E40BDCE197D55DEC6 /* RunHandoffCard.swift */; };
+		F30888C08ADDFD0E25B5CE0F /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47331551AE92725DC9A3B56D /* SettingsView.swift */; };
+		9A2B720492444F9B1C30E92B /* SteerCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE04314C1A9C3039B5390996 /* SteerCard.swift */; };
+		68D93F2E1B35F51232556790 /* TakeoverCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3148C823DA9D0D5B9DDF38D7 /* TakeoverCard.swift */; };
+		6BF13389B0532F3C793DC603 /* TaskControlCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4379C06F324EE1976C7FE236 /* TaskControlCard.swift */; };
+		F5D1F687BAB4D10D9E1E79AA /* TaskDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CEFE0358C7D4242F3F849CE /* TaskDetailView.swift */; };
+		420C41B4B2088D302213B537 /* TaskListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD84CA40C9E2E26C74766379 /* TaskListView.swift */; };
+		8DFCF17B690CD4CEE2F57295 /* NodeClientCore in Frameworks */ = {isa = PBXBuildFile; productRef = 50CB47824F7DE77A128588A6 /* NodeClientCore */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		74FBE7BCCEC5C19BF73F43C0 /* AppModel+ContextAudit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "App/Sources/AppModel+ContextAudit.swift"; sourceTree = "<group>"; };
+		60B06A9687C3D70CF4421F1F /* AppModel+Controls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "App/Sources/AppModel+Controls.swift"; sourceTree = "<group>"; };
+		ECEB3F6428C20A2740D0EDF1 /* AppModel+Projects.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "App/Sources/AppModel+Projects.swift"; sourceTree = "<group>"; };
+		1AD2CE3D2A8CCD43C15012CA /* AppModel+Takeover.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "App/Sources/AppModel+Takeover.swift"; sourceTree = "<group>"; };
+		D5B0F6AF2790D93F0E7D0EC6 /* AppModel+Tasks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "App/Sources/AppModel+Tasks.swift"; sourceTree = "<group>"; };
+		30765E4D00AB85452C0388FF /* AppModel+WebLinks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "App/Sources/AppModel+WebLinks.swift"; sourceTree = "<group>"; };
+		F704C34AE8D4BDFE8E9E5FE9 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/Sources/AppModel.swift; sourceTree = "<group>"; };
+		24271DC418AA00F5FDD50FC1 /* NodeClientApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/Sources/NodeClientApp.swift; sourceTree = "<group>"; };
+		194E87ED74CFAD99F61488DD /* Platform.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/Sources/Platform/Platform.swift; sourceTree = "<group>"; };
+		0FB29B77E0780FD47A219B72 /* WebLogin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/Sources/Platform/WebLogin.swift; sourceTree = "<group>"; };
+		B3EA92A820BAD1D3017273ED /* ApprovalCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/Sources/Views/ApprovalCardView.swift; sourceTree = "<group>"; };
+		7D73D07EDA68007AEE02C158 /* ApprovalPreviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/Sources/Views/ApprovalPreviewView.swift; sourceTree = "<group>"; };
+		F770292BDADD3BFB21930B32 /* Components.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/Sources/Views/Components.swift; sourceTree = "<group>"; };
+		7653BA431492B0C31A0B18AA /* ContextAuditSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/Sources/Views/ContextAuditSection.swift; sourceTree = "<group>"; };
+		200A329D102B1D4401C6397E /* CreateTaskView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/Sources/Views/CreateTaskView.swift; sourceTree = "<group>"; };
+		59943BA1B8B3CF3F097B8983 /* LoginSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/Sources/Views/LoginSheet.swift; sourceTree = "<group>"; };
+		E0B9585193C14EB240DF46FE /* ReviseGoalView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/Sources/Views/ReviseGoalView.swift; sourceTree = "<group>"; };
+		04A972C6504157C99ED2BACB /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/Sources/Views/RootView.swift; sourceTree = "<group>"; };
+		8887959E40BDCE197D55DEC6 /* RunHandoffCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/Sources/Views/RunHandoffCard.swift; sourceTree = "<group>"; };
+		47331551AE92725DC9A3B56D /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/Sources/Views/SettingsView.swift; sourceTree = "<group>"; };
+		DE04314C1A9C3039B5390996 /* SteerCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/Sources/Views/SteerCard.swift; sourceTree = "<group>"; };
+		3148C823DA9D0D5B9DDF38D7 /* TakeoverCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/Sources/Views/TakeoverCard.swift; sourceTree = "<group>"; };
+		4379C06F324EE1976C7FE236 /* TaskControlCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/Sources/Views/TaskControlCard.swift; sourceTree = "<group>"; };
+		5CEFE0358C7D4242F3F849CE /* TaskDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/Sources/Views/TaskDetailView.swift; sourceTree = "<group>"; };
+		FD84CA40C9E2E26C74766379 /* TaskListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/Sources/Views/TaskListView.swift; sourceTree = "<group>"; };
+		04872797EE1C906C6E19859F /* Info-iOS.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "App/Info-iOS.plist"; sourceTree = "<group>"; };
+		09808DA4CFDB15D34D4E6179 /* Info-macOS.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "App/Info-macOS.plist"; sourceTree = "<group>"; };
+		B5C6441D11A2F4054F12296A /* NodeClient.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = NodeClient.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		F12FD173F91AA3D4E4FA05D3 /* NodeClientMac.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = NodeClientMac.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		2AB78F6BD12C4E7B24DBB71A /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0C0899F04BF484582AE5692A /* NodeClientCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		28BC0A1D435EAA94527F2784 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8DFCF17B690CD4CEE2F57295 /* NodeClientCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		ADCF10F76EBF2A74473E9DC4 = {
+			isa = PBXGroup;
+			children = (
+				9642F1047C1002A1EE72F0DB /* App Sources */,
+				52D38C6144D4C64F0C8CBA49 /* Info Plists */,
+				00C45FD35CB0F9C5F764F070 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		9642F1047C1002A1EE72F0DB /* App Sources */ = {
+			isa = PBXGroup;
+			children = (
+				74FBE7BCCEC5C19BF73F43C0 /* AppModel+ContextAudit.swift */,
+				60B06A9687C3D70CF4421F1F /* AppModel+Controls.swift */,
+				ECEB3F6428C20A2740D0EDF1 /* AppModel+Projects.swift */,
+				1AD2CE3D2A8CCD43C15012CA /* AppModel+Takeover.swift */,
+				D5B0F6AF2790D93F0E7D0EC6 /* AppModel+Tasks.swift */,
+				30765E4D00AB85452C0388FF /* AppModel+WebLinks.swift */,
+				F704C34AE8D4BDFE8E9E5FE9 /* AppModel.swift */,
+				24271DC418AA00F5FDD50FC1 /* NodeClientApp.swift */,
+				194E87ED74CFAD99F61488DD /* Platform.swift */,
+				0FB29B77E0780FD47A219B72 /* WebLogin.swift */,
+				B3EA92A820BAD1D3017273ED /* ApprovalCardView.swift */,
+				7D73D07EDA68007AEE02C158 /* ApprovalPreviewView.swift */,
+				F770292BDADD3BFB21930B32 /* Components.swift */,
+				7653BA431492B0C31A0B18AA /* ContextAuditSection.swift */,
+				200A329D102B1D4401C6397E /* CreateTaskView.swift */,
+				59943BA1B8B3CF3F097B8983 /* LoginSheet.swift */,
+				E0B9585193C14EB240DF46FE /* ReviseGoalView.swift */,
+				04A972C6504157C99ED2BACB /* RootView.swift */,
+				8887959E40BDCE197D55DEC6 /* RunHandoffCard.swift */,
+				47331551AE92725DC9A3B56D /* SettingsView.swift */,
+				DE04314C1A9C3039B5390996 /* SteerCard.swift */,
+				3148C823DA9D0D5B9DDF38D7 /* TakeoverCard.swift */,
+				4379C06F324EE1976C7FE236 /* TaskControlCard.swift */,
+				5CEFE0358C7D4242F3F849CE /* TaskDetailView.swift */,
+				FD84CA40C9E2E26C74766379 /* TaskListView.swift */,
+			);
+			name = "App Sources";
+			sourceTree = "<group>";
+		};
+		52D38C6144D4C64F0C8CBA49 /* Info Plists */ = {
+			isa = PBXGroup;
+			children = (
+				04872797EE1C906C6E19859F /* Info-iOS.plist */,
+				09808DA4CFDB15D34D4E6179 /* Info-macOS.plist */,
+			);
+			name = "Info Plists";
+			sourceTree = "<group>";
+		};
+		00C45FD35CB0F9C5F764F070 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				B5C6441D11A2F4054F12296A /* NodeClient.app */,
+				F12FD173F91AA3D4E4FA05D3 /* NodeClientMac.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		9C5BEFB9EFA67AD12AB80357 /* NodeClient */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 27D8D1C88D16DC3167B0CF8C /* Build configuration list for PBXNativeTarget "NodeClient" */;
+			buildPhases = (
+				E5FFA5F9916E5333E81E7182 /* Sources */,
+				2AB78F6BD12C4E7B24DBB71A /* Frameworks */,
+				667E86CBC4108A2E7916A8F1 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = NodeClient;
+			packageProductDependencies = (
+				346EC822350AB04921EC0730 /* NodeClientCore */,
+			);
+			productName = NodeClient;
+			productReference = B5C6441D11A2F4054F12296A /* NodeClient.app */;
+			productType = "com.apple.product-type.application";
+		};
+		5D0C04ADC8ACAEBE1BB9EB1B /* NodeClientMac */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D57A3C08C4064835457DDEA0 /* Build configuration list for PBXNativeTarget "NodeClientMac" */;
+			buildPhases = (
+				54C6094475A0F0259EDAB552 /* Sources */,
+				28BC0A1D435EAA94527F2784 /* Frameworks */,
+				0BE64BC02DF2135AF08AE303 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = NodeClientMac;
+			packageProductDependencies = (
+				50CB47824F7DE77A128588A6 /* NodeClientCore */,
+			);
+			productName = NodeClientMac;
+			productReference = F12FD173F91AA3D4E4FA05D3 /* NodeClientMac.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		98F54143AB4E86B28C3AFEE0 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1620;
+				LastUpgradeCheck = 1620;
+				TargetAttributes = {
+					9C5BEFB9EFA67AD12AB80357 = {
+						CreatedOnToolsVersion = 16.2;
+					};
+					5D0C04ADC8ACAEBE1BB9EB1B = {
+						CreatedOnToolsVersion = 16.2;
+					};
+				};
+			};
+			buildConfigurationList = 12D04D787E90C9B967248BFD /* Build configuration list for PBXProject "NodeClient" */;
+			compatibilityVersion = "Xcode 15.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = ADCF10F76EBF2A74473E9DC4;
+			packageReferences = (
+				7E23F7D6F1A07C7CF9C1C232 /* XCLocalSwiftPackageReference "NodeClientCore" */,
+			);
+			productRefGroup = 00C45FD35CB0F9C5F764F070 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				9C5BEFB9EFA67AD12AB80357 /* NodeClient */,
+				5D0C04ADC8ACAEBE1BB9EB1B /* NodeClientMac */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		667E86CBC4108A2E7916A8F1 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0BE64BC02DF2135AF08AE303 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		E5FFA5F9916E5333E81E7182 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				6E4BF02D9CFFE3F6639CA85F /* AppModel+ContextAudit.swift in Sources */,
+				579A80AFFD6D5BB6E2E33B58 /* AppModel+Controls.swift in Sources */,
+				83153E4EB3327B5242B95FA8 /* AppModel+Projects.swift in Sources */,
+				B5140E16DD06B5660FE4028C /* AppModel+Takeover.swift in Sources */,
+				D2537E4D896B9CDA29165999 /* AppModel+Tasks.swift in Sources */,
+				154382E5BDA2435E2537AA0F /* AppModel+WebLinks.swift in Sources */,
+				715731E73FA399FA7D899B1B /* AppModel.swift in Sources */,
+				B973D55B7CB1F75EADCADF69 /* NodeClientApp.swift in Sources */,
+				6E0B5CF8FA210FE4FB1B527B /* Platform.swift in Sources */,
+				AAD993A7F14A582C6D2ED640 /* WebLogin.swift in Sources */,
+				87EB7D70C6D71BEF2AF0A609 /* ApprovalCardView.swift in Sources */,
+				960C79898CCA682E484A055B /* ApprovalPreviewView.swift in Sources */,
+				A4E2C75CE9EA9C1D4F9B535D /* Components.swift in Sources */,
+				060A8BAF16248FCDD5F29307 /* ContextAuditSection.swift in Sources */,
+				29E657CB95306B732CBB935D /* CreateTaskView.swift in Sources */,
+				75E82EC13C9B7A466F33C634 /* LoginSheet.swift in Sources */,
+				FB17A5AD7B42566525BB987C /* ReviseGoalView.swift in Sources */,
+				7D20488A63527E274630B00D /* RootView.swift in Sources */,
+				C8C11536A69E37BDDAA6FBFF /* RunHandoffCard.swift in Sources */,
+				91ADB1E7280D3922B09A2882 /* SettingsView.swift in Sources */,
+				85CF40DB25B77BDAC478BF30 /* SteerCard.swift in Sources */,
+				DEF1E4AA7CBEAC6421D5A4F2 /* TakeoverCard.swift in Sources */,
+				50AA78D723F764A455E69442 /* TaskControlCard.swift in Sources */,
+				CEA7B622FF283593BC652BA1 /* TaskDetailView.swift in Sources */,
+				399E36641B2270235050977F /* TaskListView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		54C6094475A0F0259EDAB552 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C1BA58E31E42F106CE4ECD38 /* AppModel+ContextAudit.swift in Sources */,
+				F2C8B5CCADB7467458EC5812 /* AppModel+Controls.swift in Sources */,
+				B17B4591755668049C45F77B /* AppModel+Projects.swift in Sources */,
+				198E78C1D5A14206EA4E472A /* AppModel+Takeover.swift in Sources */,
+				3E4F1850BB693B6552006227 /* AppModel+Tasks.swift in Sources */,
+				010E2119B3EA4D59615192BE /* AppModel+WebLinks.swift in Sources */,
+				D4861C4183055493D4DC63E1 /* AppModel.swift in Sources */,
+				71FB8F96990D79C212BFF293 /* NodeClientApp.swift in Sources */,
+				A97F9B98A931D134778DCC84 /* Platform.swift in Sources */,
+				6856FECD2DEBE687269B157F /* WebLogin.swift in Sources */,
+				1EA709EAE077F73E5AFD8F5C /* ApprovalCardView.swift in Sources */,
+				F98692D7958FC823DA87C39E /* ApprovalPreviewView.swift in Sources */,
+				C469B8F94A6E1BC55BB0CA63 /* Components.swift in Sources */,
+				BBBAB1E3E9B984FB2CA51974 /* ContextAuditSection.swift in Sources */,
+				BA5F3297702421BA4B67532F /* CreateTaskView.swift in Sources */,
+				E3DB5DEF166698311AAC4847 /* LoginSheet.swift in Sources */,
+				686489F36FC69AB18643542F /* ReviseGoalView.swift in Sources */,
+				CB6B4CC5D6CA245E87A8F6F9 /* RootView.swift in Sources */,
+				DC70DD3A68ECC025D4F7761F /* RunHandoffCard.swift in Sources */,
+				F30888C08ADDFD0E25B5CE0F /* SettingsView.swift in Sources */,
+				9A2B720492444F9B1C30E92B /* SteerCard.swift in Sources */,
+				68D93F2E1B35F51232556790 /* TakeoverCard.swift in Sources */,
+				6BF13389B0532F3C793DC603 /* TaskControlCard.swift in Sources */,
+				F5D1F687BAB4D10D9E1E79AA /* TaskDetailView.swift in Sources */,
+				420C41B4B2088D302213B537 /* TaskListView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		73BFC4993D558C2844970A56 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				SWIFT_VERSION = 6.0;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+				    "DEBUG=1",
+				    "$(inherited)",
+				);
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		3C5BC6FE1E438E679FB7F74F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				SWIFT_VERSION = 6.0;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		1D06F1CA8822CF7B1AFA8C17 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = App/Info-iOS.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+				    "$(inherited)",
+				    "@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.agentconsistency.nodeclient;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		1FE04D01058675FC88D02F13 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = App/Info-iOS.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+				    "$(inherited)",
+				    "@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.agentconsistency.nodeclient;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		99D02F2D4D474E68A72C9231 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_HARDENED_RUNTIME = NO;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = App/Info-macOS.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+				    "$(inherited)",
+				    "@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.agentconsistency.nodeclient.mac;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+		479D917FC1F62961735564AA /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_HARDENED_RUNTIME = NO;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = App/Info-macOS.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+				    "$(inherited)",
+				    "@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.agentconsistency.nodeclient.mac;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		12D04D787E90C9B967248BFD /* Build configuration list for PBXProject "NodeClient" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				73BFC4993D558C2844970A56 /* Debug */,
+				3C5BC6FE1E438E679FB7F74F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		27D8D1C88D16DC3167B0CF8C /* Build configuration list for PBXNativeTarget "NodeClient" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				1D06F1CA8822CF7B1AFA8C17 /* Debug */,
+				1FE04D01058675FC88D02F13 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		D57A3C08C4064835457DDEA0 /* Build configuration list for PBXNativeTarget "NodeClientMac" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				99D02F2D4D474E68A72C9231 /* Debug */,
+				479D917FC1F62961735564AA /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		7E23F7D6F1A07C7CF9C1C232 /* XCLocalSwiftPackageReference "NodeClientCore" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = NodeClientCore;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		346EC822350AB04921EC0730 /* NodeClientCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 7E23F7D6F1A07C7CF9C1C232 /* XCLocalSwiftPackageReference "NodeClientCore" */;
+			productName = NodeClientCore;
+		};
+		50CB47824F7DE77A128588A6 /* NodeClientCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 7E23F7D6F1A07C7CF9C1C232 /* XCLocalSwiftPackageReference "NodeClientCore" */;
+			productName = NodeClientCore;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 98F54143AB4E86B28C3AFEE0 /* Project object */;
+}

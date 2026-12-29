@@ -1,0 +1,107 @@
+{
+  "schemaVersion": "1",
+  "stage": 2,
+  "task": "task-133 (Stage 2 review remediation + recapture after task-131/132)",
+  "recordedAt": "2026-12-24T12:55:00Z",
+  "baseStage1": {
+    "source": "docs/planning/AgentConsistency-1.0/evidence/ui/stage1/test_baseline.json",
+    "sha256": "ae0061d3eb5c09318df087dac21ead74b2b7f63bf307fd6fcab7b64e4d088ec8",
+    "counts": {
+      "dom_tests": 83,
+      "sw_tests": 7,
+      "console_tests": 10,
+      "wizard_tests": 16,
+      "web_tests": 83,
+      "deploy_assets_tests": 48,
+      "deploy_full_tests": 101,
+      "demo_tests": 55,
+      "t42_golden_tests": 48,
+      "full_python_discover": { "passed": 760, "skipped": 7 },
+      "stage1_browser_checks": 38,
+      "stage1_layout_views": 61,
+      "stage1_axe_runs": 48,
+      "stage1_screenshots": 153,
+      "smoke_checks": 128
+    }
+  },
+  "candidateStage2": {
+    "web": {
+      "tests": 88,
+      "source": "clients/web tests on frozen tree web 4bb51dc8a7015e5125e53dc313a039ee062082bbfadf22db951be0068e26f1ef (web-dev final run)",
+      "notes": "stage2_behavior.mjs 16; no committed browser script in clients/web (pure/static only)"
+    },
+    "stage2_behavior": {
+      "tests": 16,
+      "source": "clients/web/tests/stage2_behavior.mjs (signatures/eligibility/CJK/i18n/Q9 passthrough/Q10 additive flags)"
+    },
+    "dom_tests": 84,
+    "sw_tests": 7,
+    "console_tests": 10,
+    "wizard_tests": 16,
+    "deploy_assets_tests": 50,
+    "deploy_full_tests": 103,
+    "demo_tests": 55,
+    "t42_golden_tests": 48,
+    "coordinator_sop_stage2_tests": 14,
+    "contracts_tests": 30,
+    "coordinator_targeted_tests": 183,
+    "full_python_discover": {
+      "command": "uv run python -m unittest discover",
+      "passed": 780,
+      "skipped": 7,
+      "seconds": 137.059,
+      "source": "ops-dev full run on task-133 tree (matches coordinator-dev report); coordinator targeted 183 OK"
+    },
+    "stage2_browser_checks": 18,
+    "stage2_layout_views": 45,
+    "stage2_axe_runs": 25,
+    "stage2_screenshots": 108,
+    "stage2_screens": 12,
+    "stage2_workspace_screens": 10,
+    "stage2_list_screens": 2,
+    "smoke_checks": 144,
+    "smoke_skipped": 0,
+    "validate_checks": 21,
+    "validate_skipped": 0,
+    "concurrency_stress": [
+      { "mix": "5x60", "requests": 300, "statuses": { "200": 300 }, "failures": 0, "http500": 0, "traceback": false },
+      { "mix": "8x40", "requests": 320, "statuses": { "200": 320 }, "failures": 0, "http500": 0, "traceback": false },
+      { "mix": "12x30", "requests": 360, "statuses": { "200": 360 }, "failures": 0, "http500": 0, "traceback": false }
+    ]
+  },
+  "commands": {
+    "fixture_stage1": "python3 quality/ui/run_fixture.py --check",
+    "fixture_stage2": "python3 quality/ui/run_fixture.py --check --stage2",
+    "stage2_checks": "node quality/ui/run_stage2_checks.mjs",
+    "stage2_capture": "node quality/ui/capture_stage2.mjs",
+    "deploy_assets": "uv run python -m unittest deploy.tests.test_assets",
+    "deploy_full": "uv run python -m unittest discover -s deploy/tests -p 'test_*.py'",
+    "full_discover": "uv run python -m unittest discover",
+    "stress": "AC_STRESS_CONCURRENCY=C AC_STRESS_ROUNDS=R node quality/ui/stress_coordinator_concurrency.mjs (5×60, 8×40, 12×30)",
+    "validate": "DOCKER_BUILDKIT=0 AC_PYTHON_BASE_IMAGE=public.ecr.aws/docker/library/python:3.12-slim AC_NODE_BASE_IMAGE=public.ecr.aws/docker/library/node:22-bookworm-slim deploy/scripts/validate.sh --build",
+    "smoke": "DOCKER_BUILDKIT=0 AC_PYTHON_BASE_IMAGE=public.ecr.aws/docker/library/python:3.12-slim AC_NODE_BASE_IMAGE=public.ecr.aws/docker/library/node:22-bookworm-slim deploy/tests/smoke/run_smoke.sh --with-node --keep"
+  },
+  "environment": {
+    "host": "macOS arm64, Docker (Colima), Docker 29.x, Compose 5.5.1",
+    "docker_hub": "unreachable during validation; local public.ecr.aws mirrors used for base images via AC_PYTHON_BASE_IMAGE/AC_NODE_BASE_IMAGE and DOCKER_BUILDKIT=0 legacy builder; no registry override committed",
+    "python": "uv run (project env); python3 for fixture/web subset; node v22.23.3",
+    "browser": "system Google Chrome via Playwright (no browser download)",
+    "oidc_keycloak": "not rerun for Stage 2 (no auth-config change); Stage 1 baseline remains reference",
+    "real_model_smoke": "not rerun for Stage 2",
+    "software_under_test": {
+      "HEAD": "1726b38e3c16bb8a5b3c2bf37ae831e5a2389297 (external commit, amended 2026-12-24 19:56:20 local; includes Stage 2)",
+      "web_hashTree": "4bb51dc8a7015e5125e53dc313a039ee062082bbfadf22db951be0068e26f1ef",
+      "coordinator_hashTree": "d7aeede67d265cba7b856f43fedb66959878ad7fbd48b314587501fb9889da11",
+      "task_133_edits": "staged/working tree on top of HEAD; no agent commit"
+    }
+  },
+  "notes": [
+    "Stage 2 browser checks/screenshots ran on the frozen task-131/132 tree against the 16-task deterministic Stage 2 fixture (real coordinator HTTP server + node protocol + pairing/revoke; fixed clock 2026-12-24T08:29:37Z). See evidence/ui/stage2/checks.json and manifest.json.",
+    "Stage 2 checks: F01, A01, B01–B12, K01, L01, X01, N01 = 18; 45 layout check views; 25 axe runs (0 critical/serious); 108 screenshots (96 full-page + 12 spot) across 12 screens (10 workspace + 2 list).",
+    "Read-only: 0 accepted write requests, 6 blocked A01 probes counted separately, 0 decisions; fixture verification snapshots all-table DB row counts before/after Q9/Q10; not a SQLite authorizer/SELECT-only audit.",
+    "Smoke rose 128 → 142 (task-129) → 144 (task-133: A1 expiry + expiry TaskSummary); deploy assets 48 → 50; deploy full 101 → 103; full discover 760 → 780 OK / 7 skipped (ops run).",
+    "clients/web tests are pure/static (stage2_behavior 16, web 88); browser DOM behavior is verified by quality/ui checks, not claimed from web tests.",
+    "Stage 1 integrity: accepted frozen checks cf4af2dd…/278,466 B/38/38; externally overwritten at ~19:26:41 by a Stage 1 rerun on the Stage 2 tree (347b6803…/269,759 B/37/38; A02 blank-gap y=2886). Audit copy + INTEGRITY-NOTE added; Stage 1 manifest/report/capability/deferrals unchanged; no bytes restored/fabricated; Stage 1 evidence not rerun; A02 measurement updated separately (90px ops probe only).",
+    "Docker Hub unreachable; local mirror build workaround documented; OIDC/Keycloak and real-model smokes not rerun for Stage 2."
+  ]
+}

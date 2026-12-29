@@ -1,0 +1,57 @@
+# TEST-ONLY live-OIDC override used by deploy/tests/smoke/run_oidc_smoke.sh.
+#
+# Unlike compose.smoke.yaml (which replaces oauth2-proxy with a cookie stub),
+# this override keeps the REAL oauth2-proxy OIDC gate and adds a deterministic
+# test-only OIDC provider (deploy/tests/smoke/oidc_stub.py) on the edge network.
+# The provider serves discovery, authorization-code, token, JWKS and userinfo
+# endpoints with RS256 ID tokens and maps test users' groups to project claims.
+#
+# Never use this file in production.
+
+services:
+  oidc-idp:
+    image: ${AC_SMOKE_OIDC_IMAGE:-python:3.12-slim}
+    entrypoint: ["python3", "/oidc_stub.py"]
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=8m,mode=1777
+    environment:
+      OIDC_ISSUER: ${AC_SMOKE_OIDC_ISSUER:-http://oidc-idp:8090}
+      OIDC_CLIENT_ID: ${AC_OIDC_CLIENT_ID:-sinan-smoke}
+      OIDC_CLIENT_SECRET_FILE: /run/secrets/oauth2_client_secret
+      OIDC_KEY_FILE: /certs/oidc-key.pem
+      OIDC_REDIRECT_URI: ${AC_PUBLIC_URL:-https://sinan.smoke.test}/oauth2/callback
+    secrets:
+      - oauth2_client_secret
+    volumes:
+      - ${AC_SMOKE_OIDC_STUB:?set AC_SMOKE_OIDC_STUB to the OIDC stub path}:/oidc_stub.py:ro
+      - ${AC_SMOKE_OIDC_KEY:?set AC_SMOKE_OIDC_KEY to the test RSA key path}:/certs/oidc-key.pem:ro
+    networks:
+      - edge
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8090/healthz', timeout=2).status == 200 else 1)"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+      start_period: 2s
+
+  oauth2-proxy:
+    environment:
+      # The test IdP is plain HTTP inside the edge network; production uses
+      # HTTPS with a real issuer and system/corporate trust roots.
+      OAUTH2_PROXY_OIDC_ISSUER_URL: ${AC_SMOKE_OIDC_ISSUER:-http://oidc-idp:8090}
+      OAUTH2_PROXY_REDIRECT_URL: ${AC_PUBLIC_URL:-https://sinan.smoke.test}/oauth2/callback
+      OAUTH2_PROXY_WHITELIST_DOMAINS: ${AC_PUBLIC_HOST:-sinan.smoke.test}
+      OAUTH2_PROXY_SKIP_PROVIDER_BUTTON: "true"
+    depends_on:
+      oidc-idp:
+        condition: service_healthy
+
+  caddy:
+    depends_on:
+      oidc-idp:
+        condition: service_healthy

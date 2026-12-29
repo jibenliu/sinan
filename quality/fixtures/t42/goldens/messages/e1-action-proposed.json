@@ -1,0 +1,20 @@
+{
+  "schemaVersion": "1",
+  "eventId": "EVT16",
+  "kind": "ActionProposed",
+  "taskId": "T42",
+  "runId": "R1",
+  "epoch": "7",
+  "goalVersion": "G1",
+  "streamId": "node-N3-R1",
+  "seq": "16",
+  "causedBy": "EVT15",
+  "turnRef": "U2",
+  "callId": "X1",
+  "parentCallId": null,
+  "action": "write",
+  "objectRef": "protected-store",
+  "effect": "UNKNOWN",
+  "payloadRef": "local:call-X1",
+  "observedAt": "2026-12-22T09:00:00Z"
+}

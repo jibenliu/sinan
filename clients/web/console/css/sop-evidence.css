@@ -1,0 +1,528 @@
+/* Review-fix additions -------------------------------------------------- */
+
+/* Legacy workspace cards intentionally keep their original light palette;
+ * label the surface so dark-console users know it is not a theme mismatch. */
+.ac-legacy-surface-label {
+  display: none;
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  border: 1px dashed #cbd5e1;
+  border-radius: 8px;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+body.console-workspace .ac-legacy-surface-label {
+  display: block;
+}
+
+.ac-workspace-error {
+  border: 1px solid var(--ac-state-blocked);
+  background: var(--ac-state-blocked-bg);
+  color: var(--ac-text);
+  border-radius: var(--ac-radius);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.ac-workspace-error strong {
+  color: var(--ac-state-blocked);
+  font-size: 14px;
+}
+
+.ac-workspace-error p {
+  margin: 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.ac-workspace-error:focus-visible {
+  outline: 2px solid var(--ac-accent);
+  outline-offset: 2px;
+}
+
+/* Stage 2 read-only SOP projection + evidence panels ---------------------- */
+.ac-workspace-panels {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-bottom: 16px;
+  min-width: 0;
+}
+
+.ac-workspace-panels[hidden] {
+  display: none !important;
+}
+
+.ac-stage2-panel {
+  background: var(--ac-surface);
+  border: 1px solid var(--ac-border);
+  border-radius: var(--ac-radius);
+  box-shadow: var(--ac-shadow-sm);
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ac-stage2-panel:focus-visible {
+  outline: 2px solid var(--ac-accent);
+  outline-offset: 2px;
+}
+
+.ac-stage2-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ac-stage2-title {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.ac-stage2-subtitle {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ac-text-muted);
+}
+
+.ac-stage2-context {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 12px;
+  color: var(--ac-text-muted);
+  min-width: 0;
+}
+
+.ac-stage2-context > span {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.ac-stage2-section {
+  border-top: 1px solid var(--ac-border);
+  padding-top: 10px;
+  min-width: 0;
+}
+
+.ac-stage2-detail {
+  font-size: 12px;
+  color: var(--ac-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.ac-stage2-current {
+  min-width: 0;
+}
+
+.ac-stage2-current-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--ac-border);
+  border-radius: var(--ac-radius-sm);
+  background: var(--ac-surface-2);
+  min-width: 0;
+}
+
+.ac-stage2-current-card[data-tone="warning"] {
+  border-color: var(--ac-state-warning);
+  border-style: dashed;
+  background: var(--ac-state-warning-bg);
+}
+
+.ac-stage2-current-card[data-tone="done"] {
+  border-color: var(--ac-state-done);
+  background: var(--ac-state-done-bg);
+}
+
+.ac-stage2-current-card[data-tone="running"] {
+  border-color: var(--ac-state-running);
+  background: var(--ac-state-running-bg);
+}
+
+.ac-stage2-current-card[data-tone="waiting"] {
+  border-color: var(--ac-state-waiting);
+  background: var(--ac-state-waiting-bg);
+}
+
+.ac-stage2-current-card[data-tone="blocked"] {
+  border-color: var(--ac-state-blocked);
+  background: var(--ac-state-blocked-bg);
+}
+
+.ac-stage2-degraded {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ac-stage2-stale {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ac-sop-stages,
+.ac-sop-gates,
+.ac-sop-evidence-refs,
+.ac-sop-actions,
+.ac-evidence-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ac-sop-stages {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 8px;
+}
+
+.ac-sop-stage {
+  border: 1px solid var(--ac-border);
+  border-radius: var(--ac-radius-sm);
+  background: var(--ac-surface-2);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ac-sop-stage:focus-visible {
+  outline: 2px solid var(--ac-accent);
+  outline-offset: 1px;
+}
+
+.ac-sop-stage[data-current="true"] {
+  box-shadow: 0 0 0 2px var(--ac-accent) inset;
+}
+
+.ac-sop-stage[data-tone="done"] {
+  border-color: var(--ac-state-done);
+  background: var(--ac-state-done-bg);
+}
+
+.ac-sop-stage[data-tone="running"] {
+  border-color: var(--ac-state-running);
+  background: var(--ac-state-running-bg);
+}
+
+.ac-sop-stage[data-tone="waiting"] {
+  border-color: var(--ac-state-waiting);
+  background: var(--ac-state-waiting-bg);
+}
+
+.ac-sop-stage[data-tone="blocked"] {
+  border-color: var(--ac-state-blocked);
+  background: var(--ac-state-blocked-bg);
+}
+
+/* UNVERIFIED / NOT_OBSERVABLE / NOT_STARTED / UNKNOWN must never read as PASS:
+   dashed warning/idle treatment, never the green done surface. */
+.ac-sop-stage[data-tone="warning"] {
+  border-color: var(--ac-state-warning);
+  border-style: dashed;
+  background: var(--ac-state-warning-bg);
+}
+
+.ac-sop-stage[data-tone="idle"] {
+  border-style: dashed;
+  border-color: var(--ac-border-strong);
+  background: var(--ac-surface-2);
+}
+
+.ac-sop-stage-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ac-sop-stage-id,
+.ac-sop-gate-id {
+  font-family: var(--ac-mono);
+  font-size: 11px;
+  color: var(--ac-text-muted);
+}
+
+.ac-sop-stage-title {
+  flex: 1 1 100px;
+  min-width: 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.ac-sop-exits {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ac-sop-exit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--ac-text-muted);
+  min-width: 0;
+}
+
+.ac-sop-exit[data-tone="warning"] {
+  color: var(--ac-state-warning);
+}
+
+.ac-sop-gate,
+.ac-sop-ref,
+.ac-sop-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  border: 1px solid var(--ac-border);
+  border-radius: var(--ac-radius-sm);
+  background: var(--ac-surface-2);
+  padding: 7px 10px;
+  font-size: 13px;
+  min-width: 0;
+}
+
+.ac-sop-gate[data-tone="warning"],
+.ac-sop-ref[data-tone="warning"] {
+  border-color: var(--ac-state-warning);
+  border-style: dashed;
+  background: var(--ac-state-warning-bg);
+}
+
+.ac-sop-gate[data-tone="blocked"],
+.ac-sop-ref[data-tone="blocked"] {
+  border-color: var(--ac-state-blocked);
+  background: var(--ac-state-blocked-bg);
+}
+
+.ac-sop-gate[data-tone="done"],
+.ac-sop-ref[data-tone="done"] {
+  border-color: var(--ac-state-done);
+  background: var(--ac-state-done-bg);
+}
+
+.ac-sop-gate-edge {
+  font-family: var(--ac-mono);
+  font-size: 12px;
+}
+
+.ac-sop-gate-kind {
+  font-size: 11px;
+  color: var(--ac-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.ac-sop-ref code,
+.ac-sop-action code,
+.ac-sop-gate-id {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.ac-sop-action {
+  background: var(--ac-surface);
+  border-style: dashed;
+}
+
+.ac-evidence-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  font-size: 12px;
+  min-width: 0;
+}
+
+.ac-evidence-meta-item {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 6px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ac-evidence-meta-label {
+  color: var(--ac-text-muted);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.ac-evidence-meta-value {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+code.ac-evidence-meta-value {
+  font-family: var(--ac-mono);
+}
+
+.ac-evidence-content-link {
+  color: var(--ac-accent, #2457d6);
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+}
+
+.ac-evidence-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.ac-evidence-group {
+  border: 1px solid var(--ac-border);
+  border-radius: var(--ac-radius-sm);
+  background: var(--ac-surface-2);
+  padding: 8px 10px;
+  margin-bottom: 8px;
+  min-width: 0;
+}
+
+.ac-evidence-group[data-tone="done"] {
+  border-color: var(--ac-state-done);
+}
+
+.ac-evidence-group[data-tone="blocked"] {
+  border-color: var(--ac-state-blocked);
+}
+
+.ac-evidence-group[data-tone="warning"] {
+  border-color: var(--ac-state-warning);
+  border-style: dashed;
+}
+
+.ac-evidence-group-title {
+  margin: 0 0 6px;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ac-evidence-assertion {
+  border: 1px solid var(--ac-border);
+  border-radius: var(--ac-radius-sm);
+  background: var(--ac-surface);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ac-evidence-assertion-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ac-evidence-assertion-id {
+  font-family: var(--ac-mono);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.ac-evidence-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ac-evidence-field-label {
+  font-size: 11px;
+  color: var(--ac-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.ac-evidence-value {
+  margin: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--ac-border);
+  border-radius: var(--ac-radius-sm);
+  background: var(--ac-surface-2);
+  font-family: var(--ac-mono);
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.ac-evidence-list li {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 860px) {
+  .ac-workspace-panels {
+    gap: 12px;
+  }
+
+  .ac-stage2-panel {
+    padding: 12px;
+  }
+
+  .ac-sop-stages {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Current-stage id sits on tinted state surfaces: use the stronger muted token
+   so light/dark contrast stays >= 4.5:1 (UNVERIFIED card included). */
+.ac-stage2-current-card .ac-row-id {
+  color: var(--ac-text-muted);
+}
+
+.ac-stage2-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ac-stage2-empty p {
+  margin: 0;
+}

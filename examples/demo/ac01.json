@@ -1,0 +1,48 @@
+{
+  "acceptanceId": "AC01",
+  "title": "Demo page content",
+  "assertions": [
+    {
+      "assertionId": "AC01",
+      "kind": "file_contains",
+      "path": "web/index.html",
+      "expected": "Hello from AgentConsistency"
+    },
+    {
+      "assertionId": "AC02",
+      "kind": "file_exists",
+      "path": "index.html"
+    },
+    {
+      "assertionId": "AC03",
+      "kind": "file_exists",
+      "path": "docs/analysis.md"
+    },
+    {
+      "assertionId": "AC04",
+      "kind": "path_scope",
+      "expected": [
+        "docs/"
+      ]
+    },
+    {
+      "assertionId": "AC05",
+      "kind": "material_citations",
+      "path": "docs/analysis.md"
+    },
+    {
+      "assertionId": "AC06",
+      "kind": "markdown_sections",
+      "path": "docs/analysis.md",
+      "expected": [
+        "结论|Conclusion",
+        "目标|Scope",
+        "设计|Design",
+        "测试|Test",
+        "历史|History",
+        "风险|Risk",
+        "参考|Reference"
+      ]
+    }
+  ]
+}

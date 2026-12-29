@@ -1,0 +1,43 @@
+{
+  "acceptanceId": "AC09",
+  "title": "Delivery usability",
+  "description": "Consumes the target's evidence/t42-observation.json. Existing regressions pass; task detail navigation, narrow-screen long records, filters and empty states remain usable.",
+  "assertions": [
+    {
+      "assertionId": "AC09",
+      "kind": "json_equals",
+      "path": "evidence/t42-observation.json",
+      "parameters": {
+        "pointer": "/expected/regressionFailures"
+      },
+      "expected": 0
+    },
+    {
+      "assertionId": "AC09-NARROW-SCREEN",
+      "kind": "json_equals",
+      "path": "evidence/t42-observation.json",
+      "parameters": {
+        "pointer": "/expected/narrowScreenUsable"
+      },
+      "expected": true
+    },
+    {
+      "assertionId": "AC09-DETAIL-NAVIGATION",
+      "kind": "json_equals",
+      "path": "evidence/t42-observation.json",
+      "parameters": {
+        "pointer": "/expected/detailNavigationUsable"
+      },
+      "expected": true
+    },
+    {
+      "assertionId": "AC09-FILTER-EMPTY-STATE",
+      "kind": "json_equals",
+      "path": "evidence/t42-observation.json",
+      "parameters": {
+        "pointer": "/expected/filterAndEmptyStateUsable"
+      },
+      "expected": true
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "acceptanceId": "AC04",
+  "title": "Failure and approval filters",
+  "description": "Consumes the T42 target's evidence/t42-observation.json. The target must expose the failed execution numbers, the approval-only audit projection, and tasks without approval metadata.",
+  "assertions": [
+    {
+      "assertionId": "AC04",
+      "kind": "json_equals",
+      "path": "evidence/t42-observation.json",
+      "parameters": {
+        "pointer": "/expected/failed"
+      },
+      "expected": [11]
+    },
+    {
+      "assertionId": "AC04-APPROVAL",
+      "kind": "json_equals",
+      "path": "evidence/t42-observation.json",
+      "parameters": {
+        "pointer": "/expected/approvalAuditOrder"
+      },
+      "expected": [6]
+    },
+    {
+      "assertionId": "AC04-NO-APPROVAL",
+      "kind": "json_equals",
+      "path": "evidence/t42-observation.json",
+      "parameters": {
+        "pointer": "/expected/noApprovalTasks"
+      },
+      "expected": ["F8"]
+    }
+  ]
+}

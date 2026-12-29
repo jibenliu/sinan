@@ -1,0 +1,183 @@
+{
+  "schemaVersion": "1",
+  "harness": "codex",
+  "adapter": {
+    "id": "sinan.codex-app-server",
+    "name": "Codex app-server adapter",
+    "version": "1.0.0",
+    "entrypoint": "node.adapters.codex.harness:CodexHarnessAdapter",
+    "transport": "codex-app-server-stdio-jsonrpc",
+    "packaging": "in-tree"
+  },
+  "capabilities": {
+    "steer": "native",
+    "cancel": "native",
+    "writeBoundary": "native-sandbox",
+    "hooks": false,
+    "nativeApproval": "fail-closed-deny",
+    "resume": "durable",
+    "toolEvents": false,
+    "streaming": false,
+    "usage": false
+  },
+  "testedVersions": [
+    {
+      "component": "codex-cli",
+      "version": "0.179.0",
+      "evidence": "node/README.md#run-tests",
+      "notes": "Recorded opt-in real-model and fake-protocol evidence; turn/interrupt JSON-RPC schema checked against this build."
+    },
+    {
+      "component": "codex-cli",
+      "version": "0.180.0",
+      "evidence": "node/README.md#run-tests",
+      "notes": "A real client and adapter interrupted an active turn. The host-node exercise covered deployed Codex cancellation. Container writes and other deployment configurations require validation."
+    }
+  ],
+  "platforms": [
+    {
+      "os": "macOS",
+      "support": "tested",
+      "notes": "Host-node Codex CLI path with the native OS sandbox; recorded host-node smoke (19 checks) and local fake/real tests.",
+      "evidence": "deploy/README.md"
+    },
+    {
+      "os": "Linux",
+      "support": "partial",
+      "notes": "Host-node path is the supported Codex write path via the loopback gateway; in-container workspace-write requires a TEST-ONLY root/CAP_SYS_ADMIN/CAP_SETFCAP/seccomp/AppArmor override and is not a production posture.",
+      "evidence": "deploy/README.md"
+    },
+    {
+      "os": "Windows",
+      "support": "unverified",
+      "notes": "The host-node runbook includes Windows commands, but native Windows sandbox/hook/permission semantics were not tested."
+    }
+  ],
+  "evidence": {
+    "reviewedAt": "2026-12-25",
+    "matrix": "docs/adapters.md",
+    "capabilities": {
+      "steer": {
+        "provenance": [
+          "C",
+          "T",
+          "R"
+        ],
+        "refs": [
+          "node/README.md#active-turn-steer-steer_run-f10",
+          "node/tests/test_native_steer.py",
+          "node/tests/test_codex_steer_protocol.py"
+        ],
+        "note": "A real active turn accepted guidance addressed by threadId and expectedTurnId. Check the receipt for APPLIED, STALE, UNSUPPORTED or ERROR."
+      },
+      "cancel": {
+        "provenance": [
+          "C",
+          "T",
+          "R",
+          "E",
+          "U"
+        ],
+        "refs": [
+          "node/README.md#p4-control-commands-native-cancellation-and-degraded-receipts",
+          "node/tests/test_native_cancellation.py",
+          "node/tests/test_codex_cancel_protocol.py",
+          "docs/adapters.md#client-cancellation",
+          "docs/adapters.md#coordinator-cancellation",
+          "docs/adapters.md#deployed-cancellation"
+        ],
+        "note": "A real client and adapter interrupted a running turn. Local integration covered CANCEL_RUN. The host-node exercise covered deployed Codex cancellation. Container writes and other deployment configurations require validation. Other controls, correction turns, retry, degraded execution and expiry remain unverified."
+      },
+      "writeBoundary": {
+        "provenance": [
+          "C",
+          "T",
+          "R",
+          "E"
+        ],
+        "refs": [
+          "node/README.md#hard-execution-boundary",
+          "deploy/README.md#real-model-turn-smoke-opt-in-codex-claude-and-host-node-codex",
+          "node/tests/test_execution_guard.py"
+        ],
+        "note": "workspace-write native sandbox on the supported host-node path plus the harness-independent ExecutionGuard; in-container write turns need the test-only privilege override."
+      },
+      "hooks": {
+        "provenance": [
+          "C",
+          "E"
+        ],
+        "refs": [
+          "node/README.md#hard-execution-boundary",
+          "node/runner/cli.py"
+        ],
+        "note": "No native PreToolUse hook is installed; native server requests are denied fail-closed by the runner."
+      },
+      "nativeApproval": {
+        "provenance": [
+          "C",
+          "E"
+        ],
+        "refs": [
+          "node/README.md#hard-execution-boundary",
+          "node/runner/cli.py"
+        ],
+        "note": "The runner installs a deny-every native server-request handler; there is no native approve UI. Sinan approvals are A1-A4 and harness-independent."
+      },
+      "resume": {
+        "provenance": [
+          "C",
+          "T"
+        ],
+        "refs": [
+          "node/README.md#codex-app-server-transport",
+          "node/tests/test_codex_harness.py"
+        ],
+        "note": "Codex thread id is stored in local SQLite ThreadStore for a restarted adapter; this is unit/fake evidence, not a recorded real-model restart smoke."
+      },
+      "toolEvents": {
+        "provenance": [
+          "C",
+          "U"
+        ],
+        "refs": [
+          "contracts/events/v1/action.schema.json",
+          "node/core/application/runtime.py"
+        ],
+        "note": "U: action.schema.json defines tool-call records but no node adapter emits callId/action events; E1 CommandExecuted is command-level only."
+      },
+      "streaming": {
+        "provenance": [
+          "C"
+        ],
+        "refs": [
+          "node/README.md#active-turn-steer-steer_run-f10",
+          "node/adapters/codex/harness.py",
+          "node/adapters/codex/client.py"
+        ],
+        "note": "Codex item/delta notifications are read internally while waiting for turn/completed; they are not forwarded to browser/native clients."
+      },
+      "usage": {
+        "provenance": [
+          "C",
+          "U"
+        ],
+        "refs": [
+          "node/adapters/codex/harness.py",
+          "node/core/application/context.py"
+        ],
+        "note": "U: no token usage, cost or rate-limit accounting is extracted; the context budget is a local input-size guard with a conservative byte-based estimate."
+      }
+    }
+  },
+  "limitations": [
+    "Capabilities are a dated snapshot (reviewed 2026-12-25) for the listed Codex CLI builds; other builds/providers/models are unverified.",
+    "Real in-flight cancellation was checked on the client, adapter and local end-to-end CANCEL_RUN path. A host node was used for deployed Codex. In-container execution, REQUEST_STOP, cancellation during correction, retries, degraded receipts and lease expiry are not verified.",
+    "No native PreToolUse hook and no native per-tool approval UI; native server requests are fail-closed denied, not approved.",
+    "No per-tool action/call event stream, no partial streaming to clients, and no token/cost/rate-limit usage accounting.",
+    "In the tested Docker/Colima stack, Codex workspace-write inside the production node-runner container is not viable (bubblewrap); the test-only privilege override is not a production posture. The supported write path is host-node via the loopback gateway.",
+    "Windows native sandbox/hook/permission semantics and WSL/native splits are unverified; guard mode-bit enforcement is POSIX-oriented.",
+    "The guard is a same-user host-content boundary, not a kernel/mount sandbox; partial writes are not rolled back on interrupt."
+  ],
+  "notes": "Codex declares native steer and cancel, a native OS write sandbox on the supported host-node path, and durable thread resume. Real client+adapter cancel and host-local in-process P4 CANCEL_RUN E2E and deployed-stack host-node Codex P4 E2E are recorded (2026-12-25); Claude deployed-stack/REQUEST_STOP/active-CORRECT/retry variants remain U. No hooks, native approval, tool-level events, streaming or usage accounting. Provenance: C=code/readme, T=default tests, R=recorded real CLI/model, E=recorded evidence/report, U=unverified."
+}

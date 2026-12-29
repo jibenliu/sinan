@@ -1,0 +1,105 @@
+{
+  "schemaVersion": "1",
+  "task": "task-160 (Stage 6B ops/evidence; web task-159; baseline = Stage 6A frozen evidence)",
+  "webBaseline": {
+    "digest": "88b03b6ad439f97c1d3eed90c84c308d7f71e1a883f08ddb3bbf75310543a7f2",
+    "files": 41,
+    "bytes": 3977988,
+    "evidence": "docs/planning/AgentConsistency-1.0/evidence/ui/stage6a/"
+  },
+  "metricsSource": "docs/planning/AgentConsistency-1.0/evidence/ui/stage6a/metrics.json",
+  "targets": {
+    "evidenceDefault": {
+      "baselinePx": 3887,
+      "targetPx": 2140,
+      "minReduction": 0.45,
+      "note": "6A Evidence tab doc height A1 3,887 / HOLDING 3,935; 6B default compact target <=2,140 (>=45% from 3,887)"
+    },
+    "goalHolding": {
+      "baselinePx": 6823,
+      "holdingBaselinePx": 6911,
+      "targetPx": 3070,
+      "minReduction": 0.55,
+      "note": "6A Goal tab 6,823 (A1 WAITING) / 6,911 (HOLDING); 6B default target <=3,070 (>=55% from 6,823; >=55.6% from 6,911)"
+    },
+    "sopDefaultPx": {
+      "baselineMinPx": 1698,
+      "baselineMaxPx": 2128,
+      "targetPx": 700
+    },
+    "unavailableEditableFields": 0,
+    "unavailableControls": 0,
+    "confirmCoverage": 1.0,
+    "maxPrimaryPerPanel": 1,
+    "multiPrimaryPanels": 0
+  },
+  "stage6b": {
+    "checks": 14,
+    "checksList": [
+      "S6B-F01",
+      "S6B-E01",
+      "S6B-E02",
+      "S6B-N01",
+      "S6B-S01",
+      "S6B-L01",
+      "S6B-X01",
+      "S6B-G01",
+      "S6B-C01",
+      "S6B-C02",
+      "S6B-C03",
+      "S6B-C04",
+      "S6B-G02",
+      "S6B-W01"
+    ],
+    "captures": null,
+    "captureScreens": null,
+    "regressions": {
+      "stage1": 38,
+      "stage2": 18,
+      "stage3a": 20,
+      "stage3b": 15,
+      "stage4": 15,
+      "stage5": 15,
+      "stage6a": 21,
+      "rename": 10
+    },
+    "tests": {
+      "web": 102,
+      "ui": 12,
+      "control": 15,
+      "stage6b": 8,
+      "review": 11,
+      "dom": 84,
+      "stage3b": 12,
+      "workbench": 14,
+      "stage2": 16,
+      "console": 10,
+      "wizard": 16,
+      "sw": 7,
+      "deployAssets": 50,
+      "deployFull": 103,
+      "demo": 56,
+      "fullDiscover": {
+        "passed": 795,
+        "skipped": 7,
+        "seconds": 147.6
+      },
+      "t42": "OK",
+      "note": "web test counts reported by web task-159 (test_web.py / stage6b_behavior.mjs 8 checks); ops-confirmed deploy/demo/pilot/discover counts recorded in tests.json"
+    }
+  },
+  "frozenWeb": {
+    "digest": "e6ccea9bc4be209687643f548edae5f40d3781082aecb15a33aafc3930341ec0",
+    "files": 42,
+    "bytes": 4095034,
+    "lastEdit": "2026-12-25 11:50:25 +08 (console.css; CSS-only global 44px confirm select/input fix)",
+    "frozenAt": "2026-12-25 11:50:27 +08",
+    "note": "web task-159 FINAL freeze; supersedes 19112bb3 (mobile-only 44px) and 605f8b01; only delta vs 19112bb3 is global 44px min-height for confirm select/inputs (fixes desktop select 38.6px found by S6B-L01 at 1440); JS/DOM/behavior unchanged; ops verified e6ccea9b at 11:51 +08"
+  },
+  "previousFrozenWeb": {
+    "digest": "19112bb30530226754e22688dfa991e1fced89bfd601f490e5308909147e3c22",
+    "files": 42,
+    "bytes": 4094833,
+    "note": "intermediate freeze 11:45:10 (mobile-only 44px); superseded 11:50:27 by global 44px rule"
+  }
+}

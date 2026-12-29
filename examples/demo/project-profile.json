@@ -1,0 +1,11 @@
+{
+  "schemaVersion": "1",
+  "projectId": "P9",
+  "source": "repo",
+  "workspace": {
+    "defaultMode": "auto",
+    "allowedModes": ["isolated_copy"]
+  },
+  "outputDir": "../../.artifacts/output",
+  "assertionPacks": ["ac01.json"]
+}

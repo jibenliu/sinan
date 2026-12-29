@@ -1,0 +1,151 @@
+{
+  "schemaVersion": "1",
+  "harness": "opencode",
+  "adapter": {
+    "id": "sinan.opencode-local",
+    "name": "OpenCode (local model)",
+    "version": "1.0.0",
+    "entrypoint": "node.adapters.opencode.harness:OpenCodeHarnessAdapter",
+    "transport": "opencode-run-json",
+    "packaging": "in-tree"
+  },
+  "capabilities": {
+    "steer": "unsupported",
+    "cancel": "unsupported",
+    "writeBoundary": "guard-only",
+    "hooks": false,
+    "nativeApproval": "none",
+    "resume": "none",
+    "toolEvents": false,
+    "streaming": false,
+    "usage": false
+  },
+  "testedVersions": [
+    {
+      "component": "OpenCode CLI",
+      "version": "2.7.0",
+      "evidence": "node/tests/test_opencode_loopback.py",
+      "notes": "Real CLI and synthetic loopback chat completions. No live model or credentials."
+    }
+  ],
+  "platforms": [
+    {
+      "os": "macOS",
+      "support": "partial",
+      "notes": "Tested on macOS arm64 with sandbox-exec and a loopback stub."
+    },
+    {
+      "os": "Linux",
+      "support": "unsupported",
+      "notes": "Requires macOS sandbox-exec."
+    },
+    {
+      "os": "Windows",
+      "support": "unsupported",
+      "notes": "Requires macOS sandbox-exec."
+    }
+  ],
+  "evidence": {
+    "reviewedAt": "2026-12-31",
+    "matrix": "docs/adapters.md",
+    "capabilities": {
+      "steer": {
+        "provenance": [
+          "C",
+          "T"
+        ],
+        "refs": [
+          "node/adapters/opencode/harness.py",
+          "node/tests/test_opencode_adapter.py"
+        ],
+        "note": "Each invocation receives one bounded prompt on stdin."
+      },
+      "cancel": {
+        "provenance": [
+          "C",
+          "T"
+        ],
+        "refs": [
+          "node/adapters/opencode/harness.py",
+          "node/tests/test_opencode_adapter.py"
+        ],
+        "note": "No native interruption. A local timeout is UNKNOWN."
+      },
+      "writeBoundary": {
+        "provenance": [
+          "C",
+          "T",
+          "R"
+        ],
+        "refs": [
+          "node/adapters/opencode/harness.py",
+          "node/tests/test_opencode_adapter.py",
+          "node/adapters/opencode/sandbox.py",
+          "node/tests/test_opencode_loopback.py"
+        ],
+        "note": "The node guard is augmented with a macOS launcher profile. No vendor sandbox claim."
+      },
+      "hooks": {
+        "provenance": [
+          "C"
+        ],
+        "refs": [
+          "node/adapters/opencode/harness.py"
+        ],
+        "note": "No per-tool hooks."
+      },
+      "nativeApproval": {
+        "provenance": [
+          "C"
+        ],
+        "refs": [
+          "node/adapters/opencode/harness.py"
+        ],
+        "note": "No interactive approval bridge. Unlisted tool permissions default to deny."
+      },
+      "resume": {
+        "provenance": [
+          "C"
+        ],
+        "refs": [
+          "node/adapters/opencode/harness.py"
+        ],
+        "note": "A standalone server with disposable state is created for each invocation."
+      },
+      "toolEvents": {
+        "provenance": [
+          "C",
+          "T"
+        ],
+        "refs": [
+          "node/adapters/opencode/harness.py",
+          "node/tests/test_opencode_adapter.py"
+        ],
+        "note": "Tool results are checked locally and not forwarded."
+      },
+      "streaming": {
+        "provenance": [
+          "C"
+        ],
+        "refs": [
+          "node/adapters/opencode/harness.py"
+        ],
+        "note": "Only the final receipt is returned."
+      },
+      "usage": {
+        "provenance": [
+          "C"
+        ],
+        "refs": [
+          "node/adapters/opencode/harness.py"
+        ],
+        "note": "No usage or cost accounting."
+      }
+    }
+  },
+  "limitations": [
+    "Opt-in macOS worker with a trusted local model service and loopback-only network access. No provider credentials.",
+    "Write grants include edit-based worktree tool schemas in CLI 2.7.0. The launcher blocks git and the adapter rejects unexpected tool events.",
+    "Failed or interrupted turns can leave partial changes in the isolated candidate. Inspect before retrying."
+  ]
+}

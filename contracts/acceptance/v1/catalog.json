@@ -1,0 +1,157 @@
+{
+  "version": "demo@1",
+  "actions": {
+    "browser.open@1": {
+      "inputType": "subject",
+      "outputType": "page",
+      "successSignal": "ready",
+      "evidence": ["navigation"],
+      "timeoutMs": 10000,
+      "maxCalls": 1,
+      "perPage": false,
+      "fallbacks": ["role", "stableId"]
+    },
+    "browser.menu@1": {
+      "inputType": "subject",
+      "outputType": "page",
+      "successSignal": "ready",
+      "evidence": ["navigation"],
+      "timeoutMs": 10000,
+      "maxCalls": 1,
+      "perPage": false,
+      "fallbacks": ["role", "stableId"]
+    },
+    "wheel.spin@1": {
+      "inputType": "page",
+      "outputType": "wheelTrace",
+      "successSignal": "stopped",
+      "evidence": ["click", "angleSeries", "geometry", "resultText", "screenshot"],
+      "timeoutMs": 10000,
+      "maxCalls": 1,
+      "perPage": false,
+      "fallbacks": ["role", "stableId"]
+    },
+    "project.paging@1": {
+      "inputType": "page",
+      "outputType": "listTrace",
+      "successSignal": "casesCollected",
+      "evidence": ["browserTrace", "visibleIds", "filterState", "testReport"],
+      "timeoutMs": 10000,
+      "maxCalls": 1,
+      "perPage": false,
+      "fallbacks": []
+    },
+    "browser.filter@1": {
+      "inputType": "page",
+      "outputType": "filtered",
+      "successSignal": "applied",
+      "evidence": ["filterState", "interaction"],
+      "timeoutMs": 10000,
+      "maxCalls": 1,
+      "perPage": false,
+      "fallbacks": ["role", "stableId"]
+    },
+    "browser.pages@1": {
+      "inputType": "filtered",
+      "outputType": "pageSet",
+      "successSignal": "allPages",
+      "evidence": ["pageTrail"],
+      "timeoutMs": 10000,
+      "maxCalls": 1,
+      "perPage": false,
+      "fallbacks": ["nextButton", "pageNumber"]
+    },
+    "browser.download@1": {
+      "inputType": "pageSet",
+      "outputType": "fileSet",
+      "successSignal": "downloaded",
+      "evidence": ["artifactDigest", "downloadEvent"],
+      "timeoutMs": 10000,
+      "maxCalls": 1,
+      "perPage": true,
+      "fallbacks": ["completionEvent"]
+    },
+    "file.parseCsv@1": {
+      "inputType": "fileSet",
+      "outputType": "rowSet",
+      "successSignal": "parsed",
+      "evidence": ["rows", "parserReport"],
+      "timeoutMs": 10000,
+      "maxCalls": 1,
+      "perPage": true,
+      "fallbacks": []
+    },
+    "http.get@1": {
+      "inputType": "subject",
+      "outputType": "rowSet",
+      "successSignal": "response",
+      "evidence": ["responseBody"],
+      "timeoutMs": 10000,
+      "maxCalls": 1,
+      "perPage": false,
+      "fallbacks": []
+    }
+  },
+  "fixtures": {
+    "wheel@1": {
+      "prizes": ["星星", "月亮", "太阳"],
+      "viewport": [390, 844],
+      "pointerDegrees": 0,
+      "oracle": "geometry@1",
+      "comparators": ["animation.motion@1", "wheel.sector.equals@1"]
+    },
+    "list@1": {
+      "rows": ["A", "B", "C", "D"],
+      "pageSize": 2,
+      "baselineFailure": {"page": 2, "firstId": "B", "duplicate": "B"},
+      "oracle": "listAll@1",
+      "comparators": ["ids.ordered@1"]
+    },
+    "list-filter@1": {
+      "rows": ["A", "B", "C", "D"],
+      "pageSize": 2,
+      "filter": "active",
+      "active": ["A", "C", "D"],
+      "oracle": "listActive@1",
+      "comparators": ["ids.ordered@1"]
+    },
+    "orders@1": {
+      "pages": [["O1", "O2"], ["O3", "O4"]],
+      "paid": ["O1", "O3", "O4"],
+      "filter": "paid",
+      "format": "csv",
+      "oracle": "paidRows@1",
+      "comparators": ["ids.multiset@1"]
+    }
+  },
+  "comparators": {
+    "animation.motion@1": {
+      "probeRef": "wheel.spin@1",
+      "inputType": "wheelTrace",
+      "evidence": ["click", "angleSeries"],
+      "selfCheckRef": "stationary@1",
+      "expectedFields": ["starts", "stops"]
+    },
+    "wheel.sector.equals@1": {
+      "probeRef": "wheel.spin@1",
+      "inputType": "wheelTrace",
+      "evidence": ["geometry", "resultText", "screenshot"],
+      "selfCheckRef": "wrongLabel@1",
+      "expectedFields": ["allMatch"]
+    },
+    "ids.ordered@1": {
+      "probeRef": "project.paging@1",
+      "inputType": "listTrace",
+      "evidence": ["browserTrace", "visibleIds", "filterState", "testReport"],
+      "selfCheckRef": "duplicateRow@1",
+      "expectedFields": ["orderedIds"]
+    },
+    "ids.multiset@1": {
+      "probeRef": "compose@1",
+      "inputType": "rowSet",
+      "evidence": ["interaction", "filterState", "pageTrail", "downloadEvent", "artifactDigest", "rows", "parserReport"],
+      "selfCheckRef": "equalCountMissingId@1",
+      "expectedFields": ["counts"]
+    }
+  }
+}

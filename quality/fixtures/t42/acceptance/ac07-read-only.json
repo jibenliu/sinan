@@ -1,0 +1,34 @@
+{
+  "acceptanceId": "AC07",
+  "title": "Read-only queries",
+  "description": "Consumes the target's evidence/t42-observation.json. Queries leave events, tasks, audit rows and table schema unchanged and issue no write requests.",
+  "assertions": [
+    {
+      "assertionId": "AC07",
+      "kind": "json_equals",
+      "path": "evidence/t42-observation.json",
+      "parameters": {
+        "pointer": "/expected/readOnlyUnchanged"
+      },
+      "expected": true
+    },
+    {
+      "assertionId": "AC07-WRITE-REQUESTS",
+      "kind": "json_equals",
+      "path": "evidence/t42-observation.json",
+      "parameters": {
+        "pointer": "/expected/writeRequestCount"
+      },
+      "expected": 0
+    },
+    {
+      "assertionId": "AC07-TABLE-SCHEMA",
+      "kind": "json_equals",
+      "path": "evidence/t42-observation.json",
+      "parameters": {
+        "pointer": "/expected/tableSchemaUnchanged"
+      },
+      "expected": true
+    }
+  ]
+}

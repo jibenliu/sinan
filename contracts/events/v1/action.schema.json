@@ -1,0 +1,107 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentconsistency.local/contracts/events/v1/action.schema.json",
+  "title": "Action",
+  "description": "A tool call or sub-action record. Result and actual effect are separate facts.",
+  "type": "object",
+  "required": [
+    "callId",
+    "action",
+    "objectRef",
+    "effect"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "runId": {
+      "$ref": "#/$defs/nonEmptyString"
+    },
+    "turnId": {
+      "$ref": "#/$defs/nonEmptyString"
+    },
+    "callId": {
+      "$ref": "#/$defs/nonEmptyString"
+    },
+    "parentCallId": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1
+    },
+    "action": {
+      "$ref": "#/$defs/nonEmptyString"
+    },
+    "objectRef": {
+      "$ref": "#/$defs/nonEmptyString"
+    },
+    "targets": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/nonEmptyString"
+      }
+    },
+    "proposalDigest": {
+      "$ref": "#/$defs/nonEmptyString"
+    },
+    "gate": {
+      "enum": [
+        "ALLOW",
+        "DENY",
+        "REVIEW"
+      ]
+    },
+    "status": {
+      "enum": [
+        "PROPOSED",
+        "DENIED",
+        "STARTED",
+        "RETURNED",
+        "ERROR",
+        "UNKNOWN"
+      ]
+    },
+    "effect": {
+      "enum": [
+        "NONE_CONFIRMED",
+        "CHANGED",
+        "UNKNOWN"
+      ]
+    },
+    "resultRef": {
+      "$ref": "#/$defs/nonEmptyString"
+    },
+    "observedAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "PROPOSED"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "effect": {
+            "const": "UNKNOWN"
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "nonEmptyString": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

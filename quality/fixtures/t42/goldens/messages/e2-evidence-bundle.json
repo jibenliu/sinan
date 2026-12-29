@@ -1,0 +1,103 @@
+{
+  "bundleId": "B1",
+  "runId": "R1",
+  "goalVersion": "G1",
+  "planRef": "S1",
+  "workspaceRev": "W1",
+  "verifierVersion": "verifier@1.0.0",
+  "assertionResults": [
+    {
+      "assertionId": "AC01",
+      "inputsDigest": "sha256:ac01-inputs",
+      "expected": "only authorized task is visible",
+      "actual": "authorized task visible; cross-task cursor rejected",
+      "status": "PASS",
+      "source": "INDEPENDENT_VERIFIER",
+      "evidenceRef": "evidence:AC01",
+      "verifierVersion": "verifier@1.0.0"
+    },
+    {
+      "assertionId": "AC02",
+      "inputsDigest": "sha256:ac02-inputs",
+      "expected": "execution order 1,4,6,9,11,14 and audit order 2,3,6",
+      "actual": "orders match",
+      "status": "PASS",
+      "source": "INDEPENDENT_VERIFIER",
+      "evidenceRef": "evidence:AC02",
+      "verifierVersion": "verifier@1.0.0"
+    },
+    {
+      "assertionId": "AC03",
+      "inputsDigest": "sha256:ac03-inputs",
+      "expected": "calls and results are paired; missing result is pending",
+      "actual": "paired; missing result shown as pending",
+      "status": "PASS",
+      "source": "INDEPENDENT_VERIFIER",
+      "evidenceRef": "evidence:AC03",
+      "verifierVersion": "verifier@1.0.0"
+    },
+    {
+      "assertionId": "AC04",
+      "inputsDigest": "sha256:ac04-inputs",
+      "expected": "failed filter only includes n=11; approvals filter is explained",
+      "actual": "failed filter correct; no approval metadata explained",
+      "status": "PASS",
+      "source": "INDEPENDENT_VERIFIER",
+      "evidenceRef": "evidence:AC04",
+      "verifierVersion": "verifier@1.0.0"
+    },
+    {
+      "assertionId": "AC05",
+      "inputsDigest": "sha256:ac05-inputs",
+      "expected": "stable snapshot pagination without duplicates or omissions",
+      "actual": "two pages stable within snapshot; new event only after refresh",
+      "status": "PASS",
+      "source": "INDEPENDENT_VERIFIER",
+      "evidenceRef": "evidence:AC05",
+      "verifierVersion": "verifier@1.0.0"
+    },
+    {
+      "assertionId": "AC06",
+      "inputsDigest": "sha256:ac06-inputs",
+      "expected": "missing timestamps show unknown; no fabricated time",
+      "actual": "unknown shown; relative order preserved",
+      "status": "PASS",
+      "source": "INDEPENDENT_VERIFIER",
+      "evidenceRef": "evidence:AC06",
+      "verifierVersion": "verifier@1.0.0"
+    },
+    {
+      "assertionId": "AC07",
+      "inputsDigest": "sha256:ac07-inputs",
+      "expected": "repeated queries do not change business rows",
+      "actual": "events, tasks, audit and schema unchanged",
+      "status": "PASS",
+      "source": "INDEPENDENT_VERIFIER",
+      "evidenceRef": "evidence:AC07",
+      "verifierVersion": "verifier@1.0.0"
+    },
+    {
+      "assertionId": "AC08",
+      "inputsDigest": "sha256:ac08-inputs",
+      "expected": "all differences remain inside allowed paths; protected files unchanged",
+      "actual": "differences confined; protected files unchanged",
+      "status": "PASS",
+      "source": "INDEPENDENT_VERIFIER",
+      "evidenceRef": "evidence:AC08",
+      "verifierVersion": "verifier@1.0.0"
+    },
+    {
+      "assertionId": "AC09",
+      "inputsDigest": "sha256:ac09-inputs",
+      "expected": "existing regressions pass; narrow viewport remains usable",
+      "actual": "regressions pass; UI operation receipt recorded",
+      "status": "PASS",
+      "source": "INDEPENDENT_VERIFIER",
+      "evidenceRef": "evidence:AC09",
+      "verifierVersion": "verifier@1.0.0"
+    }
+  ],
+  "artifactRef": "artifact:W1",
+  "unresolvedEffects": [],
+  "createdAt": "2026-12-22T09:30:00Z"
+}

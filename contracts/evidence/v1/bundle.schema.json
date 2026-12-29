@@ -1,0 +1,107 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentconsistency.local/contracts/evidence/v1/bundle.schema.json",
+  "title": "EvidenceBundle",
+  "description": "Frozen evidence bundle for one goal version, plan version and workspace revision.",
+  "type": "object",
+  "required": [
+    "bundleId",
+    "runId",
+    "goalVersion",
+    "planRef",
+    "workspaceRev",
+    "verifierVersion",
+    "assertionResults",
+    "artifactRef",
+    "unresolvedEffects"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "bundleId": {
+      "$ref": "#/$defs/nonEmptyString"
+    },
+    "runId": {
+      "$ref": "#/$defs/nonEmptyString"
+    },
+    "goalVersion": {
+      "$ref": "#/$defs/nonEmptyString"
+    },
+    "planRef": {
+      "$ref": "#/$defs/nonEmptyString"
+    },
+    "workspaceRev": {
+      "$ref": "#/$defs/nonEmptyString"
+    },
+    "verifierVersion": {
+      "$ref": "#/$defs/nonEmptyString"
+    },
+    "assertionResults": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "assertionId",
+          "inputsDigest",
+          "expected",
+          "actual",
+          "status",
+          "source",
+          "evidenceRef",
+          "verifierVersion"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "assertionId": {
+            "$ref": "#/$defs/nonEmptyString"
+          },
+          "inputsDigest": {
+            "$ref": "#/$defs/nonEmptyString"
+          },
+          "expected": {},
+          "actual": {},
+          "status": {
+            "enum": [
+              "PASS",
+              "FAIL",
+              "UNKNOWN"
+            ]
+          },
+          "source": {
+            "enum": [
+              "CLIENT_SELF_REPORT",
+              "WORKSPACE_OBSERVATION",
+              "INDEPENDENT_VERIFIER"
+            ]
+          },
+          "evidenceRef": {
+            "$ref": "#/$defs/nonEmptyString"
+          },
+          "verifierVersion": {
+            "$ref": "#/$defs/nonEmptyString"
+          }
+        }
+      }
+    },
+    "artifactRef": {
+      "$ref": "#/$defs/nonEmptyString"
+    },
+    "unresolvedEffects": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/nonEmptyString"
+      }
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "$defs": {
+    "nonEmptyString": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

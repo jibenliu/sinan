@@ -1,0 +1,24 @@
+{
+  "wheel.motion": {
+    "positive": [0, 90, 180, 210, 210, 210],
+    "negative": [0, 0, 0, 0, 0, 0]
+  },
+  "wheel.pointer.agrees": {
+    "positive": {"rotation": 210, "display": "月亮"},
+    "negative": {"rotation": 210, "display": "星星"}
+  },
+  "page.unique": {
+    "baseline": [["A", "B"], ["B", "D"]],
+    "positive": [["A", "B"], ["C", "D"]],
+    "negative": [["A", "B"], ["B", "D"]]
+  },
+  "page.filtered": {
+    "baseline": [["A", "C"], ["D"]],
+    "positive": [["A", "C"], ["D"]],
+    "negative": [["A", "C"], ["C"]]
+  },
+  "orders.complete": {
+    "positive": [["O1"], ["O3", "O4"]],
+    "negative": [["O1"], ["O3", "O3"]]
+  }
+}

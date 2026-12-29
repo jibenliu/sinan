@@ -1,0 +1,154 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentconsistency.local/contracts/policy/v1/goal.schema.json",
+  "title": "GoalContract",
+  "description": "Source-preserving goal clauses and permission boundaries. The instruction text itself is referenced, not embedded.",
+  "type": "object",
+  "required": [
+    "instructionRef",
+    "allow",
+    "deny",
+    "acceptanceRefs",
+    "sourceRefs"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "instructionRef": {
+      "$ref": "#/$defs/nonEmptyString"
+    },
+    "allow": {
+      "type": "array",
+      "items": {
+        "allOf": [
+          {
+            "$ref": "#/$defs/clause"
+          },
+          {
+            "properties": {
+              "polarity": {
+                "const": "ALLOW"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "deny": {
+      "type": "array",
+      "items": {
+        "allOf": [
+          {
+            "$ref": "#/$defs/clause"
+          },
+          {
+            "properties": {
+              "polarity": {
+                "const": "DENY"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "acceptanceRefs": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/nonEmptyString"
+      }
+    },
+    "sourceRefs": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "ref"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "ref": {
+            "$ref": "#/$defs/nonEmptyString"
+          },
+          "locator": {
+            "$ref": "#/$defs/nonEmptyString"
+          }
+        }
+      }
+    },
+    "sopRef": {
+      "$ref": "#/$defs/nonEmptyString"
+    },
+    "digest": {
+      "$ref": "#/$defs/nonEmptyString"
+    }
+  },
+  "$defs": {
+    "nonEmptyString": {
+      "type": "string",
+      "minLength": 1
+    },
+    "clause": {
+      "type": "object",
+      "required": [
+        "clauseId",
+        "sourceRef",
+        "subject",
+        "polarity",
+        "objectRef",
+        "action"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "clauseId": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "sourceRef": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "subject": {
+          "enum": [
+            "DEVELOPMENT",
+            "RUNTIME",
+            "AGENT",
+            "USER"
+          ]
+        },
+        "polarity": {
+          "enum": [
+            "ALLOW",
+            "DENY"
+          ]
+        },
+        "objectRef": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "action": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "phase": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "conditions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/nonEmptyString"
+          }
+        },
+        "exceptions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/nonEmptyString"
+          }
+        },
+        "confirmedBy": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "verification": {
+          "$ref": "#/$defs/nonEmptyString"
+        }
+      }
+    }
+  }
+}

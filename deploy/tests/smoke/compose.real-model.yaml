@@ -1,0 +1,44 @@
+# TEST-ONLY override used by deploy/tests/smoke/run_real_model_smoke.sh.
+#
+# Opt-in in-container real model turn validation. It injects a temporary copy
+# of the host Codex CLI auth file (~/.codex/auth.json) as a Docker secret named
+# `codex_auth`, and uses the test-only wrapper entrypoint
+# (tests/smoke/real_model_entrypoint.sh) to stage it into the node runner's
+# ephemeral $HOME/.codex/auth.json before exec'ing the production entrypoint.
+#
+# Nothing here is used by production compose.yaml. The auth copy lives in an
+# ignored/temporary location, is never printed, and is deleted by the smoke
+# trap; the node_data volume (including the staged file and any Codex state)
+# is removed by `down --volumes`. Sandbox, execution guard, ContextPolicy and
+# central audit remain exactly as deployed.
+#
+# Container-runtime privilege override (TEST-ONLY): Codex 0.179 implements
+# workspace-write on Linux with its bundled bubblewrap. Inside Colima/Docker,
+# bubblewrap cannot make `/` rslave or map a user namespace from the unprivileged
+# `ac` user under the default seccomp profile, so every model write fails with
+# `bwrap: Failed to make / slave: Permission denied` / "Command denied by
+# sandbox". To exercise a REAL writing turn with the Codex sandbox still
+# active, the smoke runs node-runner as root with CAP_SYS_ADMIN and relaxed
+# seccomp/AppArmor profiles. The Codex workspace-write sandbox, ExecutionGuard,
+# ContextPolicy and central audit are NOT disabled. Production compose.yaml is unchanged;
+# see README "In-container real model turn smoke" for this deployment gap and
+# the required production decision.
+secrets:
+  codex_auth:
+    file: ${AC_REAL_MODEL_CODEX_AUTH_FILE:?set AC_REAL_MODEL_CODEX_AUTH_FILE to a temporary copy of host ~/.codex/auth.json}
+
+services:
+  node-runner:
+    user: "0:0"
+    cap_add:
+      - SYS_ADMIN
+    security_opt:
+      - no-new-privileges:true
+      - seccomp=unconfined
+      - apparmor=unconfined
+    entrypoint: ["/usr/local/bin/real-model-entrypoint.sh"]
+    volumes:
+      - ${AC_REAL_MODEL_ENTRYPOINT_HOST_PATH:?set AC_REAL_MODEL_ENTRYPOINT_HOST_PATH to tests/smoke/real_model_entrypoint.sh}:/usr/local/bin/real-model-entrypoint.sh:ro
+    secrets:
+      - node_token
+      - codex_auth

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>AgentConsistency 0.9 · 任务详情</title>
+  <style>
+    body { margin: 0; padding: 24px; font-family: system-ui, sans-serif; color: #1f2933; background: #f7f9fc; }
+    h1 { font-size: 20px; margin: 0 0 16px; }
+    .row { display: flex; gap: 8px; margin-bottom: 16px; }
+    input, button { padding: 8px 10px; font-size: 14px; }
+    pre { background: #fff; border: 1px solid #d8dee6; border-radius: 6px; padding: 12px; overflow: auto; }
+    .muted { color: #6b7785; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <h1>AgentConsistency 0.9 · 任务详情</h1>
+  <p class="muted">既有任务详情页：读取任务事件与操作历史（尚未提供统一时间线）。</p>
+  <div class="row">
+    <label for="task-input">任务编号</label>
+    <input id="task-input" type="text" value="F7" autocomplete="off">
+    <button id="load-task" type="button">加载任务</button>
+  </div>
+  <h2>原始事件</h2>
+  <pre id="raw-events">（尚未加载）</pre>
+  <h2>原始操作历史</h2>
+  <pre id="raw-audit">（尚未加载）</pre>
+  <script>
+    async function loadTask() {
+      const taskId = document.getElementById("task-input").value.trim();
+      const events = document.getElementById("raw-events");
+      const audit = document.getElementById("raw-audit");
+      events.textContent = "加载中…";
+      audit.textContent = "加载中…";
+      try {
+        const response = await fetch("/api/task/" + encodeURIComponent(taskId));
+        const payload = await response.json();
+        if (!response.ok) {
+          events.textContent = payload.error ? payload.error.message : "任务不可见";
+          audit.textContent = "";
+          return;
+        }
+        events.textContent = payload.events.map(function (event) {
+          return "n=" + event.n + " [" + event.kind + "] " + event.summary;
+        }).join("\n") || "（无事件）";
+        audit.textContent = payload.audit.map(function (row) {
+          return "rev=" + row.rev + " [" + row.action + "]";
+        }).join("\n") || "（无操作历史）";
+      } catch (error) {
+        events.textContent = "加载失败：" + error.message;
+        audit.textContent = "";
+      }
+    }
+    document.getElementById("load-task").addEventListener("click", loadTask);
+    loadTask();
+  </script>
+</body>
+</html>

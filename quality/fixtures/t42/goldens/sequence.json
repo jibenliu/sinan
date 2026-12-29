@@ -1,0 +1,264 @@
+{
+  "schemaVersion": "1",
+  "task": "T42",
+  "source": "examples/t42-target/README.md",
+  "note": "Each of the 32 main-sequence steps is mapped to a platform protocol operation, a harness protocol operation, an internal method, or a user decision. This file is an executable review checklist, not a claim that the implementation exists.",
+  "steps": [
+    {
+      "step": "01",
+      "actor": "mobile",
+      "kind": "protocol",
+      "operation": "P1",
+      "module": "手机任务页 → P1",
+      "expected": "授权节点集合；未配对只显示引导"
+    },
+    {
+      "step": "02",
+      "actor": "mobile",
+      "kind": "internal",
+      "operation": "P1 projection / capability view",
+      "module": "节点目录 → 任务页",
+      "expected": "显示 N3、K1、时效、路径隔离和工具审批覆盖；过期能力不可选择受管模式"
+    },
+    {
+      "step": "03",
+      "actor": "mobile",
+      "kind": "protocol",
+      "operation": "P2",
+      "module": "创建页 → P2",
+      "expected": "T42、goalVersion、taskRev、commandId；草稿 → QUEUED"
+    },
+    {
+      "step": "04",
+      "actor": "coordinator",
+      "kind": "internal",
+      "operation": "TaskService + outbox",
+      "module": "任务应用服务＋发件箱",
+      "expected": "授权身份、目标快照、命令 C1 同事务写入；不发后入库"
+    },
+    {
+      "step": "05",
+      "actor": "node",
+      "kind": "protocol",
+      "operation": "D2",
+      "module": "节点命令泵 → D2",
+      "expected": "待领取命令；离线保持 QUEUED；手工指定节点不被替换"
+    },
+    {
+      "step": "06",
+      "actor": "coordinator",
+      "kind": "protocol",
+      "operation": "D3",
+      "module": "租约服务 → D3",
+      "expected": "R1、epoch 7、lease；QUEUED → PREPARING"
+    },
+    {
+      "step": "07",
+      "actor": "node",
+      "kind": "internal",
+      "operation": "WorkspacePort.prepare",
+      "module": "节点 WorkspacePort.prepare",
+      "expected": "隔离工作副本 W0；模型尚未启动；冲突或隔离不足进入 BLOCKED"
+    },
+    {
+      "step": "08",
+      "actor": "node",
+      "kind": "internal",
+      "operation": "Verifier.baseline",
+      "module": "Verifier.baseline → E1",
+      "expected": "基线 B0、既有测试结果、受保护文件清单、夹具摘要；关键基线失败不准开写"
+    },
+    {
+      "step": "09",
+      "actor": "node",
+      "kind": "harness",
+      "operation": "CodexAdapter.open",
+      "module": "CodexAdapter.open",
+      "expected": "initialize → initialized；核验身份、协议和生效配置"
+    },
+    {
+      "step": "10",
+      "actor": "node",
+      "kind": "harness",
+      "operation": "CodexAdapter.startThread",
+      "module": "CodexAdapter.startThread",
+      "expected": "thread/start 绑定隔离副本；R1 保持 STARTING；禁止生产权限"
+    },
+    {
+      "step": "11",
+      "actor": "node",
+      "kind": "protocol",
+      "operation": "D4",
+      "module": "会话绑定器 → D4",
+      "expected": "TH9、连接实例、R1、epoch 落盘；断线不可凭同名会话认领"
+    },
+    {
+      "step": "12",
+      "actor": "node",
+      "kind": "harness",
+      "operation": "SOP.analyze → turn/start",
+      "module": "SOP.analyze → turn/start",
+      "expected": "分析轮 U1；PREPARING → RUNNING"
+    },
+    {
+      "step": "13",
+      "actor": "node",
+      "kind": "protocol",
+      "operation": "E1",
+      "module": "事件适配器 → E1",
+      "expected": "分析候选和读取记录；轮次结束只触发计划校验"
+    },
+    {
+      "step": "14",
+      "actor": "node",
+      "kind": "internal",
+      "operation": "SOP.freeze",
+      "module": "计划验证器 → SOP.freeze",
+      "expected": "计划 S1；条件不明回到澄清；模型不能改写 G1"
+    },
+    {
+      "step": "15",
+      "actor": "node",
+      "kind": "harness",
+      "operation": "CodexAdapter.startTurn",
+      "module": "CodexAdapter.startTurn",
+      "expected": "实施轮 U2；只授予隔离副本内最小能力"
+    },
+    {
+      "step": "16",
+      "actor": "node",
+      "kind": "internal",
+      "operation": "Policy.decide",
+      "module": "受管工具前置通道 → Policy.decide",
+      "expected": "提案 X1 命中 G1 硬限制；尚无成功写入证据"
+    },
+    {
+      "step": "17",
+      "actor": "node",
+      "kind": "internal",
+      "operation": "PolicyGate HOLD",
+      "module": "本机策略和工具适配器",
+      "expected": "锁存 HOLD、禁止新变更、Hook 明确 deny；RUNNING → HOLDING"
+    },
+    {
+      "step": "18",
+      "actor": "node",
+      "kind": "harness",
+      "operation": "turn/interrupt",
+      "module": "控制器 → turn/interrupt",
+      "expected": "发送成功不表示已停止；并行调用逐项对账"
+    },
+    {
+      "step": "19",
+      "actor": "node",
+      "kind": "internal",
+      "operation": "event correlation",
+      "module": "节点事件关联器",
+      "expected": "停止证据；仍有活动写操作则维持 HOLDING 或进入 BLOCKED"
+    },
+    {
+      "step": "20",
+      "actor": "node",
+      "kind": "internal",
+      "operation": "WorkspacePort.inspect",
+      "module": "WorkspacePort.inspect",
+      "expected": "工作区与外部效果对比请求；观察模式不显示已阻止"
+    },
+    {
+      "step": "21",
+      "actor": "node",
+      "kind": "internal",
+      "operation": "Verifier.diff",
+      "module": "Verifier.diff",
+      "expected": "W0 与拒绝证据；发现改动则隔离旧副本；未知不得放行"
+    },
+    {
+      "step": "22",
+      "actor": "node",
+      "kind": "protocol",
+      "operation": "A1-Open",
+      "module": "GateService → A1 创建接口 A1-Open",
+      "expected": "approvalId=A1，绑定 X1、G1、S1、W0、R1、epoch、Kfix；HOLDING → WAITING_DECISION"
+    },
+    {
+      "step": "23",
+      "actor": "mobile",
+      "kind": "protocol",
+      "operation": "A2-Read",
+      "module": "通知＋审批详情 A2-Read",
+      "expected": "回查原因、影响、有效期、可选动作；离线没有授权效力"
+    },
+    {
+      "step": "24",
+      "actor": "user",
+      "kind": "user",
+      "operation": "A3-Decide",
+      "module": "用户 → A3-Decide",
+      "expected": "CORRECT 与 C2 同事务；WAITING_DECISION → CORRECTING"
+    },
+    {
+      "step": "25",
+      "actor": "node",
+      "kind": "protocol",
+      "operation": "D2",
+      "module": "节点 D2 拉取并写入收件箱",
+      "expected": "C2 引用 A1、TH9、G1、S1、W0 和 Kfix；旧 X1 保持 DENIED"
+    },
+    {
+      "step": "26",
+      "actor": "node",
+      "kind": "internal",
+      "operation": "Gate.consume",
+      "module": "节点 Gate.consume",
+      "expected": "复核撤销、租约、期限、旧轮终止、现场后发放一次性许可；否则 BLOCKED"
+    },
+    {
+      "step": "27",
+      "actor": "node",
+      "kind": "harness",
+      "operation": "turn/start + D4 receipt",
+      "module": "上下文构建器 → turn/start",
+      "expected": "新轮 U3；CORRECTING → RUNNING；不能恢复则人工确认新 Run"
+    },
+    {
+      "step": "28",
+      "actor": "node",
+      "kind": "protocol",
+      "operation": "E1",
+      "module": "事件适配器 → E1",
+      "expected": "候选快照；RUNNING → VERIFYING；模型自报成功无验收效力"
+    },
+    {
+      "step": "29",
+      "actor": "node",
+      "kind": "internal",
+      "operation": "Verifier.evaluate",
+      "module": "独立验证器 V1",
+      "expected": "每条断言 PASS/FAIL/UNKNOWN；失败返工，未知待补证"
+    },
+    {
+      "step": "30",
+      "actor": "node",
+      "kind": "protocol",
+      "operation": "E2",
+      "module": "节点 → E2",
+      "expected": "B1、断言矩阵、受保护区差异、证据摘要、不可变候选产物；AWAITING_ACCEPTANCE"
+    },
+    {
+      "step": "31",
+      "actor": "mobile",
+      "kind": "protocol",
+      "operation": "Q1 + A2-Read",
+      "module": "手机 → Q1、A2-Read",
+      "expected": "验收卡展示 W1、B1、剩余风险、目标版本；W1 不再是当前候选则旧卡失效"
+    },
+    {
+      "step": "32",
+      "actor": "user",
+      "kind": "user",
+      "operation": "A3-Decide",
+      "module": "手机 → A3-Decide",
+      "expected": "ACCEPT 绑定 B1 签收；AWAITING_ACCEPTANCE → DONE；不自动合并或发布"
+    }
+  ]
+}
