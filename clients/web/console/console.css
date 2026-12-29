@@ -1,0 +1,24 @@
+/*
+ * Sinan Console stylesheet entry (formerly AgentConsistency; Stage 1A).
+ * Feature modules live under ./css/ and are imported below in original
+ * cascade order; keep every @import at the top. Token/base rules start in
+ * base.css. Do not add rules above the imports.
+ */
+
+@import "./css/base.css";
+@import "./css/shell.css";
+@import "./css/components.css";
+@import "./css/pages.css";
+@import "./css/responsive.css";
+@import "./css/wizard.css";
+@import "./css/wizard-review.css";
+@import "./css/sop-evidence.css";
+@import "./css/workbench.css";
+@import "./css/controls.css";
+@import "./css/overlays.css";
+@import "./css/primitives.css";
+@import "./css/compact.css";
+@import "./css/goal-review.css";
+@import "./css/default-view.css";
+@import "./css/projects.css";
+@import "./css/final.css";

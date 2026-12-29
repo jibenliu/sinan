@@ -1,0 +1,164 @@
+{
+  "operation": "POST /v1/acceptance/runs/run-1/attempts",
+  "headers": {"Idempotency-Key": "demo-orders-attempt-1"},
+  "request": {
+    "expectedTaskRev": 7,
+    "epoch": 1,
+    "activationRef": "cmd-1",
+    "goalVersion": "G1",
+    "planRef": "S1",
+    "contractDigest": "sha256:c7c5093a9a53447d713de0c95b6fa56362f85f59d36d80413e4bc53631b348bb",
+    "baselineDigest": "sha256:ad670a820445ace6b417b8e7b143b6440a847d5b04a5fa03ae0ab835b5da0866",
+    "candidateDigest": "sha256:c832be6e928bfede822e1e3983e2aaee8f5770c62b018aecc37fe684397ff967",
+    "workspaceRev": "W1",
+    "artifactRef": "candidate-1",
+    "actionId": null,
+    "methodProposal": {
+      "origin": "COMPOSED",
+      "steps": [
+        {
+          "id": "open",
+          "actionRef": "browser.open@1",
+          "inputRef": "subject",
+          "outputType": "page",
+          "successSignal": "ready",
+          "timeoutMs": 5000,
+          "maxCalls": 1,
+          "fallbacks": ["role", "stableId"]
+        },
+        {
+          "id": "filter",
+          "actionRef": "browser.filter@1",
+          "inputRef": "open",
+          "outputType": "filtered",
+          "successSignal": "applied",
+          "timeoutMs": 5000,
+          "maxCalls": 1,
+          "fallbacks": ["role", "stableId"]
+        },
+        {
+          "id": "pages",
+          "actionRef": "browser.pages@1",
+          "inputRef": "filter",
+          "outputType": "pageSet",
+          "successSignal": "allPages",
+          "timeoutMs": 5000,
+          "maxCalls": 1,
+          "fallbacks": ["nextButton", "pageNumber"]
+        },
+        {
+          "id": "download",
+          "actionRef": "browser.download@1",
+          "inputRef": "pages",
+          "outputType": "fileSet",
+          "successSignal": "downloaded",
+          "timeoutMs": 5000,
+          "maxCalls": 1,
+          "fallbacks": ["completionEvent"]
+        },
+        {
+          "id": "parseCsv",
+          "actionRef": "file.parseCsv@1",
+          "inputRef": "download",
+          "outputType": "rowSet",
+          "successSignal": "parsed",
+          "timeoutMs": 5000,
+          "maxCalls": 1,
+          "fallbacks": []
+        }
+      ],
+      "bindings": [{"checkId": "orders.complete", "instanceId": "trial-1", "outputRef": "parseCsv"}],
+      "expectedCost": {"toolCalls": 14, "durationMs": 70000, "modelCostMicros": 0},
+      "reason": "从固定夹具读取期望，筛选并遍历两页，各下载一次，再解析并逐 ID 比较出现次数。"
+    }
+  },
+  "status": 201,
+  "response": {
+    "attemptId": "attempt-1",
+    "attemptNo": 1,
+    "rev": 8,
+    "deadline": "2026-12-29T08:05:00Z",
+    "verificationPlan": {
+      "contractDigest": "sha256:c7c5093a9a53447d713de0c95b6fa56362f85f59d36d80413e4bc53631b348bb",
+      "steps": [
+        {
+          "id": "open",
+          "actionRef": "browser.open@1",
+          "inputRef": "subject",
+          "outputType": "page",
+          "successSignal": "ready",
+          "timeoutMs": 5000,
+          "maxCalls": 1,
+          "fallbacks": ["role", "stableId"]
+        },
+        {
+          "id": "filter",
+          "actionRef": "browser.filter@1",
+          "inputRef": "open",
+          "outputType": "filtered",
+          "successSignal": "applied",
+          "timeoutMs": 5000,
+          "maxCalls": 1,
+          "fallbacks": ["role", "stableId"]
+        },
+        {
+          "id": "pages",
+          "actionRef": "browser.pages@1",
+          "inputRef": "filter",
+          "outputType": "pageSet",
+          "successSignal": "allPages",
+          "timeoutMs": 5000,
+          "maxCalls": 1,
+          "fallbacks": ["nextButton", "pageNumber"]
+        },
+        {
+          "id": "download",
+          "actionRef": "browser.download@1",
+          "inputRef": "pages",
+          "outputType": "fileSet",
+          "successSignal": "downloaded",
+          "timeoutMs": 5000,
+          "maxCalls": 1,
+          "fallbacks": ["completionEvent"]
+        },
+        {
+          "id": "parseCsv",
+          "actionRef": "file.parseCsv@1",
+          "inputRef": "download",
+          "outputType": "rowSet",
+          "successSignal": "parsed",
+          "timeoutMs": 5000,
+          "maxCalls": 1,
+          "fallbacks": []
+        }
+      ],
+      "instances": [
+        {
+          "checkId": "orders.complete",
+          "instanceId": "trial-1",
+          "outputRef": "parseCsv",
+          "objective": "FEATURE",
+          "fixture": "orders@1",
+          "compare": "ids.multiset@1",
+          "selfCheckRef": "equalCountMissingId@1",
+          "versions": ["W0", "W1"]
+        }
+      ],
+      "worstCase": {"toolCalls": 14, "durationMs": 70000, "modelCostMicros": 0},
+      "candidateDigest": "sha256:c832be6e928bfede822e1e3983e2aaee8f5770c62b018aecc37fe684397ff967",
+      "baselineDigest": "sha256:ad670a820445ace6b417b8e7b143b6440a847d5b04a5fa03ae0ab835b5da0866",
+      "selfChecks": {
+        "methodDigest": "sha256:922c173ce52cca92569d62d13c570a4418e75d97a73b6101d6b56c486e77b6c3",
+        "controls": [
+          {
+            "checkId": "orders.complete",
+            "ref": "equalCountMissingId@1",
+            "positive": "PASS",
+            "negative": "DETECTED"
+          }
+        ]
+      }
+    },
+    "verificationPlanDigest": "sha256:e145701a295094c391260e0306c4aa55700b24c1c7536cdd5a01926ab34cd043"
+  }
+}

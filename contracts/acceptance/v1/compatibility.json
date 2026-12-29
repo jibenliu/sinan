@@ -1,0 +1,62 @@
+{
+  "contractVersion": "acceptance/v1",
+  "status": "PROPOSED",
+  "defaultProjectMode": "OFF",
+  "routesByServer": {
+    "LEGACY": {"legacyClient": ["legacy"], "acceptanceClient": ["legacy"]},
+    "ACCEPTANCE_V1": {"legacyClient": ["legacy"], "acceptanceClient": ["legacy", "acceptance"]}
+  },
+  "acceptanceIntent": {
+    "fallbackToLegacy": false,
+    "legacyServerMayTakeOver": false
+  },
+  "creation": {
+    "P2": {"request": "POST /v1/tasks", "OFF": "LEGACY", "OPTIONAL": "LEGACY", "REQUIRED": "REJECT"},
+    "GH1": {"request": "POST /v1/integrations/github/issues", "OFF": "LEGACY", "OPTIONAL": "LEGACY", "REQUIRED": "REJECT"},
+    "acceptance": {"request": "POST /v1/acceptance/tasks", "OFF": "REJECT", "OPTIONAL": "ACCEPTANCE_V1", "REQUIRED": "ACCEPTANCE_V1"}
+  },
+  "requiredP2Error": {"status": 409, "code": "ACCEPTANCE_CONTRACT_REQUIRED"},
+  "nodeDiscovery": {
+    "request": "GET /v1/projects/{projectId}/nodes",
+    "missingAcceptanceCapabilities": {"nodeMode": "LEGACY", "dispatchAcceptance": false},
+    "draftUnavailable": {"visible": ["AVAILABLE_TEMPLATES", "MANUAL_ENTRY"]},
+    "dedicatedTemplateRequired": false,
+    "uncoveredRequiredCheck": {"canCreate": false, "createStatus": 422}
+  },
+  "taskMode": {
+    "missingReadField": "LEGACY",
+    "noContractHistory": "LEGACY",
+    "currentContract": "ACCEPTANCE_V1",
+    "missingCurrentWithHistory": "BLOCK_AND_ALERT"
+  },
+  "legacyTaskRoutes": {
+    "Q1": {"request": "GET /v1/tasks/{taskId}", "LEGACY": "UNCHANGED", "ACCEPTANCE_V1": "MODE_AND_REPORT_REF"},
+    "Q9": {"request": "GET /v1/tasks/{taskId}/sop", "LEGACY": "UNCHANGED", "ACCEPTANCE_V1": "S60_S70_AND_REPORT_REF"},
+    "Q10": {"request": "GET /v1/tasks/{taskId}/evidence-bundles", "LEGACY": "UNCHANGED", "ACCEPTANCE_V1": "PAGED_REQUIRED_PARENTS"},
+    "P3": {"request": "POST /v1/tasks/{taskId}/goals", "LEGACY": "UNCHANGED", "ACCEPTANCE_V1": "REJECT"},
+    "P4": {"request": "POST /v1/tasks/{taskId}/commands", "LEGACY": "UNCHANGED", "ACCEPTANCE_V1": {"REQUEST_STOP": "STOPPING", "CANCEL_RUN": "STOPPING"}},
+    "P6": {"request": "POST /v1/tasks/{taskId}/takeover", "LEGACY": "UNCHANGED", "ACCEPTANCE_V1": {"CROSS_NODE": "REJECT"}},
+    "E2": {"request": "POST /v1/runs/{runId}/bundles", "LEGACY": "UNCHANGED", "ACCEPTANCE_V1": "REJECT"},
+    "A1": {"request": "POST /v1/runs/{runId}/approvals", "LEGACY": "UNCHANGED", "ACCEPTANCE_V1": {"CORRECTION": "CORRECTION_ONLY", "FINAL": "REJECT"}},
+    "A3": {"request": "POST /v1/approvals/{approvalId}/decisions", "LEGACY": "UNCHANGED", "ACCEPTANCE_V1": "REJECT"}
+  },
+  "acceptanceWrites": {
+    "P3": "POST /v1/acceptance/tasks/{taskId}/goals",
+    "E2": "POST /v1/acceptance/runs/{runId}/bundles",
+    "A3": "POST /v1/acceptance/approvals/{approvalId}/decisions"
+  },
+  "evidenceProjection": {
+    "assertionId": "EXACT_REQUIRED_PARENT_ID",
+    "missingOrUnverifiable": "UNKNOWN",
+    "includeChildren": false,
+    "includeRecommendations": false
+  },
+  "finalApproval": {
+    "requiresEligibleVerifierReport": true,
+    "correctionMayComplete": false,
+    "additionalDecisionFields": ["attemptId", "contractDigest", "reportDigest"],
+    "reviewAnswersWhenRequired": true,
+    "initialAutoAccept": false
+  },
+  "cancellation": {"requiredControlReceipt": "APPLIED", "confirmedPhase": "CANCELLED"}
+}

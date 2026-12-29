@@ -1,0 +1,81 @@
+# TEST-ONLY override for the real external-OIDC-provider smoke
+# (deploy/tests/smoke/run_oidc_smoke.sh --idp keycloak).
+#
+# Runs a real Keycloak 26 container (quay.io; Docker Hub is not required) with a
+# deterministic test realm imported from a rendered template:
+#   realm "sinan", client "sinan-smoke", users alice(P9)/bob(none)/dave(P10),
+#   carol(P9 + role:P9:approver)/grace(P9 + role:approver)/frank(role-only)/
+#   badrole(P9 + malformed role:bad role), groups claim mapper
+#   (full.path=false -> bare group names for web group-to-roles partitioning),
+#   random test passwords and client secret generated per run.
+#
+# The IdP is plain HTTP on the internal `edge` network (like the fast oidc-stub
+# fallback). It is never a production identity provider: a corporate pilot
+# still needs HTTPS + CA trust, real user provisioning, MFA/consent and an
+# IdP-specific claim mapping. The realm import directory is under the ignored
+# deploy/.smoke/... tree, is removed by the smoke trap, and never contains
+# production credentials.
+#
+# Never use this file in production.
+services:
+  keycloak:
+    image: ${AC_KEYCLOAK_IMAGE:-quay.io/keycloak/keycloak:26.0}
+    command:
+      - start-dev
+      - --import-realm
+      - --http-port=8080
+    environment:
+      KC_HEALTH_ENABLED: "true"
+      KC_HOSTNAME: http://keycloak:8080
+      KC_HOSTNAME_STRICT: "false"
+      KC_HTTP_ENABLED: "true"
+      KC_LOG_LEVEL: ${AC_KEYCLOAK_LOG_LEVEL:-INFO}
+      # Test-only memory cap: this smoke runs the whole stack (coordinator,
+      # web, oauth2-proxy, Caddy, node-runner) plus Keycloak under small
+      # Docker/Colima memory budgets. Keycloak's default heap can be OOM-killed
+      # (exit 137) during realm import/startup; cap it so the smoke is stable.
+      JAVA_OPTS_APPEND: "-Xms64m -Xmx384m -XX:MaxMetaspaceSize=192m"
+    volumes:
+      - ${AC_KEYCLOAK_IMPORT_DIR:?set AC_KEYCLOAK_IMPORT_DIR to the rendered test realm import directory}:/opt/keycloak/data/import:ro
+    networks:
+      - edge
+    healthcheck:
+      # The Keycloak image ships bash (/bin/sh) but no curl/wget; use the
+      # management health endpoint (port 9000) via bash /dev/tcp.
+      test:
+        - CMD-SHELL
+        - "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && head -1 <&3 | grep -q 200"
+      interval: 5s
+      timeout: 5s
+      retries: 40
+      start_period: 15s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  oauth2-proxy:
+    environment:
+      # Base compose requires an https AC_OIDC_ISSUER_URL for production
+      # preflight; the test-only IdP is plain HTTP inside the edge network.
+      OAUTH2_PROXY_OIDC_ISSUER_URL: http://keycloak:8080/realms/sinan
+      # Real Keycloak scopes and claim mapping. The realm defines email,
+      # profile and groups scopes; groups is mapped to bare project ids.
+      OAUTH2_PROXY_SCOPE: openid email profile groups
+      OAUTH2_PROXY_OIDC_GROUPS_CLAIM: groups
+      OAUTH2_PROXY_OIDC_EMAIL_CLAIM: email
+      # Actor mapping: the test realm sets each Keycloak user's ID to its test
+      # email (alice@smoke.test, ...), so the OIDC `sub` (and therefore
+      # X-Auth-Request-User / X-Authenticated-Subject) is the email address,
+      # matching the email-based device/bootstrap expectations of this smoke.
+      # A corporate IdP usually issues an opaque `sub`; the deployment must make
+      # an explicit subject-mapping decision (opaque sub vs email) with its IdP.
+    depends_on:
+      keycloak:
+        condition: service_healthy
+
+  caddy:
+    depends_on:
+      keycloak:
+        condition: service_healthy

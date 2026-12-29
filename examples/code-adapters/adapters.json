@@ -1,0 +1,26 @@
+[
+  {
+    "id": "minitest",
+    "label": "Ruby · Minitest",
+    "marker": "billing/Gemfile",
+    "sourceDir": "billing/lib/",
+    "testDir": "billing/spec/",
+    "testSuffix": "_test.rb",
+    "exampleFunction": "double",
+    "exampleIntegerRange": [-1000000, 1000000],
+    "report": "json",
+    "executable": "/absolute/path/to/minitest"
+  },
+  {
+    "id": "go",
+    "label": "Go · go test",
+    "marker": "shop/go.mod",
+    "sourceDir": "shop/calc/",
+    "testDir": "shop/checks/",
+    "testSuffix": "_test.go",
+    "exampleFunction": "double",
+    "exampleIntegerRange": [-1000000, 1000000],
+    "report": "junit",
+    "executable": "/absolute/path/to/go-junit.py"
+  }
+]

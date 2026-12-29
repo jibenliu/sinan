@@ -1,0 +1,28 @@
+# TEST-ONLY override used by deploy/tests/smoke/run_real_model_smoke.sh
+# --harness claude.
+#
+# Injects a temporary copy of the host Claude CLI auth environment
+# (ANTHROPIC_AUTH_TOKEN / ANTHROPIC_BASE_URL / model settings from the host
+# Claude CLI configuration) as the `claude_auth` Docker secret. The test-only
+# wrapper entrypoint exports the allowlisted values into the node-runner
+# environment without printing them; the secret is deleted by the smoke trap
+# and the disposable node_data volume is removed by `down --volumes`.
+#
+# Unlike compose.real-model.yaml (Codex), this override does NOT change the
+# container user, capabilities, seccomp or AppArmor posture: Claude Code runs
+# in the production node-runner posture (non-root UID 10001,
+# no-new-privileges, default seccomp/AppArmor, no added capabilities).
+# ExecutionGuard, ContextPolicy and central ContextManifest audit remain
+# active. Nothing here is used by production compose.yaml.
+secrets:
+  claude_auth:
+    file: ${AC_REAL_MODEL_CLAUDE_AUTH_FILE:?set AC_REAL_MODEL_CLAUDE_AUTH_FILE to a temporary Claude auth env file}
+
+services:
+  node-runner:
+    entrypoint: ["/usr/local/bin/real-model-entrypoint.sh"]
+    volumes:
+      - ${AC_REAL_MODEL_ENTRYPOINT_HOST_PATH:?set AC_REAL_MODEL_ENTRYPOINT_HOST_PATH to tests/smoke/real_model_entrypoint.sh}:/usr/local/bin/real-model-entrypoint.sh:ro
+    secrets:
+      - node_token
+      - claude_auth

@@ -1,0 +1,383 @@
+/* Shell ---------------------------------------------------------------- */
+
+body.console-active #consoleRoot {
+  min-height: 100vh;
+}
+
+body.console-active.legacy-mode #consoleRoot,
+body.console-active.legacy-mode #consoleLegacyBanner {
+  display: none !important;
+}
+
+body.console-active #consoleLegacyBanner {
+  display: none;
+}
+
+body.console-active.legacy-mode #consoleLegacyBanner {
+  display: block;
+}
+
+body.console-active.legacy-mode #legacyShell {
+  display: block !important;
+}
+
+body.legacy-mode #consoleRoot {
+  display: none !important;
+}
+
+body.legacy-mode #consoleLegacyBanner {
+  display: flex !important;
+}
+
+body.console-active #legacyShell {
+  display: none;
+}
+
+body.console-active:not(.legacy-mode):not(.console-workspace):not(.console-create) #legacyShell,
+body.console-active:not(.legacy-mode):not(.console-workspace):not(.console-create) #consoleLegacyBanner {
+  display: none !important;
+}
+
+body.console-workspace #legacyShell,
+body.console-create #legacyShell {
+  display: block;
+}
+
+/* Legacy topbar/nodes/create/tasks/overview hide only inside console views. */
+body.console-active:not(.legacy-mode) #legacyShell > header.topbar {
+  display: none;
+}
+
+body.console-workspace #legacyNodesSection,
+body.console-workspace #legacyCreateSection,
+body.console-workspace #legacyTasksSection,
+body.console-workspace #overviewCard,
+body.console-workspace #legacyLogSection,
+body.console-create #legacyNodesSection,
+body.console-create #legacyTasksSection,
+body.console-create #overviewCard,
+body.console-create #legacyTaskSection,
+body.console-create #handoffCard,
+body.console-create #contextAuditCard,
+body.console-create #taskControlCard,
+body.console-create #takeoverCard,
+body.console-create #steerCard,
+body.console-create #goalRevisionCard,
+body.console-create #legacyApprovalSection,
+body.console-create #legacyLogSection {
+  display: none;
+}
+
+body.console-workspace #legacyShell main,
+body.console-create #legacyShell main {
+  display: block;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 20px 24px 96px;
+}
+
+body.console-workspace #legacyShell main > section.card,
+body.console-create #legacyShell main > section.card {
+  margin: 0 0 18px;
+  max-width: none;
+}
+
+body.console-create #legacyCreateSection {
+  display: block;
+}
+
+.ac-console {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: var(--ac-sidebar-width) minmax(0, 1fr);
+  grid-template-rows: var(--ac-topbar-height) minmax(0, 1fr);
+  grid-template-areas:
+    "sidebar topbar"
+    "sidebar main";
+}
+
+.ac-sidebar {
+  grid-area: sidebar;
+  background: var(--ac-surface);
+  border-right: 1px solid var(--ac-border);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+  padding: 16px 12px;
+}
+
+.ac-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px 18px;
+  min-height: var(--ac-touch);
+}
+
+.ac-brand-mark {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--ac-accent-soft);
+  color: var(--ac-accent-strong);
+  border: 1px solid var(--ac-border);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.02em;
+}
+
+.ac-brand-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+
+.ac-brand-name {
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.ac-brand-sub {
+  font-size: 11px;
+  color: var(--ac-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.ac-nav-group-label {
+  margin: 12px 8px 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ac-text-faint);
+}
+
+.ac-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ac-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: var(--ac-touch);
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--ac-radius-sm);
+  background: transparent;
+  color: var(--ac-text-muted);
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  text-decoration: none;
+}
+
+.ac-nav-item:hover {
+  background: var(--ac-surface-2);
+  color: var(--ac-text);
+}
+
+.ac-nav-item[aria-current="page"] {
+  background: var(--ac-accent-soft);
+  color: var(--ac-accent-strong);
+  border-color: var(--ac-border);
+  font-weight: 650;
+}
+
+.ac-nav-glyph {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: currentColor;
+  opacity: 0.9;
+}
+
+.ac-nav-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ac-nav-count {
+  min-width: 24px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--ac-surface-3);
+  color: var(--ac-text-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.ac-nav-item[aria-current="page"] .ac-nav-count {
+  background: var(--ac-surface);
+  color: var(--ac-accent-strong);
+}
+
+.ac-sidebar-footer {
+  margin-top: auto;
+  padding: 12px 8px 4px;
+  border-top: 1px solid var(--ac-border);
+  color: var(--ac-text-faint);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.ac-topbar {
+  grid-area: topbar;
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 20px;
+  background: color-mix(in srgb, var(--ac-surface) 94%, transparent);
+  border-bottom: 1px solid var(--ac-border);
+  backdrop-filter: blur(8px);
+  min-height: var(--ac-topbar-height);
+}
+
+.ac-topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+
+.ac-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  position: relative;
+  z-index: 1;
+}
+
+.ac-icon-button {
+  min-width: var(--ac-touch);
+  min-height: var(--ac-touch);
+  padding: 0 12px;
+  border-radius: var(--ac-radius-sm);
+  border: 1px solid var(--ac-border);
+  background: var(--ac-surface);
+  color: var(--ac-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 550;
+}
+
+.ac-icon-button:hover {
+  background: var(--ac-surface-2);
+}
+
+.ac-icon-button.ac-primary {
+  background: var(--ac-accent);
+  color: var(--ac-on-accent);
+  border-color: var(--ac-accent);
+}
+
+.ac-icon-button.ac-primary:hover {
+  background: var(--ac-accent-strong);
+}
+
+.ac-topbar-identity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 4px 10px;
+  border: 1px solid var(--ac-border);
+  border-radius: 999px;
+  background: var(--ac-surface-2);
+  font-size: 12px;
+  color: var(--ac-text-muted);
+  max-width: 100%;
+}
+
+.ac-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ac-state-idle);
+  flex: 0 0 8px;
+}
+
+.ac-status-dot[data-connection="online"] {
+  background: var(--ac-state-done);
+}
+
+.ac-status-dot[data-connection="offline"] {
+  background: var(--ac-state-blocked);
+}
+
+.ac-truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.ac-console-main {
+  grid-area: main;
+  display: block;
+  grid-template-columns: none;
+  gap: 0;
+  max-width: none;
+  margin: 0;
+  min-width: 0;
+  padding: 24px 28px 56px;
+}
+
+.ac-mobile-nav {
+  display: none;
+}
+
+.ac-page-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+  flex-wrap: wrap;
+}
+
+.ac-page-title {
+  margin: 0;
+  font-size: 24px;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+
+.ac-page-subtitle {
+  margin: 6px 0 0;
+  color: var(--ac-text-muted);
+  font-size: 13px;
+  max-width: 72ch;
+}
+
+.ac-page-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}

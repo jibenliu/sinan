@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Native Android user client for Sinan.
+
+  Only the INTERNET permission is requested. The app talks exclusively to the
+  browser-facing web client / Caddy+oauth2-proxy edge (`/api/v1/*`, `/identity`)
+  and never to the coordinator or node protocol directly.
+
+  `usesCleartextTraffic` is enabled so local dev mode can reach a loopback web
+  client over http://127.0.0.1:8081 (or http://10.0.2.2:8081 from an emulator).
+  Trusted web-login mode is rejected by configuration validation for non-
+  loopback plain-HTTP origins, so production/pilot traffic stays on HTTPS.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <application
+        android:allowBackup="false"
+        android:icon="@drawable/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@drawable/ic_launcher"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.NodeClient"
+        android:usesCleartextTraffic="true">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

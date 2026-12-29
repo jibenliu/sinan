@@ -1,0 +1,89 @@
+# SUPPORTED OPTIONAL PROFILE: host-node Codex write turns via a loopback gateway.
+#
+# Why: production Codex workspace-write turns cannot run inside the unprivileged
+# node-runner container in this Docker/Colima environment (bundled bubblewrap is
+# blocked). The supported path is to run the node runner on the HOST with the
+# host Codex CLI and its native OS sandbox, while coordinator/web/Caddy/edge
+# stay containerized. See deploy/README.md "Host-node Codex profile".
+#
+# What this override adds:
+#   host-node-gateway: a dedicated, hardened Caddy listener published ONLY on
+#   host loopback (127.0.0.1:${AC_HOST_NODE_GATEWAY_PORT:-18087}) that exposes
+#   ONLY coordinator node-protocol paths (D1-D4, A1/A4, E1-E3, P5 hold,
+#   node-marked reads; see caddy/host-node-gateway.Caddyfile) and reverse-proxies
+#   them to coordinator:8080 over the internal backend network.
+#
+# Security properties:
+#   * The coordinator stays on the internal `backend` network only: no published
+#     coordinator port, not attached to `edge`; its trusted-header user API is
+#     never reachable from the host.
+#   * No OIDC/login on the gateway; no trusted identity headers are injected or
+#     forwarded; client identity headers and X-Node-Id are stripped. The host
+#     node presents its per-node X-Node-Token, which the coordinator validates
+#     against the node_tokens map and binds to the target node.
+#   * User endpoints (P1/P2/P3/A3/P4, pairings/devices, task lists, user Q6,
+#     health) are not allowlisted and get 403 from the gateway without being
+#     proxied.
+#   * The gateway runs as non-root (65534) with read-only rootfs, dropped
+#     capabilities and no-new-privileges.
+#   * Default production compose.yaml does NOT load this file; the public edge
+#     (Caddy/oauth2-proxy/web/coordinator/node-runner) is unchanged.
+#
+# Loopback/firewall assumptions: the published port is hard-bound to 127.0.0.1.
+# Do not change it to 0.0.0.0/LAN; for a remote host node use an SSH tunnel or a
+# TLS-terminating VPN/gateway instead. The port is plain HTTP on loopback; the
+# bearer node token is the auth boundary. Run the host node runner on the same
+# host under a dedicated account; see README for host-isolation caveats and
+# migration from the earlier test-only direct-coordinator override.
+#
+# Start (host-node profile):
+#   docker compose -f deploy/compose.yaml -f deploy/compose.host-node.yaml \
+#     --env-file deploy/.env up -d --wait
+#
+# Never load this override when the host-node profile is not intended.
+services:
+  host-node-gateway:
+    image: ${AC_CADDY_IMAGE:-caddy:2.11.9-alpine}
+    restart: unless-stopped
+    entrypoint: ["caddy"]
+    command:
+      - run
+      - --config
+      - /etc/caddy/host-node-gateway.Caddyfile
+      - --adapter
+      - caddyfile
+    user: "65534:65534"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    environment:
+      XDG_CONFIG_HOME: /tmp/caddy/config
+      XDG_DATA_HOME: /tmp/caddy/data
+      # Same roles-header strip set as the public edge; the gateway never
+      # forwards trusted identity/roles headers and has no user API.
+      AC_CADDY_ROLES_HEADER: ${AC_IDENTITY_ROLES_HEADER:-X-Authenticated-Roles}
+    ports:
+      - "127.0.0.1:${AC_HOST_NODE_GATEWAY_PORT:-18087}:8080"
+    volumes:
+      - ./caddy/host-node-gateway.Caddyfile:/etc/caddy/host-node-gateway.Caddyfile:ro
+    depends_on:
+      coordinator:
+        condition: service_healthy
+    networks:
+      - edge
+      - backend
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8081/healthz || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"

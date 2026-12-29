@@ -1,0 +1,10 @@
+# SwiftPM / Xcode build products
+.build/
+.swiftpm/
+*.xcuserstate
+xcuserdata/
+
+# Packaged .app output from Scripts/build-app.sh
+macos/NodeConsole/dist/
+
+.DS_Store

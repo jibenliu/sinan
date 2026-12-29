@@ -1,0 +1,120 @@
+{
+  "schemaVersion": "1",
+  "stage": "4",
+  "task": "task-146 (Stage 4 palette/dock/nav/shortcuts/preflight/mobile-PWA-offline/perf + fixture/screenshots/regressions)",
+  "recordedAt": "2026-12-25T02:30:00Z",
+  "baseStage3B": {
+    "acceptedEvidence": {
+      "report": "c64fa930cc772f1cdcfc72f3f9d6691861475cc743ebd5779e3c3a4666444278",
+      "manifest": "e06b9b5cd61c8877d82b3d0d2c774f69e63ce40920ffe236a1ea824ce177fa46",
+      "checks": "853993a5e8094ad8e8ceb04483763a864a7fb9ee4fda0aa1e017257f9db9a0bc",
+      "capabilityMatrix": "4b71c90a0e60e04aba48511dfa3853fadba3d5654cfb3b371a2c7dedd16b7329",
+      "deferrals": "387ea8d6d510e72427e36ba2e5003e829dc4742139f8f782755cfe0a51a4229f",
+      "testBaseline": "204e8ddae1d4f67369377e5cb61054040220c7f3a0de817a7040c4cc2e5e150c",
+      "webHashTree": "dba60ce8188d249e2902e9152a70d613df01861b20669170da05dd7ecdee01f3"
+    },
+    "counts": {
+      "web_tests": 93,
+      "stage3b_behavior_tests": 12,
+      "workbench_tests": 14,
+      "dom_tests": 84,
+      "stage2_behavior_tests": 16,
+      "sw_tests": 7,
+      "console_tests": 10,
+      "wizard_tests": 16,
+      "deploy_assets_tests": 50,
+      "deploy_full_tests": 103,
+      "full_python_discover": {
+        "passed": 785,
+        "skipped": 7
+      },
+      "stage3b_browser_checks": 15,
+      "stage3b_layout_views": 72,
+      "stage3b_axe_runs": 39,
+      "stage3b_screenshots": 162,
+      "fixture_tasks": 37,
+      "stage1_regression": 38,
+      "stage2_regression": 18,
+      "stage3a_regression": 20,
+      "evidence_files": {
+        "stage1": 159,
+        "stage2": 117,
+        "stage3a": 172,
+        "stage3b": 172,
+        "tracked": 620,
+        "byteIdenticalToBaseSnapshot": 619,
+        "stage4TimeExceptions": [
+          "stage3b/checks.json (accepted 853993a5… → current clean 15/15 Stage 4-tree copy ccb6289450431c1f616f2516f94a6b3458e8e10872a6ce86c5fafe1930cce045…; regression copy ccb6289450431c1f616f2516f94a6b3458e8e10872a6ce86c5fafe1930cce045…; INTEGRITY-NOTE; --out/guard added)"
+        ],
+        "knownExceptionInBase": "stage3a/checks.json (historical accepted 08205f47… → base/current c05289e1…; 20/20; INTEGRITY-NOTE)"
+      }
+    }
+  },
+  "candidateStage4": {
+    "web": {
+      "tests": 95,
+      "digest": "d73e2f27cd3219a1334bff573bec53e33899c8ff4f35e356c85ab40bf07dc94c",
+      "files": 38,
+      "bytes": 3737230,
+      "notes": "frozen task-145 tree (Stage 4 control/utility layer + SW cache v3 + manifest shortcuts + topbar/mobile/help fixes + in-flow offline banner + palette-empty ARIA role fix); last edit 02:06:40, frozen 02:06:45; no committed browser script in clients/web (pure/static/unit only)"
+    },
+    "control_behavior_tests": 12,
+    "dom_tests": 84,
+    "stage3b_behavior_tests": 12,
+    "workbench_tests": 14,
+    "stage2_behavior_tests": 16,
+    "sw_tests": 7,
+    "console_tests": 10,
+    "wizard_tests": 16,
+    "deploy_assets_tests": 50,
+    "deploy_full_tests": 103,
+    "demo_tests": 55,
+    "t42_golden_tests": 48,
+    "full_python_discover": {
+      "passed": 787,
+      "skipped": 7,
+      "source": "web-dev + ops confirmed on final tree d73e2f27 (ops run: 787 OK / 7 skipped in 140.4s)"
+    },
+    "stage4_fixture_tasks": 233,
+    "stage4_browser_checks": 15,
+    "stage4_layout_views": 102,
+    "stage4_axe_runs": 41,
+    "stage4_screenshots": 180,
+    "stage4_screens": 20,
+    "stage4_viewport_screens": 10,
+    "stage4_full_page_screens": 10,
+    "stage1_regression": {
+      "passed": 38,
+      "total": 38,
+      "notes": "adapt only for topbar/dock/nav changes; no lost coverage"
+    },
+    "stage2_regression": {
+      "passed": 18,
+      "total": 18,
+      "notes": "adapt only for topbar/dock/nav changes; no lost coverage"
+    },
+    "stage3a_regression": {
+      "passed": 20,
+      "total": 20,
+      "notes": "adapt only for topbar/dock/nav changes; no lost coverage"
+    },
+    "stage3b_regression": {
+      "passed": 15,
+      "total": 15,
+      "notes": "adapt only for topbar/dock/nav changes; no lost coverage"
+    },
+    "smoke_checks": null,
+    "validate_checks": null,
+    "notes": [
+      "Smoke/validate not rerun for Stage 4 (clients/web/harness/evidence/docs only; no deploy/backend/Caddy change); Stage 1/2 reference smoke (144/0) and validate (21/0) remain.",
+      "OIDC/Keycloak live smoke and real-model smoke not rerun.",
+      "Stage 4 changes are working-tree/untracked on top of index 06b8d002 at HEAD 1726b38; no agent commit.",
+      "One deliberate real API decision (carol ACCEPT on keyboardDecision approval-18) is performed by P04 to verify dock/queue update after a decision; the dock itself never writes.",
+      "200% zoom emulated via 720×450 / 640×450 CSS viewports; service workers blocked in Playwright contexts (SW v3 validated statically + web tests); 5s refresh window 5.8s.",
+      "Stage 1/2/3A/3B tracked evidence (620 files): 619 byte-identical to the Stage 4 base snapshot + 1 disclosed Stage 4-time exception (stage3b/checks.json; accepted 853993a5… overwritten by a Stage 4 S3B regression before --out/guard; current clean 15/15 Stage 4-tree copy; regression copy preserved; stage3b/INTEGRITY-NOTE.md). The base snapshot already includes the disclosed pre-guard stage3a/checks.json overwrite (historical accepted 08205f47… → base/current c05289e1…; 20/20) + INTEGRITY-NOTE.md.",
+      "Ops confirmed final tree d73e2f27: deploy assets 50, deploy full 103, full discover 787 OK / 7 skipped (140.4s); regressions S1 38/38, S2 18/18, S3A 20/20, S3B 15/15 written via --out under evidence/ui/stage4/regression/.",
+      "Gate 4 remediation (task-148): prepare now preserves lang/theme for needs-dock-empty/error; 27 images recaptured (18 dock + 9 palette-sections scrolled to Sections); 180/180 unique SHA256; L01 102 views + X01 41 axe runs rerun on corrected configs; web P2 residuals registered (S4-D15); no web changes."
+    ],
+    "stage4_unique_screenshots": 180
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "acceptanceId": "AC06",
+  "title": "Old data and unknown values",
+  "description": "Consumes the target's evidence/t42-observation.json. Empty tasks and unknown time/tool values have explicit states, while relative event numbers remain trustworthy.",
+  "assertions": [
+    {
+      "assertionId": "AC06",
+      "kind": "json_equals",
+      "path": "evidence/t42-observation.json",
+      "parameters": {
+        "pointer": "/expected/emptyTaskState"
+      },
+      "expected": "EMPTY"
+    },
+    {
+      "assertionId": "AC06-UNKNOWN-TIME",
+      "kind": "json_equals",
+      "path": "evidence/t42-observation.json",
+      "parameters": {
+        "pointer": "/expected/unknownTimeLabel"
+      },
+      "expected": "UNKNOWN"
+    },
+    {
+      "assertionId": "AC06-UNKNOWN-TOOL",
+      "kind": "json_equals",
+      "path": "evidence/t42-observation.json",
+      "parameters": {
+        "pointer": "/expected/unknownToolLabel"
+      },
+      "expected": "UNKNOWN"
+    },
+    {
+      "assertionId": "AC06-RELATIVE-NUMBERS",
+      "kind": "json_equals",
+      "path": "evidence/t42-observation.json",
+      "parameters": {
+        "pointer": "/expected/preservesRelativeNumbers"
+      },
+      "expected": true
+    }
+  ]
+}

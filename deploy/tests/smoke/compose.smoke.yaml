@@ -1,0 +1,31 @@
+# TEST-ONLY override used by deploy/tests/smoke/run_smoke.sh.
+#
+# It replaces the real oauth2-proxy OIDC gate with a deterministic cookie auth
+# stub that emits the same X-Auth-Request-* headers oauth2-proxy produces for
+# /oauth2/auth. Everything else in deploy/compose.yaml (Caddy, header stripping
+# and injection, allowlist, web, coordinator, node-runner, networks, volumes)
+# stays exactly as deployed. Never use this file in production.
+
+services:
+  coordinator:
+    environment:
+      # TEST-ONLY: prove that a legacy shared token is rejected in per-node
+      # mode even when both configurations are present. run_smoke.sh sets
+      # AC_SMOKE_LEGACY_SHARED_NODE_TOKEN to a random throwaway value that is
+      # not in the per-node map; other smokes leave it empty. Production
+      # compose.yaml never passes AC_NODE_TOKEN to the coordinator in per-node
+      # mode. The coordinator entrypoint/API ignore this value for per-node
+      # authentication and reject it with 403 NODE_FORBIDDEN.
+      AC_NODE_TOKEN: ${AC_SMOKE_LEGACY_SHARED_NODE_TOKEN:-}
+
+  oauth2-proxy:
+    image: ${AC_SMOKE_AUTH_IMAGE:-python:3.12-slim}
+    entrypoint: ["python3", "/auth_stub.py"]
+    volumes:
+      - ${AC_SMOKE_AUTH_STUB:?set AC_SMOKE_AUTH_STUB to the auth stub path}:/auth_stub.py:ro
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:4180/ping', timeout=2).status == 200 else 1)"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+      start_period: 2s

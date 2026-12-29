@@ -1,0 +1,442 @@
+/* Stage 3A legacy migration visibility ----------------------------------- */
+#consoleLegacyControls {
+  display: contents;
+}
+
+.ac-legacy-controls-label,
+.ac-legacy-controls-note {
+  display: none;
+}
+
+body.console-workspace #consoleLegacyControls {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 18px 0;
+  padding: 14px;
+  border: 1px dashed var(--ac-border-strong);
+  border-radius: var(--ac-radius);
+  background: var(--ac-surface-2);
+}
+
+body.console-workspace .ac-legacy-controls-label,
+body.console-workspace .ac-legacy-controls-note {
+  display: block;
+  margin: 0;
+}
+
+body.console-workspace .ac-legacy-controls-label {
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ac-text-muted);
+}
+
+body.console-workspace .ac-legacy-controls-note {
+  font-size: 12px;
+  color: var(--ac-text-muted);
+}
+
+body.console-workspace #legacyShell main .ac-legacy-controls > section.card {
+  margin: 0;
+  max-width: none;
+}
+
+body.console-workspace:not(.console-legacy-cards) #legacyTaskSection,
+body.console-workspace:not(.console-legacy-cards) #legacyApprovalSection,
+body.console-workspace:not(.console-legacy-cards) #legacyLogSection,
+body.console-workspace:not(.console-legacy-cards) #handoffCard,
+body.console-workspace:not(.console-legacy-cards) #contextAuditCard {
+  display: none !important;
+}
+
+body.console-workspace:not(.console-legacy-cards) #consoleLegacySurfaceLabel {
+  display: none;
+}
+
+body.console-create #consoleLegacyControls {
+  display: none !important;
+}
+
+body.legacy-mode #consoleLegacyControls,
+body:not(.console-workspace) #consoleLegacyControls {
+  display: contents;
+}
+
+#consoleLegacyControls[hidden] {
+  display: none !important;
+}
+
+/* Legacy fallback small-screen safety: legacy approval summary rows render raw
+   ids/digests (e.g. approvalId / boundDigest) in a two-column grid; allow grid
+   items/code to shrink and wrap at 390px instead of overflowing the viewport
+   (Stage 3A regression fix for ?legacy=1 / legacy cards fallback). */
+#approvalCard,
+#approvalCard .summary,
+#approvalCard .summary > div,
+#approvalCard .summary span,
+#approvalCard .summary code,
+#approvalCard pre,
+#approvalCard code {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+#approvalCard .summary code,
+#approvalCard pre {
+  white-space: pre-wrap;
+}
+
+/* Legacy fallback small screens: handoff summary grid rows and the legacy
+   create-form policy labels also carried nowrap/unbreakable content. Wrap them
+   at narrow widths so ?legacy=1 has no horizontal overflow without changing
+   desktop layout. */
+#handoffCard .handoff-body,
+#handoffCard .handoff-section,
+#handoffCard .handoff-summary,
+#handoffCard .handoff-summary > div {
+  min-width: 0;
+  max-width: 100%;
+}
+
+#handoffCard .handoff-summary > div,
+#handoffCard .handoff-summary span,
+#handoffCard .handoff-summary code,
+#handoffCard .handoff-section code,
+#handoffCard .handoff-section p,
+#handoffCard .handoff-section li {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+#handoffCard .handoff-summary code {
+  white-space: normal;
+}
+
+@media (max-width: 560px) {
+  #legacyCreateSection label.inline,
+  #legacyCreateSection .policy-option,
+  #legacyCreateSection .policy-option label {
+    white-space: normal;
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+}
+
+/* ====================================================================== *
+ * Stage 3B native controls: P3 goal revision, P4 controls, steer, P6
+ * takeover. Native default retires the legacy control cards; they remain
+ * available via the explicit legacy-cards fallback and ?legacy=1.
+ * ====================================================================== */
+
+body.console-workspace:not(.console-legacy-cards) #consoleLegacyControls {
+  display: none !important;
+}
+
+.ac-wb-callout {
+  border: 1px solid var(--ac-border);
+  border-left: 4px solid var(--ac-accent);
+  border-radius: 8px;
+  padding: 0.55rem 0.7rem;
+  font-size: 0.86rem;
+  background: var(--ac-surface-2);
+}
+.ac-wb-callout-waiting { border-left-color: #d97706; }
+.ac-wb-callout-error { border-left-color: #dc2626; }
+.ac-wb-callout-done { border-left-color: #16a34a; }
+.ac-wb-callout-blocked { border-left-color: #dc2626; }
+
+.ac-wb-goal-current,
+.ac-wb-goal-editor,
+.ac-wb-goal-compiler,
+.ac-wb-goal-diff,
+.ac-wb-goal-json,
+.ac-wb-goal-preflight,
+.ac-wb-confirm,
+.ac-wb-control-receipt,
+.ac-wb-goal-candidate {
+  border: 1px solid var(--ac-border);
+  border-radius: 10px;
+  padding: 0.85rem;
+  margin-top: 0.85rem;
+  background: var(--ac-surface);
+}
+
+.ac-wb-goal-current p,
+.ac-wb-goal-current h3,
+.ac-wb-goal-editor h3,
+.ac-wb-goal-compiler h3,
+.ac-wb-goal-diff h3,
+.ac-wb-goal-preflight h3,
+.ac-wb-confirm h3,
+.ac-wb-control-receipt h3,
+.ac-wb-goal-candidate h4 {
+  margin-top: 0.35rem;
+  margin-bottom: 0.35rem;
+}
+
+.ac-wb-goal-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin: 0.55rem 0;
+  font-size: 0.82rem;
+  color: var(--ac-text-muted);
+}
+
+.ac-wb-textarea,
+.ac-wb-select {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  border: 1px solid var(--ac-border);
+  border-radius: 8px;
+  padding: 0.55rem 0.65rem;
+  font: inherit;
+  font-size: 0.9rem;
+  background: var(--ac-surface);
+  color: var(--ac-text);
+}
+
+.ac-wb-textarea {
+  resize: vertical;
+  min-height: 4.5rem;
+  line-height: 1.45;
+}
+
+.ac-wb-textarea:disabled,
+.ac-wb-select:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.ac-wb-goal-clause-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem 0.75rem;
+}
+
+.ac-wb-goal-clause,
+.ac-wb-goal-ref-row {
+  border: 1px solid var(--ac-border);
+  border-radius: 8px;
+  padding: 0.6rem;
+  margin-top: 0.5rem;
+  min-width: 0;
+}
+
+.ac-wb-goal-ref-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  align-items: center;
+}
+
+.ac-wb-goal-ref-row .ac-wb-input {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+
+.ac-wb-row-head,
+.ac-wb-goal-editor > .ac-wb-actions,
+.ac-wb-confirm > .ac-wb-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ac-wb-diff-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.35rem 0.45rem;
+  border-radius: 6px;
+  background: var(--ac-surface-2);
+  margin-top: 0.3rem;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.ac-wb-diff-old { color: var(--ac-state-blocked); text-decoration: line-through; }
+.ac-wb-diff-new { color: var(--ac-state-done); }
+
+.ac-wb-preflight-error {
+  color: var(--ac-state-blocked);
+  font-size: 0.85rem;
+  margin: 0.3rem 0;
+}
+
+.ac-wb-checkbox {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 0.55rem;
+  margin: 0.65rem 0;
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+
+.ac-wb-checkbox input {
+  width: 1.15rem;
+  height: 1.15rem;
+  margin-top: 0.15rem;
+  flex: 0 0 auto;
+}
+
+.ac-wb-takeover-progress {
+  border: 1px solid var(--ac-border);
+  border-radius: 10px;
+  padding: 0.85rem;
+  margin-top: 0.85rem;
+  background: var(--ac-surface);
+}
+
+.ac-wb-goal-json summary {
+  cursor: pointer;
+  font-weight: 600;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+
+.ac-wb-goal-json textarea {
+  margin-top: 0.5rem;
+}
+
+.ac-wb-control-actions .ac-button {
+  min-height: 44px;
+}
+
+@media (max-width: 760px) {
+  .ac-wb-goal-clause-grid {
+    grid-template-columns: 1fr;
+  }
+  .ac-wb-goal-ref-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .ac-wb-goal-ref-row .ac-wb-input {
+    flex: 1 1 auto;
+    width: 100%;
+  }
+}
+
+/* Mobile 44px targets for Stage 3B native controls (select/inputs/textareas
+   and buttons), including the takeover target select and compact checkboxes. */
+@media (max-width: 560px) {
+  #consoleGoalRevision .ac-wb-select,
+  #consoleGoalRevision .ac-wb-input,
+  #consoleGoalRevision .ac-wb-textarea,
+  #consoleGoalRevision .ac-button,
+  #consoleControls .ac-button,
+  #consoleControls .ac-wb-input,
+  #consoleSteer .ac-wb-textarea,
+  #consoleSteer .ac-button,
+  #consoleTakeover .ac-wb-select,
+  #consoleTakeover .ac-wb-input,
+  #consoleTakeover .ac-wb-textarea,
+  #consoleTakeover .ac-button {
+    min-height: 44px;
+  }
+
+  .ac-wb-checkbox {
+    align-items: center;
+    min-height: 44px;
+  }
+
+  .ac-wb-checkbox input {
+    width: 1.35rem;
+    height: 1.35rem;
+  }
+}
+
+
+/* Stage 4: keep the topbar single-row at desktop widths with the new command
+ * palette and help buttons; identity truncates instead of overlapping the
+ * pending indicator. */
+.ac-topbar-identity {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 0 1 auto;
+}
+
+#consoleCommandButton .ac-topbar-label,
+#consoleHelpButton .ac-topbar-label {
+  display: none;
+}
+
+@media (max-width: 1500px) {
+  .ac-topbar-identity {
+    max-width: 190px;
+  }
+}
+
+
+/* Stage 4: the topbar Needs-you badge is a button and must keep a 44px hit
+ * target at narrow widths even when its label is compact/truncated. */
+#consolePendingIndicator {
+  min-width: 44px;
+  min-height: 44px;
+  justify-content: center;
+  flex: 0 0 auto;
+}
+
+.ac-wb-live-interrupt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--ac-border);
+}
+
+.ac-wb-live-interrupt .ac-wb-hint {
+  flex: 1 1 220px;
+  margin: 0;
+}
+
+/* At narrow widths the topbar becomes two rows: Needs-you badge (full text)
+ * on row 1, 44px actions on row 2, so every control stays a 44px target with
+ * no overlap at 390/320. The workspace section nav goes non-sticky here to
+ * avoid fighting the taller sticky topbar. */
+@media (max-width: 640px) {
+  body.console-active .ac-console {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  body.console-active .ac-topbar {
+    flex-wrap: wrap;
+    row-gap: 4px;
+    padding-top: calc(8px + env(safe-area-inset-top, 0px));
+  }
+  .ac-topbar-left {
+    flex: 1 1 100%;
+    overflow: visible;
+  }
+  .ac-topbar-right {
+    flex: 1 1 100%;
+    justify-content: space-between;
+    gap: 2px;
+  }
+  .ac-wb-nav {
+    position: static;
+  }
+}
+
+@media (max-width: 340px) {
+  /* Keep six 44px actions + the pending badge fitting at 320px; the legacy
+   * fallback stays reachable via the command palette or ?legacy=1. */
+  #consoleLegacyLink {
+    display: none;
+  }
+}

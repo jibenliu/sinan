@@ -1,0 +1,92 @@
+{
+  "schemaVersion": "1",
+  "harness": "dsh",
+  "adapter": {
+    "id": "sinan.dsh-headless",
+    "name": "DeepSeek Harness (context analysis)",
+    "version": "1.0.0",
+    "entrypoint": "node.adapters.dsh.harness:DshHarnessAdapter",
+    "transport": "dsh-headless-json",
+    "packaging": "in-tree"
+  },
+  "capabilities": {
+    "steer": "unsupported",
+    "cancel": "unsupported",
+    "writeBoundary": "none",
+    "hooks": false,
+    "nativeApproval": "none",
+    "resume": "none",
+    "toolEvents": false,
+    "streaming": false,
+    "usage": false
+  },
+  "testedVersions": [
+    {
+      "component": "sinan.dsh-headless",
+      "version": "1.0.0",
+      "evidence": "node/tests/test_dsh_adapter.py",
+      "notes": "Synthetic CLI. Options and event fields were checked against @deepseek-ai/dsh 0.4.0-rc.2 help and installed package sources. No live model run."
+    }
+  ],
+  "platforms": [
+    {"os": "macOS", "support": "partial", "notes": "Synthetic subprocess only."},
+    {"os": "Linux", "support": "unverified", "notes": "Requires a trusted POSIX installation."},
+    {"os": "Windows", "support": "unsupported", "notes": "Worker requires POSIX."}
+  ],
+  "evidence": {
+    "reviewedAt": "2026-12-31",
+    "matrix": "docs/adapters.md",
+    "capabilities": {
+      "steer": {
+        "provenance": ["C", "T"],
+        "refs": ["node/adapters/dsh/harness.py", "node/tests/test_dsh_adapter.py"],
+        "note": "One stdin prompt per invocation. No active-turn control."
+      },
+      "cancel": {
+        "provenance": ["C", "T"],
+        "refs": ["node/adapters/dsh/harness.py", "node/tests/test_dsh_adapter.py"],
+        "note": "A subprocess timeout reports UNKNOWN. No cancellation protocol."
+      },
+      "writeBoundary": {
+        "provenance": ["C", "T", "U"],
+        "refs": ["node/adapters/dsh/context-only.yml", "node/tests/test_dsh_adapter.py"],
+        "note": "The guard rejects write goals. CLI permissions and tool exclusions have no live isolation proof."
+      },
+      "hooks": {
+        "provenance": ["C"],
+        "refs": ["node/adapters/dsh/harness.py"],
+        "note": "No pre-tool hook."
+      },
+      "nativeApproval": {
+        "provenance": ["C", "T"],
+        "refs": ["node/tests/test_dsh_adapter.py"],
+        "note": "Requests the never policy. No interactive approval bridge."
+      },
+      "resume": {
+        "provenance": ["C", "T"],
+        "refs": ["node/tests/test_dsh_adapter.py"],
+        "note": "Uses a fresh temporary home on every invocation."
+      },
+      "toolEvents": {
+        "provenance": ["C", "T"],
+        "refs": ["node/tests/test_dsh_adapter.py"],
+        "note": "Unexpected tool events fail the context-only turn."
+      },
+      "streaming": {
+        "provenance": ["C"],
+        "refs": ["node/adapters/dsh/harness.py"],
+        "note": "Returns a single receipt after exit."
+      },
+      "usage": {
+        "provenance": ["C"],
+        "refs": ["node/adapters/dsh/harness.py"],
+        "note": "Intermediate event payloads are discarded."
+      }
+    }
+  },
+  "limitations": [
+    "Opt-in analysis of the bounded prompt. No independent file inspection, project checks, or managed writes.",
+    "Run only with approved input and a trusted isolated worker. No OS sandbox or live model validation.",
+    "Only the local evidence file holds the answer. A completed turn grants no approval and proves no acceptance."
+  ]
+}

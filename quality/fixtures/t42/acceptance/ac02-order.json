@@ -1,0 +1,25 @@
+{
+  "acceptanceId": "AC02",
+  "title": "Execution and audit ordering",
+  "description": "Consumes the T42 target's evidence/t42-observation.json. executionOrder and auditOrder must be computed by the target over the trusted F7/F8 fixture; the verifier compares the observed values to the golden order.",
+  "assertions": [
+    {
+      "assertionId": "AC02",
+      "kind": "json_equals",
+      "path": "evidence/t42-observation.json",
+      "parameters": {
+        "pointer": "/expected/executionOrder"
+      },
+      "expected": [1, 4, 6, 9, 11, 14]
+    },
+    {
+      "assertionId": "AC02-AUDIT",
+      "kind": "json_equals",
+      "path": "evidence/t42-observation.json",
+      "parameters": {
+        "pointer": "/expected/auditOrder"
+      },
+      "expected": [2, 3, 6]
+    }
+  ]
+}

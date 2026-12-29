@@ -1,0 +1,42 @@
+#!/usr/bin/ruby
+# Trusted local example for a small Ruby library, with no project plugins.
+require "json"
+require "minitest"
+
+source = ENV.delete("SINAN_EXAMPLE_INPUT")
+target = ENV.delete("SINAN_EXAMPLE_OUTPUT")
+files = Dir["billing/spec/**/*_test.rb"].sort
+abort "No tests" if files.empty?
+files.each { |path| require File.expand_path(path) }
+cases = Minitest::Runnable.runnables.flat_map do |suite|
+  suite.runnable_methods.sort.map do |name|
+    result = Minitest.run_one_method(suite, name)
+    status = result.skipped? ? "SKIP" : (result.passed? ? "PASS" : "FAIL")
+    {id: "#{suite.name}.#{name}", status: status}
+  end
+end
+File.write(ENV.fetch("SINAN_TEST_REPORT"), JSON.generate(cases: cases))
+if source && target
+  begin
+    request = File.open(source, File::RDONLY | File::NOFOLLOW | File::NONBLOCK) do |file|
+      info = file.stat
+      raise unless info.file? && info.nlink == 1 && info.size <= 65536
+      JSON.parse(file.read(65537))
+    end
+    raise unless request.is_a?(Hash) && request.keys == ["examples"]
+    rows = request["examples"]
+    raise unless rows.is_a?(Array) && rows.size.between?(1, 16)
+    rows.each.with_index(1) do |row, i|
+      raise unless row.is_a?(Hash) && row.keys.sort == ["id", "input"] && row["id"].eql?(i)
+      raise unless row["input"].is_a?(Integer) && row["input"].between?(-1000000, 1000000)
+    end
+    require File.expand_path("billing/lib/double.rb")
+    values = rows.map { |row| {id: row["id"], actual: double(row["input"])} }
+    body = JSON.generate(observations: values)
+    raise if body.bytesize > 65536
+    File.open(target, File::WRONLY | File::CREAT | File::EXCL, 0600) { |file| file.write(body) }
+  rescue StandardError, LoadError, SyntaxError
+    warn "Cannot observe double for these examples."
+  end
+end
+exit(cases.any? { |test| test[:status] == "FAIL" } ? 1 : 0)

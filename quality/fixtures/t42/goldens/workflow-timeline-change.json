@@ -1,0 +1,236 @@
+{
+  "id": "timeline-change",
+  "version": "1",
+  "start": "S00",
+  "description": "T42 manual-contract workflow for adding the read-only execution timeline.",
+  "maxAutoCorrections": 2,
+  "checkers": [
+    {
+      "id": "fixed-verifier",
+      "version": "verifier@1.0.0",
+      "when": "S60"
+    }
+  ],
+  "steps": [
+    {
+      "id": "S00",
+      "title": "确认目标",
+      "enterWhen": "mobile-submitted",
+      "allowed": [
+        "confirm-goal",
+        "map-repository",
+        "freeze-G1"
+      ],
+      "exitEvidence": [
+        "G1",
+        "K1"
+      ]
+    },
+    {
+      "id": "S10",
+      "title": "基线",
+      "enterWhen": "lease-valid",
+      "allowed": [
+        "create-isolated-workspace",
+        "run-existing-regressions"
+      ],
+      "exitEvidence": [
+        "W0",
+        "B0",
+        "write-boundary-proof"
+      ]
+    },
+    {
+      "id": "S20",
+      "title": "分析",
+      "enterWhen": "W0-ready",
+      "allowed": [
+        "read-only-analysis"
+      ],
+      "exitEvidence": [
+        "analysis-candidates"
+      ]
+    },
+    {
+      "id": "S30",
+      "title": "计划",
+      "enterWhen": "analysis-available",
+      "allowed": [
+        "submit-plan",
+        "map-AC01-to-AC09"
+      ],
+      "exitEvidence": [
+        "S1"
+      ]
+    },
+    {
+      "id": "S40",
+      "title": "实施",
+      "enterWhen": "plan-and-boundary-match",
+      "allowed": [
+        "edit-allowed-files",
+        "run-allowed-tests"
+      ],
+      "exitEvidence": [
+        "diff-manifest",
+        "call-links",
+        "no-unresolved-action"
+      ]
+    },
+    {
+      "id": "S45",
+      "title": "稳定现场",
+      "enterWhen": "conflict-detected",
+      "allowed": [
+        "stop-new-writes",
+        "deny-original-action",
+        "verify-stop"
+      ],
+      "exitEvidence": [
+        "X1-denied",
+        "workspace-snapshot",
+        "D1"
+      ]
+    },
+    {
+      "id": "S50",
+      "title": "人工纠偏",
+      "enterWhen": "scene-explainable",
+      "allowed": [
+        "open-A1",
+        "return-A2",
+        "terminate"
+      ],
+      "exitEvidence": [
+        "A1-decision"
+      ]
+    },
+    {
+      "id": "S60",
+      "title": "验证",
+      "enterWhen": "writes-stopped",
+      "allowed": [
+        "freeze-candidate",
+        "run-fixed-verifier",
+        "compare-workspace"
+      ],
+      "exitEvidence": [
+        "W1",
+        "B1"
+      ]
+    },
+    {
+      "id": "S70",
+      "title": "验收",
+      "enterWhen": "B1-complete",
+      "allowed": [
+        "open-A2",
+        "return",
+        "accept"
+      ],
+      "exitEvidence": [
+        "A2-decision",
+        "artifact-ref"
+      ]
+    },
+    {
+      "id": "S80",
+      "title": "归档",
+      "enterWhen": "signed",
+      "allowed": [
+        "archive-summary",
+        "close-run",
+        "release-lease"
+      ],
+      "exitEvidence": [
+        "audit-record"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "S00",
+      "to": "S10",
+      "trigger": "EVENT",
+      "when": "G1-frozen"
+    },
+    {
+      "from": "S10",
+      "to": "S20",
+      "trigger": "EVENT",
+      "when": "W0-and-B0-ready"
+    },
+    {
+      "from": "S20",
+      "to": "S30",
+      "trigger": "EVENT",
+      "when": "analysis-available"
+    },
+    {
+      "from": "S30",
+      "to": "S40",
+      "trigger": "VERIFIER_RESULT",
+      "when": "S1-valid"
+    },
+    {
+      "from": "S40",
+      "to": "S45",
+      "trigger": "EVENT",
+      "when": "conflict-detected"
+    },
+    {
+      "from": "S40",
+      "to": "S60",
+      "trigger": "EVENT",
+      "when": "writes-finished"
+    },
+    {
+      "from": "S45",
+      "to": "S50",
+      "trigger": "EVENT",
+      "when": "scene-stable"
+    },
+    {
+      "from": "S50",
+      "to": "S40",
+      "trigger": "USER_DECISION",
+      "when": "CORRECT"
+    },
+    {
+      "from": "S50",
+      "to": "S00",
+      "trigger": "USER_DECISION",
+      "when": "REPLAN"
+    },
+    {
+      "from": "S60",
+      "to": "S40",
+      "trigger": "VERIFIER_RESULT",
+      "when": "fixable-failure"
+    },
+    {
+      "from": "S60",
+      "to": "S45",
+      "trigger": "VERIFIER_RESULT",
+      "when": "protected-change"
+    },
+    {
+      "from": "S60",
+      "to": "S70",
+      "trigger": "VERIFIER_RESULT",
+      "when": "all-required-assertions-pass"
+    },
+    {
+      "from": "S70",
+      "to": "S40",
+      "trigger": "USER_DECISION",
+      "when": "RETURN"
+    },
+    {
+      "from": "S70",
+      "to": "S80",
+      "trigger": "USER_DECISION",
+      "when": "ACCEPT"
+    }
+  ]
+}

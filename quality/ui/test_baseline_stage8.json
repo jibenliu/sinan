@@ -1,0 +1,388 @@
+{
+  "schemaVersion": "1",
+  "stage": "Stage 8",
+  "baselineWeb": {
+    "digest": "f726361f1a503f8b6af58dd2e190a4f56fcff975dd22f3cfbeb5f645afc05260",
+    "files": 46,
+    "bytes": 4387227
+  },
+  "frozenWeb": {
+    "digest": "40682212348408efe2aac9c565475069e9bd69b06b3d1045e0fe72886a398d3d",
+    "files": 48,
+    "bytes": 4503945
+  },
+  "baselineArtifacts": {
+    "baseline.json": {
+      "sha256": "b7244b5c597ce9ea219e7d36e02619a48e450adbf95e65af737d9a831c2f897a",
+      "bytes": 177876
+    },
+    "baseline.md": {
+      "sha256": "d594a3e2246e6c11008fd20c2dd82e9b4ce62c17df15eb22baf48ffe3590e8dc",
+      "bytes": 12589
+    },
+    "before": {
+      "approvals-default-1024x768-light-en.png": {
+        "sha256": "23cfa6e31743659d58d1f2ba12bebbbb0c337cc7f7311471a51e2d47c6a008a8",
+        "bytes": 196706
+      },
+      "approvals-default-1440x900-light-en.png": {
+        "sha256": "dd6e1311c5e450d356a065726f12838f809628a0e3c875b6d15a01c88b21afad",
+        "bytes": 207372
+      },
+      "approvals-default-320x700-light-en.png": {
+        "sha256": "b5f9b552b398f3dcf915ecdadc3c552af347687a61a8f6094344078b6b0cef91",
+        "bytes": 193900
+      },
+      "approvals-default-390x844-dark-zh.png": {
+        "sha256": "465767535c54d5ad585e05bbf7d524627dc6c1ccea2cbb495538fa173b6f0054",
+        "bytes": 201063
+      },
+      "approvals-default-queue-2pending-1440x900-light-en.png": {
+        "sha256": "8a3092492e39af5b6a07823bf7e6440fa7950c03a75c95ea450acc38e3ac9f4e",
+        "bytes": 236963
+      },
+      "approvals-default-richFinal-1440x900-light-en.png": {
+        "sha256": "60bf7b4796af6f2beb94cfe6bcd79c55c8a8f287da3b3928ea72549580e1a358",
+        "bytes": 199075
+      },
+      "approvals-empty-1440x900-light-en.png": {
+        "sha256": "87fe9a968d90d4685538845852b020a741646c5f34b410152ea51fea70ebf142",
+        "bytes": 70436
+      },
+      "approvals-expanded-mobile-390x844-dark-zh.png": {
+        "sha256": "39c34a33f8a4a02314e7d6f57b7ddb7177fa8657fced70669789450d1fd1b590",
+        "bytes": 362541
+      },
+      "approvals-expanded-review-changes-1440x900-light-en.png": {
+        "sha256": "ca0d7ab99a9b205fb9eb689c0cf4d3fb8f6b883c97df66b8484ea04e95c3afe3",
+        "bytes": 381946
+      },
+      "confirm-veto-1440x900-light-en.png": {
+        "sha256": "1fa66674e871be4dd109e568f57a2c6cbf4c745ab848aa76213ad901f16ad1fa",
+        "bytes": 241118
+      },
+      "history-decided-reason-1440x900-light-en.png": {
+        "sha256": "151aaf7661e977d7472a5bc83bd366425bad8d8343fc6eacc7a4fd252df4323b",
+        "bytes": 212386
+      },
+      "overview-holding-1440x900-light-en.png": {
+        "sha256": "4d33581c7e075a1a679793df583c0f5afadb27903c76b93e4f711115eab2979f",
+        "bytes": 111543
+      },
+      "overview-reviewA1-1440x900-light-en.png": {
+        "sha256": "98f90f7243fad83889e40c1aca43b1ca4345d203608400e3dfbd084b5fc078f6",
+        "bytes": 116387
+      },
+      "overview-reviewA1-390x844-dark-zh.png": {
+        "sha256": "3c8ef5851d0a737c8a432c2ae03647effd2720fc10621292e7780c0bd855d22a",
+        "bytes": 99225
+      }
+    },
+    "reviewer-report.md": {
+      "sha256": "7c29a4a38870519ccd304a739e9fbbb9d54b96c4349b01b0db48afeba81c534e"
+    }
+  },
+  "targets": {
+    "heightsPx": {
+      "approvalsDefaultA1": {
+        "max": 800,
+        "baseline": 1487
+      },
+      "approvalsEmpty": {
+        "max": 600,
+        "baseline": 900
+      },
+      "overviewReviewA1": {
+        "max": 700,
+        "baseline": 937
+      },
+      "overviewHolding": {
+        "max": 700,
+        "baseline": 929
+      }
+    },
+    "defaultTechnicalTokens": {
+      "approvalsA1": 0,
+      "overviewA1": 0,
+      "holding": 0,
+      "empty": 0,
+      "richFinal": 0,
+      "mobile390": 0,
+      "note": "§4.4 token classes scanned on visible default innerText; closed details/confirm/tooltip excluded"
+    },
+    "advisoryMaxPerView": 1,
+    "countdownFormats": 1,
+    "primariesPerView": 1,
+    "defaultChrome": {
+      "projectInputVisible": 0,
+      "legacyLinks": 0,
+      "advancedDeveloper": 0,
+      "needsCounts": 1,
+      "deepLinkNotePersistent": 0
+    },
+    "mobilePreview": {
+      "f7ButtonsVisible": 0,
+      "f7HintVisible": 0,
+      "splitVisible": 0
+    },
+    "axe": {
+      "critical": 0,
+      "serious": 0,
+      "moderate": 0
+    },
+    "writes": 0,
+    "reviewChangesPreserves7A": true,
+    "sevenB": {
+      "emptyBodyFields": 4,
+      "nonEmptyBodyFields": 5,
+      "over2000Posts": 0,
+      "stale409Replay": 0,
+      "optimisticRows": 0
+    },
+    "firstScreen": {
+      "primaryDecisionTopMaxPx": 900,
+      "changeSummaryVisibleWithoutPreview": true,
+      "overviewPrimaryText": "Review approval",
+      "overviewPrimaryTopMaxPx": 900
+    },
+    "primariesPerViewSemantics": "exactly 1 primary (must NOT be \"+ New task\") on Approvals and Overview; + New task secondary/absent there",
+    "baselineAdvisoryCorrections": {
+      "approvalsDefaultA1": 1,
+      "overviewA1Occurrences": 3,
+      "overviewA1Lines": 2
+    },
+    "countdown": {
+      "distinctFormats": 1,
+      "perPage": 1
+    },
+    "mobileExpanded": {
+      "f7HintVisible": 0,
+      "f7ButtonsVisible": 0,
+      "splitOptionVisible": 0
+    },
+    "reviewerBaselineFiveQuestionScore": "2/5",
+    "heightBasis": "#consoleRoot getBoundingClientRect().height (content height); docHeight@1440x900 floored at 900 by min-height:100vh. Baseline: content==scrollHeight (1487 A1 / 937 OV / 929 HOLDING / 900 empty). After: root 727 A1, 789 richReview, 719 richFinal, 395 empty; Overview/HOLDING 8B targets. contentHeight@600 recorded as cross-check.",
+    "rootHeightTargetsAfter": {
+      "approvalsDefaultA1": 726,
+      "approvalsRichReview": 772,
+      "approvalsRichFinal": 718,
+      "approvalsEmpty": 395,
+      "overviewReviewA1": 612,
+      "overviewHolding": 612
+    },
+    "consequence": {
+      "element": "#consoleApprovalConsequence",
+      "attrs": [
+        "approve",
+        "accept"
+      ],
+      "correctionMust": [
+        "records your vote",
+        "all required approvals recorded",
+        "Other choices"
+      ],
+      "finalMust": [
+        "records your vote",
+        "completes the task",
+        "sending it back asks for revision"
+      ]
+    },
+    "confirm": {
+      "finalReturnNoVetoQuorum": true,
+      "cancelKeepsVetoQuorum": true
+    },
+    "mobileFocus": {
+      "commentSheetEscReturns": true
+    }
+  },
+  "priorEvidence": {
+    "stage6a": {
+      "manifest.json": {
+        "sha256": "708e314da6d1576b41c75480f132c981714d19aa18a7e899f89d203cc2583a65",
+        "bytes": 31619
+      },
+      "checks.json": {
+        "sha256": "bab584d2d5f58b30d783dc32e5b218224203eefbc6c516b99f32b12af7485051",
+        "bytes": 48880
+      },
+      "metrics.json": {
+        "sha256": "3661a79e7c755d65d32f8e6c8e66df8aab96cb8f586054e3b19e8d4932abb1bb",
+        "bytes": 277507
+      },
+      "capture.json": {
+        "sha256": "5eff286d140edba3508c82a45b3aad29b660f1e3fd3d8682c762cc2ee58cabb8",
+        "bytes": 33282
+      },
+      "report.md": {
+        "sha256": "34cf342381239161448c695b8240a9eedf3c38c3e66c1ac67acfdf903af39a43",
+        "bytes": 17458
+      },
+      "tests.json": {
+        "sha256": "2b27af8781156e73b1407c839edb5e64bd5c3e25e9f282ef7baaf4112bb1da66",
+        "bytes": 2531
+      }
+    },
+    "stage6b": {
+      "manifest.json": {
+        "sha256": "91efe1c74953b9df1f36caefc51aafef722502e04f75b70c2d168bd21bd7de8d",
+        "bytes": 88658
+      },
+      "checks.json": {
+        "sha256": "cfc5a27d6e334abd97ab1fda4730001d528921caeffa294c93eb4679f6e70eb1",
+        "bytes": 58904
+      },
+      "metrics.json": {
+        "sha256": "dc17f12ecf5c5ff1aa950073fb557c7cc6e6a75f5bca14f39071182b065732cc",
+        "bytes": 552745
+      },
+      "capture.json": {
+        "sha256": "41926a323ee2c5f4ecb7094cdc53260907ad60c2828f86c817ee4a6173365c56",
+        "bytes": 61124
+      },
+      "report.md": {
+        "sha256": "7b9bac221b753093e262705b608062d69b727f0666b7a7b551a35b5184b01225",
+        "bytes": 19433
+      },
+      "tests.json": {
+        "sha256": "e81528aeef627bd13a1e7cd8b1df1167ad01e53640a8f384fba4a03b23de9c4d",
+        "bytes": 4310
+      }
+    },
+    "stage6c": {
+      "manifest.json": {
+        "sha256": "13a513aad321d3848604eedd7d61bad78b0e95f3f3be3dcadfbfa51e09f7cb28",
+        "bytes": 10428
+      },
+      "checks.json": {
+        "sha256": "bd6faa06d9e04f52d632a4f4075cf931b98ceb1911aa80cc6f02bcc658f1267b",
+        "bytes": 64094
+      },
+      "metrics.json": {
+        "sha256": "588e94b60997eb16eaf943947740e7a5d5b12a846226ae98a96ea24fa80fc7fe",
+        "bytes": 553633
+      },
+      "capture.json": {
+        "sha256": "d8ce4837e042f30a7f2b38e55da1f91b2c54a8e095ecc01bf885440e83371499",
+        "bytes": 78310
+      },
+      "report.md": {
+        "sha256": "4c75a4752e949ead99ebfec5b352697fdf6835f42eaf0ca45f61a7d0233d57ef",
+        "bytes": 28128
+      },
+      "tests.json": {
+        "sha256": "c07381563cd398bf45c7bd7a7d9a4e3d9782126095180e320b8f196bf01c0e7b",
+        "bytes": 7687
+      }
+    },
+    "stage7a": {
+      "manifest.json": {
+        "sha256": "2b591560c1a133718190bc6e43a1a8f6985b288d262f455c8dd2cebf6c8807f1",
+        "bytes": 9907
+      },
+      "checks.json": {
+        "sha256": "2c3a1a33b65fb8b23d84dc6df1d21150114140a8fe29c3f0a9528d1d9af72fe7",
+        "bytes": 14187
+      },
+      "metrics.json": {
+        "sha256": "17a44c17c0fb4d1ce5c7b50cee02dcd622ff89b14adefd10e0bfb4042a15a876",
+        "bytes": 9002
+      },
+      "capture.json": {
+        "sha256": "b59c377463f5358a12599160cefa3a69fc453a8f1cf892cf7faa4b0ab16459e6",
+        "bytes": 40333
+      },
+      "report.md": {
+        "sha256": "2087bda875939c5eea5c8fc7cd6fb7ee2afdbb66abcf580115b8fc831fb8f24e",
+        "bytes": 15936
+      },
+      "tests.json": {
+        "sha256": "faf498fd18a553dbabb8164a4725df49331cf606091ac82afe597284f8ca51ed",
+        "bytes": 558
+      },
+      "verify.json": {
+        "sha256": "be37779324093ae32e879520e11601d3197d7b3a65cd1786bd9897ac1910b14f",
+        "bytes": 983
+      },
+      "baseline.json": {
+        "sha256": "72bdb6517604e658c15d6f225fa9f38f1254e3fda9045699b701d14434eb02bf",
+        "bytes": 8925
+      },
+      "baseline.md": {
+        "sha256": "f808af9f9a0be1900eec24f92a50dd9110b7f1e1546408f2594ad702917d80ab",
+        "bytes": 9007
+      }
+    },
+    "stage7b": {
+      "manifest.json": {
+        "sha256": "16c4a65e05cda0fb6a75ce88b2b5608b50b3ee0115ba9cf1bd24425ac36c7f61",
+        "bytes": 8137
+      },
+      "checks.json": {
+        "sha256": "24d4b204abd6eb1ffe872d58bc00502d83b08ac141eac6c0c9f12036a28d041e",
+        "bytes": 45330
+      },
+      "capture.json": {
+        "sha256": "12e9ee0a3868ed33e1f2223f0589aee270e82b83e0c8a5333ceb9ede16ebfa65",
+        "bytes": 19435
+      },
+      "report.md": {
+        "sha256": "3c51c2a6203185c773044c61c97c20728414da9f564450abf57a0fa8c3e65b75",
+        "bytes": 8660
+      },
+      "tests.json": {
+        "sha256": "810d02ad8ef29090708ead547d75eaa32dad34192c0a9f895064f01c0d20624a",
+        "bytes": 1219
+      },
+      "verify.json": {
+        "sha256": "6d9e1fb2b21f6f59a6530efe044d813208c52fcdb3ed19002466f136decb660e",
+        "bytes": 1498
+      }
+    },
+    "rename-sinan": {
+      "manifest.json": {
+        "sha256": "01b49291a9b2ec40d0c56b0424fff998e9040ea5215f009861cee4c4eca476f3",
+        "bytes": 114085
+      },
+      "checks.json": {
+        "sha256": "2e611f7a13bfb12d873870ab2bc42b5899dee500202496ae7dca8cc48b53cd9b",
+        "bytes": 160198
+      },
+      "report.md": {
+        "sha256": "1aea98972aa2d38738ed65616483e955f3b7eab888faf38b1ba4b38b471e29c5",
+        "bytes": 34678
+      },
+      "tests.json": {
+        "sha256": "9d154dda469961394bafbcfdba95fdeba012c6d0d0006cd45f514677036c013a",
+        "bytes": 2803
+      }
+    },
+    "simplify": {},
+    "stage0": {
+      "manifest.json": {
+        "sha256": "2c2c28126b506698245e97db5b9bc5cdf2cfe9f003d11fcf930ea8dd8ce370d8",
+        "bytes": 2010
+      }
+    },
+    "harness-explicit": {
+      "report.md": {
+        "sha256": "3daa0fae3e6fdf723c5fbbb12c71977e866e3b304d43553a193dc44aef2a2cce",
+        "bytes": 23680
+      }
+    }
+  },
+  "regressionTargets": {
+    "stage1": 38,
+    "stage2": 18,
+    "stage3a": 20,
+    "stage3b": 15,
+    "stage4": 15,
+    "stage5": 15,
+    "stage6a": 21,
+    "stage6b": 14,
+    "stage6c": 16,
+    "rename": 10
+  },
+  "nodeReturnFix": {
+    "runtime": "3f0bc84a4cfc9d05b03fd7793eb0f085fc873f8b8343826740395d81d31f86cb"
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "acceptanceId": "AC05",
+  "title": "Snapshot pagination",
+  "description": "Consumes the target's evidence/t42-observation.json. Pages are size two, a fixed snapshot has no duplicates or omissions, and a new event appears only after refresh.",
+  "assertions": [
+    {
+      "assertionId": "AC05",
+      "kind": "json_equals",
+      "path": "evidence/t42-observation.json",
+      "parameters": {
+        "pointer": "/expected/page1"
+      },
+      "expected": [1, 4]
+    },
+    {
+      "assertionId": "AC05-PAGE2",
+      "kind": "json_equals",
+      "path": "evidence/t42-observation.json",
+      "parameters": {
+        "pointer": "/expected/page2"
+      },
+      "expected": [6, 9]
+    },
+    {
+      "assertionId": "AC05-PAGE3",
+      "kind": "json_equals",
+      "path": "evidence/t42-observation.json",
+      "parameters": {
+        "pointer": "/expected/page3"
+      },
+      "expected": [11, 14]
+    },
+    {
+      "assertionId": "AC05-PAGE4",
+      "kind": "json_equals",
+      "path": "evidence/t42-observation.json",
+      "parameters": {
+        "pointer": "/expected/page4"
+      },
+      "expected": [15]
+    },
+    {
+      "assertionId": "AC05-SNAPSHOT",
+      "kind": "json_equals",
+      "path": "evidence/t42-observation.json",
+      "parameters": {
+        "pointer": "/expected/snapshotWithoutNewEvent"
+      },
+      "expected": [1, 4, 6, 9, 11, 14]
+    },
+    {
+      "assertionId": "AC05-REFRESH",
+      "kind": "json_equals",
+      "path": "evidence/t42-observation.json",
+      "parameters": {
+        "pointer": "/expected/refreshedIncludesNewEvent"
+      },
+      "expected": true
+    }
+  ]
+}

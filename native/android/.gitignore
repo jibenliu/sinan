@@ -1,0 +1,20 @@
+# Gradle build products and local machine configuration
+.gradle/
+.kotlin/
+build/
+**/build/
+local.properties
+
+# IDE files
+.idea/
+*.iml
+*.ipr
+*.iws
+.DS_Store
+
+# Captured verification logs / APK copies (kept outside the source tree)
+verification/
+
+# Python helper caches
+__pycache__/
+*.pyc

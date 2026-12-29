@@ -1,0 +1,334 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentconsistency.local/contracts/harness/v1/capability-manifest.schema.json",
+  "title": "HarnessCapabilityManifest",
+  "description": "Strict capability declaration for a Sinan harness adapter. Values describe the adapter as shipped/reviewed, not a promise about other CLI builds, models or providers. Unverified claims stay U; unknown fields are rejected (v1).",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "harness",
+    "adapter",
+    "capabilities",
+    "testedVersions",
+    "platforms",
+    "evidence",
+    "limitations"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": "1"
+    },
+    "harness": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[a-z][a-z0-9-]*$",
+      "description": "Harness key, e.g. codex, claude or reference. Must match the adapter entrypoint's harness family."
+    },
+    "adapter": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "version",
+        "entrypoint",
+        "transport",
+        "packaging"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 96,
+          "pattern": "^[a-z0-9][a-z0-9._-]+$",
+          "description": "Stable adapter id, e.g. sinan.codex-app-server."
+        },
+        "name": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
+          "description": "Version of this adapter package/manifest, not the vendor CLI version."
+        },
+        "entrypoint": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_.]*:[A-Za-z_][A-Za-z0-9_]*$",
+          "description": "Python module:Class path that implements HarnessPort. Today adapters are selected in-tree; this is documentation for a future registry."
+        },
+        "transport": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^[a-z0-9][a-z0-9._-]*$",
+          "description": "Wire/in-process transport, e.g. codex-app-server-stdio-jsonrpc, claude-cli-stream-json, in-process-reference."
+        },
+        "packaging": {
+          "enum": [
+            "in-tree",
+            "external"
+          ]
+        }
+      }
+    },
+    "capabilities": {
+      "type": "object",
+      "required": [
+        "steer",
+        "cancel",
+        "writeBoundary",
+        "hooks",
+        "nativeApproval",
+        "resume",
+        "toolEvents",
+        "streaming",
+        "usage"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "steer": {
+          "enum": [
+            "native",
+            "unsupported"
+          ],
+          "description": "native only when an expected-current-turn target (e.g. expectedTurnId) and stale rejection exist; otherwise unsupported."
+        },
+        "cancel": {
+          "enum": [
+            "native",
+            "unsupported"
+          ],
+          "description": "native only when an active turn can be interrupted and truthful REJECTED/non-APPLIED receipts are produced; unsupported remains explicit."
+        },
+        "writeBoundary": {
+          "enum": [
+            "native-sandbox",
+            "guard-only",
+            "none"
+          ],
+          "description": "native-sandbox = vendor OS sandbox for write turns; guard-only = same-user host execution guard without an OS sandbox; none = no managed write path (e.g. test/reference only)."
+        },
+        "hooks": {
+          "type": "boolean",
+          "description": "True only when a native per-tool PreToolUse-style hook is implemented and tested. Both built-ins are false."
+        },
+        "nativeApproval": {
+          "enum": [
+            "none",
+            "fail-closed-deny",
+            "native"
+          ],
+          "description": "Native per-tool approval/human approval integration. fail-closed-deny means native server requests are denied, not approved; none means no native approval surface."
+        },
+        "resume": {
+          "enum": [
+            "durable",
+            "none"
+          ],
+          "description": "durable = the adapter persists run/session identity across runner restarts; none = in-memory/in-process only."
+        },
+        "toolEvents": {
+          "type": "boolean",
+          "description": "True only when normalized per-tool action/call events are emitted. Both built-ins are false; action.schema.json exists but is not produced by adapters."
+        },
+        "streaming": {
+          "type": "boolean",
+          "description": "True only when assistant/tool deltas are forwarded to clients. Both built-ins are false; internal transport streaming is not a client capability."
+        },
+        "usage": {
+          "type": "boolean",
+          "description": "True only when token usage/cost/rate-limit accounting is captured. Both built-ins are false; the context budget is a local input-size guard."
+        }
+      }
+    },
+    "testedVersions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "component",
+          "version",
+          "evidence",
+          "notes"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "component": {
+            "$ref": "#/$defs/nonEmptyString"
+          },
+          "version": {
+            "$ref": "#/$defs/nonEmptyString"
+          },
+          "evidence": {
+            "$ref": "#/$defs/nonEmptyString"
+          },
+          "notes": {
+            "$ref": "#/$defs/nonEmptyString"
+          }
+        }
+      }
+    },
+    "platforms": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "os",
+          "support",
+          "notes"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "os": {
+            "enum": [
+              "macOS",
+              "Linux",
+              "Windows",
+              "any"
+            ]
+          },
+          "support": {
+            "enum": [
+              "tested",
+              "partial",
+              "unverified",
+              "unsupported"
+            ]
+          },
+          "notes": {
+            "$ref": "#/$defs/nonEmptyString"
+          },
+          "evidence": {
+            "$ref": "#/$defs/nonEmptyString"
+          }
+        }
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "required": [
+        "reviewedAt",
+        "matrix",
+        "capabilities"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "reviewedAt": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "Date this manifest snapshot was reviewed; capability evidence is a dated snapshot, not a lifetime guarantee."
+        },
+        "matrix": {
+          "$ref": "#/$defs/nonEmptyString",
+          "description": "Path to the capability documentation, such as docs/adapters.md."
+        },
+        "capabilities": {
+          "type": "object",
+          "required": [
+            "steer",
+            "cancel",
+            "writeBoundary",
+            "hooks",
+            "nativeApproval",
+            "resume",
+            "toolEvents",
+            "streaming",
+            "usage"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "steer": {
+              "$ref": "#/$defs/capabilityEvidence"
+            },
+            "cancel": {
+              "$ref": "#/$defs/capabilityEvidence"
+            },
+            "writeBoundary": {
+              "$ref": "#/$defs/capabilityEvidence"
+            },
+            "hooks": {
+              "$ref": "#/$defs/capabilityEvidence"
+            },
+            "nativeApproval": {
+              "$ref": "#/$defs/capabilityEvidence"
+            },
+            "resume": {
+              "$ref": "#/$defs/capabilityEvidence"
+            },
+            "toolEvents": {
+              "$ref": "#/$defs/capabilityEvidence"
+            },
+            "streaming": {
+              "$ref": "#/$defs/capabilityEvidence"
+            },
+            "usage": {
+              "$ref": "#/$defs/capabilityEvidence"
+            }
+          }
+        }
+      }
+    },
+    "limitations": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/nonEmptyString"
+      }
+    },
+    "notes": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4000
+    }
+  },
+  "$defs": {
+    "nonEmptyString": {
+      "type": "string",
+      "minLength": 1
+    },
+    "provenanceTag": {
+      "enum": [
+        "C",
+        "T",
+        "R",
+        "E",
+        "U"
+      ],
+      "description": "C=code/readme claim, T=default unit/fake tests, R=recorded real CLI/model evidence, E=recorded evidence/report, U=unverified (requires note + limitations)."
+    },
+    "capabilityEvidence": {
+      "type": "object",
+      "required": [
+        "provenance",
+        "refs",
+        "note"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "provenance": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/provenanceTag"
+          }
+        },
+        "refs": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/nonEmptyString"
+          }
+        },
+        "note": {
+          "$ref": "#/$defs/nonEmptyString"
+        }
+      }
+    }
+  }
+}

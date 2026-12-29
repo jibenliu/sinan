@@ -1,0 +1,282 @@
+/* ====================================================================== *
+ * Stage 6B: simplified Evidence & SOP + Goal & Controls, shared confirm
+ * content/diff, compact disclosures and unavailable states.
+ * ====================================================================== */
+
+/* Shared compact section rhythm in tabs */
+.ac-sop-panel-compact,
+.ac-evidence-panel-compact { padding: 12px 14px; }
+.ac-sop-panel-compact .ac-stage2-head,
+.ac-evidence-panel-compact .ac-stage2-head { margin-bottom: 6px; }
+.ac-sop-panel-compact .ac-stage2-title,
+.ac-evidence-panel-compact .ac-stage2-title { font-size: 1rem; }
+.ac-sop-section { margin: 8px 0 0; }
+.ac-sop-section > .ac-stage2-subtitle { margin: 0 0 4px; font-size: 0.82rem; }
+.ac-sop-more.ac-disclosure { margin: 6px 0 0; }
+.ac-sop-more > summary.ac-disclosure-summary { min-height: 40px; padding: 0.4rem 0.65rem; font-size: 0.8rem; }
+.ac-sop-hero {
+  border: 1px solid var(--ac-border);
+  border-left: 3px solid var(--ac-accent);
+  border-radius: 10px;
+  background: var(--ac-surface-2);
+  padding: 8px 10px;
+  margin: 6px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ac-sop-hero-label { margin: 0; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ac-text-muted); }
+.ac-sop-hero-card { border: 0; background: transparent; padding: 0; margin: 0; }
+.ac-sop-hero-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
+.ac-sop-hero-row strong { font-size: 0.95rem; overflow-wrap: anywhere; }
+
+/* Compact stage rail */
+ol.ac-sop-rail {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+ol.ac-sop-rail > li.ac-sop-stage {
+  margin: 0;
+  padding: 5px 8px;
+  border: 1px solid var(--ac-border);
+  border-radius: 7px;
+  background: var(--ac-surface);
+  gap: 2px;
+}
+ol.ac-sop-rail > li.ac-sop-stage[data-current="true"] {
+  border-color: var(--ac-accent);
+  background: var(--ac-accent-soft, var(--ac-surface-2));
+}
+ol.ac-sop-rail .ac-sop-stage-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+}
+ol.ac-sop-rail .ac-sop-stage-title { font-size: 0.82rem; overflow-wrap: anywhere; }
+ol.ac-sop-rail .ac-sop-stage-id { font-size: 0.72rem; }
+ol.ac-sop-rail .ac-badge { font-size: 10px; padding: 1px 6px; }
+.ac-sop-exit-details { margin: 2px 0 0; }
+.ac-sop-exit-details > summary { font-size: 0.72rem; color: var(--ac-text-muted); cursor: pointer; min-height: 24px; }
+.ac-sop-exit-details .ac-sop-exits { margin: 2px 0 0; padding-left: 16px; }
+
+/* Gate summary inline (compact rows) */
+.ac-sop-gates-inline { gap: 2px; }
+.ac-sop-gates-inline > li.ac-sop-gate {
+  margin: 0;
+  padding: 4px 8px;
+  border: 1px solid var(--ac-border);
+  border-radius: 7px;
+  background: var(--ac-surface);
+  gap: 4px 8px;
+}
+
+/* Evidence summary bar + groups */
+.ac-evidence-summary-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 6px 0;
+  padding: 8px 10px;
+  border: 1px solid var(--ac-border);
+  border-radius: 10px;
+  background: var(--ac-surface-2);
+  min-width: 0;
+}
+.ac-evidence-summary-bar .ac-evidence-meta-item { min-width: 0; overflow-wrap: anywhere; font-size: 0.78rem; }
+.ac-evidence-summary-bar .ac-evidence-counts { margin: 0; flex-wrap: wrap; }
+.ac-evidence-panel-compact .ac-stage2-section { margin: 8px 0 0; }
+.ac-evidence-panel-compact .ac-evidence-group { margin: 4px 0; padding: 6px 8px; }
+.ac-evidence-panel-compact .ac-evidence-assertion { padding: 5px 6px; margin: 4px 0; }
+.ac-evidence-panel-compact .ac-evidence-value { margin: 2px 0 0; padding: 5px 7px; font-size: 0.76rem; max-height: 120px; overflow: auto; }
+.ac-evidence-panel-compact .ac-evidence-group-title { margin: 0 0 2px; font-size: 0.78rem; }
+.ac-evidence-pass > summary.ac-disclosure-summary { min-height: 42px; }
+.ac-evidence-extra { margin-top: 6px; }
+
+/* Activity / context compact rows */
+.ac-activity-list .ac-wb-row,
+.ac-context-list .ac-wb-row { margin: 0 0 4px; padding: 6px 8px; }
+.ac-activity-list .ac-wb-event { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 0.78rem; min-width: 0; }
+.ac-activity-list .ac-wb-event > span { overflow-wrap: anywhere; }
+.ac-context-list .ac-wb-context-row { padding: 6px 8px; margin: 0 0 4px; }
+.ac-context-list .ac-wb-context-row-head { flex-wrap: wrap; gap: 4px 6px; }
+.ac-context-list .ac-wb-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 10px; margin-top: 4px; }
+.ac-context-list .ac-wb-grid > div { min-width: 0; overflow-wrap: anywhere; }
+.ac-wb-subtitle { margin: 8px 0 4px; font-size: 0.82rem; }
+
+/* Goal & Controls: compact current summary, composer, reason, diff, preflight */
+.ac-goal-composer {
+  border: 1px solid var(--ac-border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin: 8px 0;
+  background: var(--ac-surface);
+}
+.ac-goal-composer > h3 { margin: 0 0 2px; }
+.ac-goal-composer .ac-field { margin: 6px 0; }
+.ac-goal-composer .ac-wb-actions { margin-top: 4px; }
+.ac-wb-goal-current {
+  border: 1px solid var(--ac-border);
+  border-radius: 10px;
+  padding: 8px 10px;
+  margin: 6px 0;
+  background: var(--ac-surface-2);
+  min-width: 0;
+}
+.ac-wb-goal-current > h3 { margin: 0 0 3px; }
+.ac-wb-current-meta { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 0.78rem; font-weight: 600; }
+.ac-wb-current-line { margin: 2px 0; font-size: 0.8rem; overflow-wrap: anywhere; }
+.ac-wb-current-line .ac-wb-hint { display: inline; }
+.ac-wb-goal-reason { margin: 8px 0; }
+.ac-wb-goal-diff,
+.ac-wb-goal-preflight {
+  border: 1px solid var(--ac-border);
+  border-radius: 10px;
+  padding: 8px 10px;
+  margin: 8px 0;
+  background: var(--ac-surface);
+  min-width: 0;
+}
+.ac-wb-goal-diff > h3,
+.ac-wb-goal-preflight > h3 { margin: 0 0 3px; font-size: 0.84rem; }
+.ac-wb-goal-advanced-body .ac-wb-goal-side,
+.ac-wb-goal-advanced-body .ac-wb-goal-refs { margin: 6px 0; }
+.ac-wb-goal-advanced-body .ac-field { margin: 3px 0; }
+.ac-wb-goal-candidate { border: 1px solid var(--ac-border); border-radius: 8px; padding: 6px 8px; margin-top: 6px; background: var(--ac-surface-2); }
+.ac-wb-goal-candidate h4 { margin: 4px 0 2px; font-size: 0.8rem; }
+.ac-wb-goal-candidate .ac-wb-list { margin: 2px 0 4px; padding-left: 16px; }
+
+/* P4 / Steer / Takeover / Hold compact receipts and unavailable one-liners */
+.ac-receipt-compact {
+  border: 1px solid var(--ac-border);
+  border-radius: 9px;
+  padding: 6px 9px;
+  margin: 6px 0;
+  background: var(--ac-surface-2);
+  min-width: 0;
+}
+.ac-receipt-line { margin: 0; font-size: 0.8rem; overflow-wrap: anywhere; }
+.ac-receipt-details { margin: 4px 0 0; border: 0; background: transparent; }
+.ac-receipt-details > summary.ac-disclosure-summary { min-height: 32px; padding: 2px 0; font-size: 0.76rem; }
+.ac-receipt-details > .ac-disclosure-body { padding: 2px 0 0; }
+.ac-wb-control-actions, .ac-wb-control-retry .ac-wb-actions { flex-wrap: wrap; gap: 6px; }
+.ac-wb-empty.ac-state-unavailable {
+  border: 1px dashed var(--ac-border-strong);
+  border-radius: 9px;
+  padding: 8px 10px;
+  margin: 6px 0;
+  background: var(--ac-surface-2);
+  color: var(--ac-text-muted);
+}
+.ac-wb-takeover-form { border: 1px solid var(--ac-border); border-radius: 10px; padding: 8px 10px; margin: 6px 0; background: var(--ac-surface); }
+.ac-wb-takeover-form .ac-wb-actions { margin: 4px 0; }
+.ac-wb-takeover-progress .ac-wb-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 10px; margin-top: 4px; }
+.ac-wb-takeover-progress .ac-wb-grid > div { min-width: 0; overflow-wrap: anywhere; }
+.ac-hold-block .ac-wb-head { margin-bottom: 2px; }
+.ac-wb-steer-form .ac-field { margin: 6px 0; }
+
+/* Confirm dialog content/diff/takeover summary */
+.ac-confirm-content { margin: 6px 0; }
+.ac-confirm-content:empty,
+.ac-confirm-content[hidden] { display: none; }
+.ac-confirm-content-block { min-width: 0; }
+.ac-confirm-detail { margin: 0 0 6px; font-size: 0.82rem; overflow-wrap: anywhere; }
+.ac-confirm-diff {
+  border: 1px solid var(--ac-border);
+  border-radius: 8px;
+  padding: 6px 8px;
+  margin: 4px 0 6px;
+  background: var(--ac-surface-2);
+  min-width: 0;
+}
+.ac-confirm-subtitle { margin: 0 0 3px; font-size: 0.8rem; }
+.ac-confirm-diff-list { margin: 0; padding-left: 16px; font-size: 0.78rem; }
+.ac-confirm-diff-list li { margin: 2px 0; overflow-wrap: anywhere; }
+#consoleConfirmTakeoverConsequences { margin: 4px 0 0; }
+.ac-confirm-fields .ac-wb-textarea,
+.ac-confirm-fields .ac-wb-select { width: 100%; min-width: 0; }
+
+@media (max-width: 640px) {
+  .ac-context-list .ac-wb-grid,
+  .ac-wb-takeover-progress .ac-wb-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ac-sop-panel-compact,
+  .ac-evidence-panel-compact { padding: 10px; }
+  .ac-wb-goal-current,
+  .ac-goal-composer,
+  .ac-wb-goal-diff,
+  .ac-wb-goal-preflight { padding: 8px; }
+}
+
+/* Stage 6B rail compaction overrides (higher specificity than Stage 2 grid) */
+ol.ac-sop-rail > li.ac-sop-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  padding: 3px 8px;
+  margin: 0;
+  border-style: solid;
+  border-radius: 7px;
+  background: var(--ac-surface);
+}
+ol.ac-sop-rail > li.ac-sop-stage[data-tone] {
+  background: var(--ac-surface);
+  border-style: solid;
+}
+ol.ac-sop-rail > li.ac-sop-stage[data-current="true"] {
+  border-color: var(--ac-accent);
+  background: var(--ac-accent-soft, var(--ac-surface-2));
+  box-shadow: 0 0 0 1px var(--ac-accent) inset;
+}
+ol.ac-sop-rail .ac-sop-stage-head { gap: 3px 8px; padding: 0; }
+ol.ac-sop-rail .ac-sop-stage-title { flex: 1 1 120px; font-size: 0.8rem; line-height: 1.3; }
+.ac-sop-gates-inline > li.ac-sop-gate { padding: 3px 8px; font-size: 0.78rem; gap: 2px 8px; }
+.ac-sop-gates-inline > li.ac-sop-gate .ac-badge { font-size: 10px; padding: 1px 6px; }
+.ac-sop-exit-groups { display: flex; flex-direction: column; gap: 8px; }
+.ac-sop-exit-group-title { margin: 0 0 2px; font-size: 0.78rem; }
+.ac-sop-hero { padding: 6px 10px; margin: 4px 0; gap: 2px; }
+.ac-sop-section { margin-top: 6px; }
+
+/* Stage 6B SOP target tuning: 2-column compact stage rail at desktop, slim disclosures */
+ol.ac-sop-rail {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px 6px;
+}
+ol.ac-sop-rail > li.ac-sop-stage { padding: 2px 8px; }
+ol.ac-sop-rail .ac-sop-stage-title { font-size: 0.78rem; }
+.ac-sop-panel-compact { padding: 8px 12px; }
+.ac-sop-panel-compact .ac-stage2-head { margin-bottom: 2px; }
+.ac-sop-panel-compact .ac-stage2-section { margin-top: 4px; }
+.ac-sop-panel-compact .ac-disclosure { margin: 4px 0 0; }
+.ac-sop-panel-compact .ac-disclosure > summary.ac-disclosure-summary { min-height: 32px; padding: 0.2rem 0.6rem; font-size: 0.78rem; }
+.ac-sop-panel-compact .ac-sop-more > summary.ac-disclosure-summary,
+.ac-sop-panel-compact #consoleSopStageExitsDetails > summary.ac-disclosure-summary { min-height: 30px; }
+.ac-sop-gates-inline > li.ac-sop-gate { padding: 2px 8px; font-size: 0.76rem; gap: 2px 6px; }
+.ac-sop-panel-compact .ac-stage2-subtitle { margin: 0 0 2px; font-size: 0.78rem; }
+.ac-sop-hero { padding: 5px 9px; margin: 3px 0; }
+@media (max-width: 640px) {
+  ol.ac-sop-rail { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Stage 6B mobile target fix: confirm-dialog select/input keep a 44px touch height */
+@media (max-width: 640px) {
+  .ac-confirm-panel .ac-wb-select,
+  .ac-confirm-panel .ac-wb-input,
+  .ac-confirm-fields select {
+    min-height: 44px;
+  }
+}
+
+/* Stage 6B: confirm-dialog select/input use a 44px touch height at all viewports */
+.ac-confirm-panel .ac-wb-select,
+.ac-confirm-panel .ac-wb-input,
+.ac-confirm-fields select {
+  min-height: 44px;
+}

@@ -1,0 +1,82 @@
+{
+  "schemaVersion": "1",
+  "profiles": [
+    {
+      "id": "code",
+      "version": "1",
+      "deliveryType": "code",
+      "defaultOutputPath": null,
+      "outputPattern": null,
+      "allowedWriteScopes": [],
+      "instructionTemplate": {
+        "en": "",
+        "zh": ""
+      },
+      "requiredSections": [],
+      "citationPolicy": {
+        "mode": "none",
+        "materialIdPattern": "material:[0-9a-f]{16}",
+        "instruction": {
+          "en": "",
+          "zh": ""
+        }
+      },
+      "defaultAcceptanceChecks": [],
+      "materialPolicy": {
+        "attachResolvedMaterials": true,
+        "maxMaterials": 8,
+        "promptBudgetChars": 7400,
+        "instructionMaxChars": 8000,
+        "excerptMaxChars": 500,
+        "appendixLimitChars": 7400
+      },
+      "legacySourceRefSuffix": null
+    },
+    {
+      "id": "analysis-doc",
+      "version": "1",
+      "deliveryType": "analysis",
+      "defaultOutputPath": "docs/analysis.md",
+      "outputPattern": "^(?:(?!\\.{1,2}/)[A-Za-z0-9._-]+/)+[A-Za-z0-9._-]+\\.[mM][dD]$",
+      "allowedWriteScopes": [
+        "docs/analysis.md"
+      ],
+      "instructionTemplate": {
+        "en": "This task is technical analysis only. Write the full analysis to Markdown at {path}; do not modify source code, tests, configuration, or any other files. Organize the document with Markdown headings covering at least these sections: {sections}.",
+        "zh": "本次只做技术方案分析。请把完整分析写入 {path} 这个 Markdown 文件；不得修改源码、测试、配置或其他文件。请用 Markdown 标题组织文档，至少覆盖：{sections}。"
+      },
+      "requiredSections": [
+        "结论|Conclusion",
+        "目标|Scope",
+        "设计|Design",
+        "测试|Test",
+        "历史|History",
+        "风险|Risk",
+        "参考|Reference"
+      ],
+      "citationPolicy": {
+        "mode": "required",
+        "materialIdPattern": "material:[0-9a-f]{16}",
+        "instruction": {
+          "en": "Cite every provided reference material ID and do not invent IDs.",
+          "zh": "请引用本次提供的每个 material id，不要编造未提供的 id。"
+        }
+      },
+      "defaultAcceptanceChecks": [
+        "file_exists",
+        "path_scope",
+        "material_citations",
+        "markdown_sections"
+      ],
+      "materialPolicy": {
+        "attachResolvedMaterials": true,
+        "maxMaterials": 8,
+        "promptBudgetChars": 7400,
+        "instructionMaxChars": 8000,
+        "excerptMaxChars": 500,
+        "appendixLimitChars": 7400
+      },
+      "legacySourceRefSuffix": "#analysis-doc-profile"
+    }
+  ]
+}

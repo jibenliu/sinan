@@ -1,0 +1,246 @@
+{
+  "realm": "sinan",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": false,
+  "editUsernameAllowed": false,
+  "verifyEmail": false,
+  "requiredActions": [],
+  "groups": [
+    { "name": "P9" },
+    { "name": "P10" },
+    { "name": "role:approver" },
+    { "name": "role:P9:approver" },
+    { "name": "role:bad role" }
+  ],
+  "clientScopes": [
+    {
+      "name": "email",
+      "description": "Standard email claim",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "true"
+      },
+      "protocolMappers": [
+        {
+          "name": "email",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-property-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "email",
+            "claim.name": "email",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "name": "profile",
+      "description": "Standard profile claims",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "true"
+      },
+      "protocolMappers": [
+        {
+          "name": "username",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-property-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "username",
+            "claim.name": "preferred_username",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        },
+        {
+          "name": "firstName",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-property-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "firstName",
+            "claim.name": "given_name",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        },
+        {
+          "name": "lastName",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-property-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "lastName",
+            "claim.name": "family_name",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "name": "groups",
+      "description": "Project groups claim (test-only mapping: full.path=false -> bare project ids)",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "groups",
+            "full.path": "false",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true",
+            "multivalued": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "defaultDefaultClientScopes": ["email", "profile", "groups"],
+  "defaultOptionalClientScopes": [],
+  "clients": [
+    {
+      "clientId": "sinan-smoke",
+      "name": "AgentConsistency Keycloak smoke edge (test-only)",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "__CLIENT_SECRET__",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": ["__PUBLIC_URL__/oauth2/callback"],
+      "webOrigins": ["__PUBLIC_URL__"],
+      "rootUrl": "__PUBLIC_URL__",
+      "baseUrl": "",
+      "defaultClientScopes": ["email", "profile", "groups"],
+      "optionalClientScopes": []
+    }
+  ],
+  "users": [
+    {
+      "id": "alice@smoke.test",
+      "username": "alice",
+      "enabled": true,
+      "email": "alice@smoke.test",
+      "emailVerified": true,
+      "firstName": "Alice",
+      "lastName": "Smoke",
+      "groups": ["/P9"],
+      "requiredActions": [],
+      "credentials": [
+        { "type": "password", "value": "__ALICE_PASSWORD__", "temporary": false }
+      ]
+    },
+    {
+      "id": "bob@smoke.test",
+      "username": "bob",
+      "enabled": true,
+      "email": "bob@smoke.test",
+      "emailVerified": true,
+      "firstName": "Bob",
+      "lastName": "Smoke",
+      "groups": [],
+      "requiredActions": [],
+      "credentials": [
+        { "type": "password", "value": "__BOB_PASSWORD__", "temporary": false }
+      ]
+    },
+    {
+      "id": "dave@smoke.test",
+      "username": "dave",
+      "enabled": true,
+      "email": "dave@smoke.test",
+      "emailVerified": true,
+      "firstName": "Dave",
+      "lastName": "Smoke",
+      "groups": ["/P10"],
+      "requiredActions": [],
+      "credentials": [
+        { "type": "password", "value": "__DAVE_PASSWORD__", "temporary": false }
+      ]
+    },
+    {
+      "id": "carol@smoke.test",
+      "username": "carol",
+      "enabled": true,
+      "email": "carol@smoke.test",
+      "emailVerified": true,
+      "firstName": "Carol",
+      "lastName": "Smoke",
+      "groups": ["/P9", "/role:P9:approver"],
+      "requiredActions": [],
+      "credentials": [
+        { "type": "password", "value": "__CAROL_PASSWORD__", "temporary": false }
+      ]
+    },
+    {
+      "id": "grace@smoke.test",
+      "username": "grace",
+      "enabled": true,
+      "email": "grace@smoke.test",
+      "emailVerified": true,
+      "firstName": "Grace",
+      "lastName": "Smoke",
+      "groups": ["/P9", "/role:approver"],
+      "requiredActions": [],
+      "credentials": [
+        { "type": "password", "value": "__GRACE_PASSWORD__", "temporary": false }
+      ]
+    },
+    {
+      "id": "frank@smoke.test",
+      "username": "frank",
+      "enabled": true,
+      "email": "frank@smoke.test",
+      "emailVerified": true,
+      "firstName": "Frank",
+      "lastName": "Smoke",
+      "groups": ["/role:P9:approver"],
+      "requiredActions": [],
+      "credentials": [
+        { "type": "password", "value": "__FRANK_PASSWORD__", "temporary": false }
+      ]
+    },
+    {
+      "id": "badrole@smoke.test",
+      "username": "badrole",
+      "enabled": true,
+      "email": "badrole@smoke.test",
+      "emailVerified": true,
+      "firstName": "Badrole",
+      "lastName": "Smoke",
+      "groups": ["/P9", "/role:bad role"],
+      "requiredActions": [],
+      "credentials": [
+        { "type": "password", "value": "__BADROLE_PASSWORD__", "temporary": false }
+      ]
+    }
+  ]
+}

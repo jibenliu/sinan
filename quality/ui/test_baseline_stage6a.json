@@ -1,0 +1,76 @@
+{
+  "schemaVersion": "1",
+  "task": "task-157 (Stage 6A)",
+  "web": {
+    "digest": "88b03b6ad439f97c1d3eed90c84c308d7f71e1a883f08ddb3bbf75310543a7f2",
+    "files": 41,
+    "bytes": 3977988,
+    "frozenAt": "2026-12-25 10:13:23",
+    "lastEdit": "2026-12-25 10:13:21",
+    "baselineAuditWebDigest": "d2438140a149363f1b318355e8862f91ea1144a7bc74bd0a5a0281af047e1f60"
+  },
+  "baselineAudit": {
+    "webDigest": "d2438140a149363f1b318355e8862f91ea1144a7bc74bd0a5a0281af047e1f60",
+    "evidence": "docs/planning/AgentConsistency-1.0/evidence/ui/simplify/audit.json"
+  },
+  "stage6a": {
+    "checks": 21,
+    "checksList": [
+      "S6A-F01",
+      "S6A-T01",
+      "S6A-T02",
+      "S6A-T03",
+      "S6A-T04",
+      "S6A-O01",
+      "S6A-O02",
+      "S6A-H01",
+      "S6A-A01",
+      "S6A-A02",
+      "S6A-A03",
+      "S6A-A04",
+      "S6A-A05",
+      "S6A-A06",
+      "S6A-A07",
+      "S6A-C01",
+      "S6A-B01",
+      "S6A-B02",
+      "S6A-L01",
+      "S6A-X01",
+      "S6A-W01"
+    ],
+    "captures": 42,
+    "metrics": {
+      "a1DefaultHeightPx": 1134,
+      "holdingDefaultHeightPx": 1128,
+      "a1DefaultControls": 20,
+      "holdingDefaultControls": 20,
+      "a1BaselineHeightPx": 13564,
+      "holdingBaselineHeightPx": 12138
+    },
+    "regressions": {
+      "stage1": 38,
+      "stage2": 18,
+      "stage3a": 20,
+      "stage3b": 15,
+      "stage4": 15,
+      "stage5": 15,
+      "rename": 10
+    },
+    "captureScreens": 17,
+    "headerPass": {
+      "digest": "88b03b6ad439f97c1d3eed90c84c308d7f71e1a883f08ddb3bbf75310543a7f2",
+      "heightsPx": {
+        "1440": "160",
+        "1024": "160",
+        "390zh": "246",
+        "320": "331"
+      },
+      "overviewTitleSrOnly": true,
+      "overviewCompatHidden": true,
+      "handoffNoneHidden": true,
+      "confirmSubtitle": "approval-28 \u00b7 Correction required",
+      "guards": "S6A-H01",
+      "backButton320": "44x44 (icon-only, aria-label)"
+    }
+  }
+}

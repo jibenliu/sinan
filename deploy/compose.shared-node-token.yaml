@@ -1,0 +1,25 @@
+# LEGACY / migration override: shared node protocol token mode.
+#
+# The default deploy stack uses per-node tokens: the coordinator loads the
+# JSON map from the `node_tokens` secret (AC_NODE_TOKENS_FILE) and node-runner
+# loads its own token from `node_token` into AC_NODE_TOKEN. Per-node mode has
+# no shared-token fallback: a token not mapped to the requesting node is
+# rejected (403 NODE_FORBIDDEN), even if AC_NODE_TOKEN is also set.
+#
+# Use this override only for migration/rollback to the legacy shared-token
+# behavior (coordinator and all nodes share `secrets/node-token`):
+#
+#   docker compose --env-file deploy/.env -f deploy/compose.yaml \
+#     -f deploy/compose.shared-node-token.yaml up -d
+#
+# In shared mode the coordinator mounts `node_token` and loads it into
+# AC_NODE_TOKEN; the per-node map secret is still mounted by compose.yaml but
+# ignored (AC_NODE_AUTH_MODE=shared). Node-runner keeps using `node_token`.
+# See deploy/README.md "Node protocol authentication" for migration steps and
+# rotation. Do not mix shared and per-node nodes in one coordinator.
+services:
+  coordinator:
+    environment:
+      AC_NODE_AUTH_MODE: shared
+    secrets:
+      - node_token

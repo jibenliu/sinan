@@ -1,0 +1,90 @@
+{
+  "fixture": "F7/F8 timeline",
+  "source": "examples/t42-target/README.md",
+  "note": "The timeline is two ordered tracks. Missing time must remain unknown; audit rev and event n are not comparable.",
+  "tasks": {
+    "F7": {
+      "events": [
+        {
+          "n": 1,
+          "kind": "user",
+          "summary": "目标"
+        },
+        {
+          "n": 4,
+          "kind": "tool",
+          "summary": "读取"
+        },
+        {
+          "n": 6,
+          "kind": "result",
+          "callRef": 4,
+          "summary": "返回"
+        },
+        {
+          "n": 9,
+          "kind": "tool",
+          "summary": "测试"
+        },
+        {
+          "n": 11,
+          "kind": "result",
+          "callRef": 9,
+          "summary": "失败"
+        },
+        {
+          "n": 14,
+          "kind": "assistant",
+          "summary": "结束"
+        }
+      ],
+      "audit": [
+        {
+          "rev": 2,
+          "action": "pause"
+        },
+        {
+          "rev": 3,
+          "action": "resume"
+        },
+        {
+          "rev": 6,
+          "action": "approve"
+        }
+      ]
+    },
+    "F8": {
+      "events": [
+        {
+          "n": 4,
+          "kind": "tool",
+          "summary": "另一任务的读取"
+        }
+      ],
+      "audit": []
+    }
+  },
+  "expected": {
+    "task": "F7",
+    "executionOrder": [
+      1,
+      4,
+      6,
+      9,
+      11,
+      14
+    ],
+    "auditOrder": [
+      2,
+      3,
+      6
+    ],
+    "failed": [
+      11
+    ],
+    "mustNotInclude": {
+      "task": "F8",
+      "n": 4
+    }
+  }
+}

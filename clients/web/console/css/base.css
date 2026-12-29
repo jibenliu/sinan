@@ -1,0 +1,165 @@
+/*
+ * Sinan Console design system (formerly AgentConsistency; Stage 1A).
+ * Quiet engineering surfaces with light/dark tokens; no gradients or imagery.
+ * Scoped under .ac-console / #consoleRoot so legacy styles stay untouched.
+ */
+
+:root {
+  --ac-bg: #f4f5f7;
+  --ac-surface: #ffffff;
+  --ac-surface-2: #f8f9fb;
+  --ac-surface-3: #eef1f5;
+  --ac-border: #d5dae2;
+  --ac-border-strong: #b5bdc9;
+  --ac-text: #17202b;
+  --ac-text-muted: #556272;
+  --ac-text-faint: #6b7787;
+  --ac-accent: #1f5fbf;
+  --ac-accent-strong: #164a99;
+  --ac-accent-soft: #e7effb;
+  --ac-on-accent: #ffffff;
+  --ac-focus: #1f5fbf;
+  --ac-state-waiting: #6b3fc4;
+  --ac-state-waiting-bg: #f0eafb;
+  --ac-state-running: #1d5fc4;
+  --ac-state-running-bg: #e6effc;
+  --ac-state-done: #176a43;
+  --ac-state-done-bg: #e4f4eb;
+  --ac-state-blocked: #b3261e;
+  --ac-state-blocked-bg: #fbe9e7;
+  --ac-state-warning: #8a5a00;
+  --ac-state-warning-bg: #fdf2d9;
+  --ac-state-idle: #586273;
+  --ac-state-idle-bg: #eceff3;
+  --ac-shadow-sm: 0 1px 2px rgba(17, 24, 39, 0.06);
+  --ac-shadow-md: 0 4px 14px rgba(17, 24, 39, 0.08);
+  --ac-radius-sm: 6px;
+  --ac-radius: 10px;
+  --ac-radius-lg: 14px;
+  --ac-sidebar-width: 248px;
+  --ac-topbar-height: 64px;
+  --ac-touch: 44px;
+  --ac-offline-height: 0px;
+  --ac-font: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans SC",
+    "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Roboto, Helvetica,
+    Arial, sans-serif;
+  --ac-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono",
+    monospace;
+}
+
+html[data-theme="dark"] {
+  --ac-bg: #0f141b;
+  --ac-surface: #161d26;
+  --ac-surface-2: #1b2430;
+  --ac-surface-3: #222d3b;
+  --ac-border: #2d3948;
+  --ac-border-strong: #435267;
+  --ac-text: #e7edf5;
+  --ac-text-muted: #a7b4c4;
+  --ac-text-faint: #8896a8;
+  --ac-accent: #78a9f2;
+  --ac-accent-strong: #a3c4f7;
+  --ac-accent-soft: #1d2c44;
+  --ac-on-accent: #0d1622;
+  --ac-focus: #9dc0fa;
+  --ac-state-waiting: #c6a9f7;
+  --ac-state-waiting-bg: #2a2142;
+  --ac-state-running: #8cb8f8;
+  --ac-state-running-bg: #1b2d49;
+  --ac-state-done: #7dd3a6;
+  --ac-state-done-bg: #17352a;
+  --ac-state-blocked: #ff9a90;
+  --ac-state-blocked-bg: #3c1d1b;
+  --ac-state-warning: #f0c36d;
+  --ac-state-warning-bg: #3a2d12;
+  --ac-state-idle: #9aa8b8;
+  --ac-state-idle-bg: #26303d;
+  --ac-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --ac-shadow-md: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+body.console-active {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--ac-bg);
+  color: var(--ac-text);
+  font-family: var(--ac-font);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+body.console-active *,
+body.console-active *::before,
+body.console-active *::after {
+  box-sizing: border-box;
+}
+
+:where(#consoleRoot) a {
+  color: var(--ac-accent);
+  text-underline-offset: 2px;
+}
+
+body.console-active :focus-visible {
+  outline: 3px solid var(--ac-focus);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+:where(#consoleRoot) :where(button, input, select, textarea) {
+  font: inherit;
+  color: inherit;
+}
+
+:where(#consoleRoot) button {
+  cursor: pointer;
+}
+
+:where(#consoleRoot) button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+#consoleRoot label {
+  flex-direction: row;
+  align-items: center;
+  margin-bottom: 0;
+  color: inherit;
+  font-size: inherit;
+}
+
+body.console-active .ac-sr-only {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+body.console-active .ac-skip-link {
+  position: absolute;
+  left: 12px;
+  top: -60px;
+  z-index: 1000;
+  padding: 10px 14px;
+  background: var(--ac-accent);
+  color: var(--ac-on-accent);
+  border-radius: var(--ac-radius-sm);
+  text-decoration: none;
+  min-height: var(--ac-touch);
+  display: inline-flex;
+  align-items: center;
+}
+
+body.console-active .ac-skip-link:focus {
+  top: 12px;
+}

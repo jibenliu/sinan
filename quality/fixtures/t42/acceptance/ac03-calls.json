@@ -1,0 +1,45 @@
+{
+  "acceptanceId": "AC03",
+  "title": "Call and result association",
+  "description": "Consumes the target's evidence/t42-observation.json. Tool calls and results are paired by reference; orphan results are not attached and missing results remain pending.",
+  "assertions": [
+    {
+      "assertionId": "AC03",
+      "kind": "json_equals",
+      "path": "evidence/t42-observation.json",
+      "parameters": {
+        "pointer": "/expected/callAssociations"
+      },
+      "expected": [
+        {
+          "callRef": 4,
+          "resultRef": 6,
+          "status": "returned"
+        },
+        {
+          "callRef": 9,
+          "resultRef": 11,
+          "status": "failed"
+        }
+      ]
+    },
+    {
+      "assertionId": "AC03-ORPHAN-RESULTS",
+      "kind": "json_equals",
+      "path": "evidence/t42-observation.json",
+      "parameters": {
+        "pointer": "/expected/orphanResultCount"
+      },
+      "expected": 0
+    },
+    {
+      "assertionId": "AC03-PENDING-CALLS",
+      "kind": "json_equals",
+      "path": "evidence/t42-observation.json",
+      "parameters": {
+        "pointer": "/expected/pendingCallCount"
+      },
+      "expected": 0
+    }
+  ]
+}
