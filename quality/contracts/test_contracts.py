@@ -266,6 +266,7 @@ class ContractTests(unittest.TestCase):
             "D4_submitReceipt",
             "D5_reportDevelopmentSession",
             "D6_reportOutputReceipt",
+            "D7_reportOutputApply",
             "E1_ingestEvents",
             "E2_submitBundle",
             "E3_storeContextManifest",
@@ -353,6 +354,7 @@ class ContractTests(unittest.TestCase):
             "CANCEL_RUN",
             "REQUEST_REPLAN",
             "STEER_RUN",
+            "RETRY_OUTPUT_APPLY",
             "UNKNOWN",
             "UNSUPPORTED",
         ):
@@ -365,7 +367,7 @@ class ContractTests(unittest.TestCase):
         )
         self.assertEqual(
             schema["properties"]["kind"]["enum"],
-            ["REQUEST_STOP", "CANCEL_RUN", "REQUEST_REPLAN", "STEER_RUN"],
+            ["REQUEST_STOP", "CANCEL_RUN", "REQUEST_REPLAN", "STEER_RUN", "RETRY_OUTPUT_APPLY"],
         )
         self.assertFalse(schema["additionalProperties"])
         accepted = spec["components"]["schemas"]["TaskCommandAccepted"]

@@ -13,7 +13,12 @@ from node.test_runs import MAX_CASES, parse_test_runner_config, fingerprint_test
 
 from .code_draft import CodeDraft
 from .errors import HostError
-from .profile_draft import ProfileDraft, stale_draft
+from .profile_draft import (
+    ANALYSIS_SYMLINK_POLICY,
+    ANALYSIS_WORKSPACE_EXCLUDES,
+    ProfileDraft,
+    stale_draft,
+)
 
 
 def code_digest(draft: ProfileDraft) -> str:
@@ -37,7 +42,14 @@ class PinnedModule:
 
 def _modules(draft: ProfileDraft) -> tuple[PinnedModule, ...]:
     suites = parse_test_runner_config(draft.runner)
-    scope, preserve, *protected = draft.pack["assertions"]
+    assertions = [
+        item for item in draft.pack["assertions"]
+        if item.get("assertionId") == "CODEUNIT"
+        or str(item.get("assertionId", "")).startswith("CODEUNIT-")
+    ]
+    if len(assertions) != 3:
+        raise ValueError("unexpected code starter assertions")
+    scope, preserve, guard = assertions
     [source] = scope["expected"]
     cases = preserve["expected"]
     main = suites[preserve["parameters"]["suite"]]
@@ -49,13 +61,8 @@ def _modules(draft: ProfileDraft) -> tuple[PinnedModule, ...]:
             or any(not isinstance(case, str) or not case for case in cases) or len(set(cases)) != len(cases)
             or len(suites) != 1 + len(main.joint_suites)):
         raise ValueError("not a pinned code starter")
-    if protected:
-        [guard] = protected
-        if guard["kind"] != "no_path_changes" or guard["expected"] != [tests]:
-            raise ValueError("unexpected test boundary")
-    elif (source, tests) != ("src/", "tests/"):
-        # The original two-assertion template supported only the project root.
-        raise ValueError("unrecognized legacy starter")
+    if guard["kind"] != "no_path_changes" or guard["expected"] != [tests]:
+        raise ValueError("unexpected test boundary")
     modules = [PinnedModule(main.name, source, tests, main.cwd, frozenset(cases), main.pinned_test_source_digest)]
     for item in main.joint_suites:
         peer = suites[item.suite]
@@ -116,33 +123,78 @@ class ActiveCode:
 
 
 def active_code(data_dir: Path, record: dict[str, Any]) -> ActiveCode | None:
-    """Explicit profiles are ineligible. Older Hosts used the same private
-    generated layout without storing its digest in the registry."""
+    """Only Host-generated private profiles under the Host data directory are
+    eligible. Code profiles must match their recorded digest; analysis and
+    general-workspace profiles must match their exact templates."""
     path = Path(record["profilePath"])
     directory = path.parent
-    if (record.get("hostCodeDigest", "") is None
-            or path.name != "project.json" or directory.parent != data_dir
+    if (path.name != "project.json" or directory.parent != data_dir
             or not directory.name.startswith("profile-")):
         return None
     try:
         if not stat.S_ISDIR(directory.lstat().st_mode):
             return None
-        files = []
-        for name in ("project.json", "checks.json", "runner.json"):
+        profiles: list[Any] = []
+        for name in ("project.json", "checks.json"):
             file = directory / name
             info = file.lstat()
             if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > 8 * 1024 * 1024:
                 return None
-            files.append(json.loads(file.read_text(encoding="utf-8")))
-        draft = ProfileDraft("", *files)
-        if draft.profile != {
+            profiles.append(json.loads(file.read_text(encoding="utf-8")))
+        runner_path = directory / "runner.json"
+        if not runner_path.exists():
+            draft = ProfileDraft("", *profiles, runner=None)
+            starter_profile = {
+                "schemaVersion": "1",
+                "source": record["sourcePath"],
+                "workspace": {
+                    "defaultMode": "isolated_copy",
+                    "allowedModes": ["isolated_copy"],
+                    "exclude": list(ANALYSIS_WORKSPACE_EXCLUDES),
+                    "symlinkPolicy": ANALYSIS_SYMLINK_POLICY,
+                },
+                "outputPolicy": {"applyToSource": True},
+                "assertionPacks": ["checks.json"],
+            }
+            if draft.profile != starter_profile:
+                return None
+            acceptance_id = draft.pack.get("acceptanceId")
+            assertions = draft.pack.get("assertions")
+            if not isinstance(assertions, list) or not assertions:
+                return None
+            assertion_ids = [
+                str(item.get("assertionId", ""))
+                for item in assertions if isinstance(item, dict)
+            ]
+            if acceptance_id == "ANALYSISDOC":
+                valid_pack = all(item.startswith("ANALYSISDOC") for item in assertion_ids)
+            elif acceptance_id == "AGENTWORK":
+                valid_pack = all(
+                    item == "AGENTWORK" or item.startswith("ANALYSISDOC")
+                    for item in assertion_ids
+                ) and "AGENTWORK" in assertion_ids
+            else:
+                valid_pack = False
+            if not valid_pack or len(assertion_ids) != len(assertions):
+                return None
+            digest = code_digest(draft)
+            if record.get("hostCodeDigest") is not None:
+                return None
+            binding = (record["projectId"], record["workerNodeId"], str(path), digest)
+            return ActiveCode(binding, ())
+        info = runner_path.lstat()
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > 8 * 1024 * 1024:
+            return None
+        draft = ProfileDraft("", *profiles, json.loads(runner_path.read_text(encoding="utf-8")))
+        base_profile = {
             "schemaVersion": "1", "source": record["sourcePath"],
             "workspace": {"defaultMode": "isolated_copy", "allowedModes": ["isolated_copy"]},
             "assertionPacks": ["checks.json"], "testRunnerConfig": "runner.json",
-        }:
+        }
+        if draft.profile != {**base_profile, "outputPolicy": {"applyToSource": True}}:
             return None
         digest = code_digest(draft)
-        if record.get("hostCodeDigest", digest) != digest:
+        if record.get("hostCodeDigest") != digest:
             return None
         binding = (record["projectId"], record["workerNodeId"], str(path), digest)
         return ActiveCode(binding, _modules(draft))

@@ -157,6 +157,45 @@ class HostRequestHandler(BaseHTTPRequestHandler):
                 self._send(201 if result.get("created") else 200, result)
                 return
             if (
+                method == "POST"
+                and len(parts) == 4
+                and parts[:2] == ["v1", "projects"]
+                and parts[3] == "output"
+            ):
+                self._send(
+                    200,
+                    self.manager.update_project_output(
+                        parts[2], self._json_body()
+                    ),
+                )
+                return
+            if (
+                method == "POST"
+                and len(parts) == 4
+                and parts[:2] == ["v1", "projects"]
+                and parts[3] == "test-setup"
+            ):
+                self._send(
+                    200,
+                    self.manager.update_project_test_setup(
+                        parts[2], self._json_body()
+                    ),
+                )
+                return
+            if (
+                method == "POST"
+                and len(parts) == 4
+                and parts[:2] == ["v1", "projects"]
+                and parts[3] == "reset-profile"
+            ):
+                self._send(
+                    200,
+                    self.manager.reset_project_profile(
+                        parts[2], self._json_body()
+                    ),
+                )
+                return
+            if (
                 method in {"GET", "DELETE"}
                 and len(parts) == 3
                 and parts[:2] == ["v1", "projects"]

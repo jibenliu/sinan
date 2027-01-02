@@ -8,14 +8,16 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import shutil
 import stat
 import subprocess
 import sys
 import tempfile
+from functools import lru_cache
 from pathlib import Path
 
 _SANDBOX = "/usr/bin/sandbox-exec"
-_NODE = ("/opt/homebrew/bin/node", "/usr/local/bin/node", "/usr/bin/node")
+_NODE_ENV = "AC_NODE_EXECUTABLE"
 _LAUNCHER = Path(__file__).resolve()
 _NODE_ADAPTER = _LAUNCHER.with_suffix(".mjs")
 _TOPICS = _LAUNCHER.parent / "core" / "domain" / "requirement_topics.py"
@@ -28,6 +30,20 @@ def _executable(path: Path) -> bool:
     return path.is_file() and os.access(path, os.X_OK)
 
 
+def _node_executable() -> Path | None:
+    raw = os.environ.get(_NODE_ENV, "").strip()
+    if raw:
+        candidate = Path(raw).expanduser()
+        if not candidate.is_absolute() or not _executable(candidate):
+            return None
+        return candidate.resolve()
+    found = shutil.which("node")
+    if not found:
+        return None
+    candidate = Path(found)
+    return candidate.resolve() if _executable(candidate) else None
+
+
 def _runtime(engine: str) -> Path:
     if sys.platform != "darwin" or not _executable(Path(_SANDBOX)):
         raise ValueError("starter tests require macOS sandbox-exec")
@@ -36,9 +52,9 @@ def _runtime(engine: str) -> Path:
         app = Path(sys.base_prefix) / "Resources/Python.app/Contents/MacOS/Python"
         return (app if _executable(app) else Path(sys.executable)).resolve()
     if engine == "node-test" and _NODE_ADAPTER.is_file():
-        for path in map(Path, _NODE):
-            if _executable(path):
-                return path.resolve()
+        node = _node_executable()
+        if node is not None:
+            return node
     raise ValueError("unsupported or unavailable starter test engine")
 
 
@@ -104,8 +120,9 @@ def starter_command(engine: str) -> list[str]:
 
 
 # The child gets a read-only snapshot, its adapter and its runtime. No network,
-# fork, process signals, writes or general access to the host. Homebrew links
-# libraries through opt/ symlinks. Only those links and dylibs are needed.
+# fork, process signals, writes or general access to the host. Runtime
+# libraries are discovered from the actual interpreter binaries so custom
+# installations work without naming their package-manager layout here.
 _PROFILE = r"""
 (version 1)
 (deny default)
@@ -118,9 +135,7 @@ _PROFILE = r"""
 (allow file-read* file-write* (literal "/dev/null"))
 (allow file-read* file-map-executable
     (literal (param "EXE")) (subpath "/System/Library") (subpath "/usr/lib")
-    (subpath "/usr/share/icu")
-    (regex #"^/(opt/homebrew|usr/local)/(Cellar|opt)/.*[.]dylib$"))
-(allow file-read-metadata (regex #"^/(opt/homebrew|usr/local)/opt/[^/]+$"))
+    (subpath "/usr/share/icu"))
 (allow sysctl-read (sysctl-name-regex #"^(hw[.]|kern[.](hostname|ostype|osrelease|version|osversion|osproductversion)$)"))
 """
 _PYTHON_LIBS = """
@@ -129,15 +144,164 @@ _PYTHON_LIBS = """
 """
 
 
+@lru_cache(maxsize=16)
+def _runtime_libraries(
+    executable: Path, library_root: Path | None,
+) -> tuple[Path, ...]:
+    """Read the Mach-O load commands of the runtime and its extensions.
+
+    This avoids naming package managers or installation prefixes in the
+    sandbox: only the actual shared libraries needed by the runtime are added
+    as literal exceptions.
+    """
+    system_otool = Path("/usr/bin/otool")
+    otool = (
+        str(system_otool) if system_otool.is_file()
+        else shutil.which("otool")
+    )
+    if otool is None:
+        return ()
+    binaries: list[Path] = [executable]
+    if library_root is not None and library_root.is_dir():
+        site = (library_root / "site-packages").resolve()
+        for path in sorted(library_root.rglob("*.so")):
+            if path.is_symlink() or not path.is_file():
+                continue
+            if path.resolve().is_relative_to(site):
+                continue
+            binaries.append(path)
+    libraries: set[Path] = set()
+    seen: set[Path] = set()
+    rpaths: dict[Path, tuple[Path, ...]] = {}
+    system_roots = (
+        Path("/System/Library"),
+        Path("/usr/lib"),
+        Path("/usr/share/icu"),
+    )
+
+    def expand_loader(value: str, binary: Path) -> Path:
+        if value == "@loader_path":
+            return binary.parent
+        if value == "@executable_path":
+            return executable.parent
+        if value.startswith("@loader_path/"):
+            return binary.parent / value.removeprefix("@loader_path/")
+        if value.startswith("@executable_path/"):
+            return executable.parent / value.removeprefix("@executable_path/")
+        return Path(value)
+
+    def binary_rpaths(binary: Path) -> tuple[Path, ...]:
+        if binary in rpaths:
+            return rpaths[binary]
+        found: list[Path] = []
+        try:
+            result = subprocess.run(
+                [otool, "-l", str(binary)],
+                capture_output=True,
+                text=True,
+                timeout=10,
+                check=False,
+            )
+        except (OSError, subprocess.SubprocessError):
+            result = None
+        if result is not None and result.returncode == 0:
+            inside = False
+            for line in result.stdout.splitlines():
+                stripped = line.strip()
+                if stripped == "cmd LC_RPATH":
+                    inside = True
+                    continue
+                if inside and stripped.startswith("path "):
+                    raw = stripped[5:].rsplit(" (offset", 1)[0]
+                    found.append(expand_loader(raw, binary))
+                    inside = False
+        rpaths[binary] = tuple(found)
+        return rpaths[binary]
+
+    def path_variants(raw_path: Path) -> tuple[Path, Path | None]:
+        """Every symlink spelling the loader may resolve, plus the final file."""
+        variants: set[Path] = {raw_path}
+        current = raw_path
+        resolved: Path | None = None
+        for _ in range(16):
+            try:
+                current = current.parent.resolve(strict=True) / current.name
+            except OSError:
+                break
+            variants.add(current)
+            if not current.is_symlink():
+                break
+            try:
+                target = os.readlink(current)
+            except OSError:
+                break
+            current = Path(target) if Path(target).is_absolute() else current.parent / target
+        try:
+            resolved = current.resolve(strict=True)
+        except OSError:
+            resolved = None
+        if resolved is not None:
+            variants.add(resolved)
+        return tuple(sorted(variants)), resolved
+
+    pending = list(binaries)
+    while pending:
+        binary = pending.pop()
+        if binary in seen:
+            continue
+        seen.add(binary)
+        try:
+            result = subprocess.run(
+                [otool, "-L", str(binary)],
+                capture_output=True,
+                text=True,
+                timeout=10,
+                check=False,
+            )
+        except (OSError, subprocess.SubprocessError):
+            continue
+        if result.returncode != 0:
+            continue
+        for line in result.stdout.splitlines()[1:]:
+            raw = line.strip().split(" (", 1)[0]
+            if raw.startswith("@rpath/"):
+                rest = raw.removeprefix("@rpath/")
+                candidates = [
+                    base / rest for base in binary_rpaths(binary)
+                ]
+            elif raw.startswith("@loader_path") or raw.startswith("@executable_path"):
+                candidates = [expand_loader(raw, binary)]
+            elif raw.startswith("@"):
+                continue
+            else:
+                candidates = [Path(raw)]
+            for raw_path in candidates:
+                if not raw_path.is_absolute():
+                    continue
+                variants, resolved = path_variants(raw_path)
+                if resolved is None:
+                    continue
+                if not resolved.is_file():
+                    continue
+                libraries.update(variants)
+                if not any(resolved.is_relative_to(root) for root in system_roots):
+                    pending.append(resolved)
+    return tuple(sorted(libraries))
+
+
 def _sandbox(engine: str, work: Path) -> list[str]:
     exe = _runtime(engine)
     adapter = _NODE_ADAPTER if engine == "node-test" else _LAUNCHER
     params = {"WORK": work, "EXE": exe, "ADAPTER": adapter}
     profile = _PROFILE
+    library_root: Path | None = None
+    site_root: Path | None = None
     if engine in {"unittest", "pytest"}:
         lib = Path(os.__file__).resolve().parent
+        site_root = lib / "site-packages"
+        library_root = lib
         params.update(
-            LIB=lib, SITE=lib / "site-packages",
+            LIB=lib, SITE=site_root,
             FRAMEWORK=Path(sys.base_prefix).resolve() / "Python",
         )
         profile += _PYTHON_LIBS
@@ -157,6 +321,16 @@ def _sandbox(engine: str, work: Path) -> list[str]:
         args = [*_ISOLATED, "-c", f"import runpy,sys;runpy.run_path(sys.argv[1])['_{engine}']()"]
     else:
         args = ["--no-warnings", "--no-addons"]
+    runtime_parents: set[Path] = set()
+    for path in _runtime_libraries(exe, library_root):
+        if site_root is not None and path.is_relative_to(site_root):
+            continue
+        escaped = str(path).replace("\\", "\\\\").replace('"', '\\"')
+        profile += f'(allow file-read* file-map-executable (literal "{escaped}"))\n'
+        runtime_parents.update(path.parents)
+    for path in sorted(runtime_parents):
+        escaped = str(path).replace("\\", "\\\\").replace('"', '\\"')
+        profile += f'(allow file-read-metadata (literal "{escaped}"))\n'
     # The outer runner seals this allowlist. Never expose adjacent projects,
     # other modules' tests or secrets via a parent directory grant.
     reads = json.loads(os.environ.get("SINAN_READ_SOURCES", "[]"))

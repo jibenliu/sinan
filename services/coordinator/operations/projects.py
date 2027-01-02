@@ -64,6 +64,7 @@ _PROFILE_SUMMARY_FIELDS = frozenset(
         "hasWorktreeRoot",
         "hasOutputDir",
         "outputSessionIndex",
+        "applyToSource",
         "assertionPackCount",
         "hasAssertionMapping",
         "hasTestRunnerConfig",

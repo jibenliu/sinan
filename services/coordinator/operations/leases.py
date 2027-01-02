@@ -9,7 +9,12 @@ from node.core.domain.model import TaskPhase, TaskStateError, TaskStateMachine
 
 from ..queries.lookups import _load_plan_row
 from ..queries.projects import active_project_binding
-from ..service.rules import CONTROL_COMMAND_KINDS, EXPORT_WORKSPACE_KIND, LEASE_SECONDS
+from ..service.rules import (
+    CONTROL_COMMAND_KINDS,
+    EXPORT_WORKSPACE_KIND,
+    LEASE_SECONDS,
+    RETRY_OUTPUT_APPLY_KIND,
+)
 from ..service.types import (
     ClaimResult,
     Clock,
@@ -25,9 +30,9 @@ from .sessions import verify_version_claim
 
 
 def _existing_claim(conn: Connection, command: Any, *, clock: Clock) -> ClaimResult:
-    if command["kind"] == EXPORT_WORKSPACE_KIND:
+    if command["kind"] in {EXPORT_WORKSPACE_KIND, RETRY_OUTPUT_APPLY_KIND}:
         if command["run_id"] is None or command["epoch"] is None:
-            raise Conflict("COMMAND_STATE", "export command has no run")
+            raise Conflict("COMMAND_STATE", "lease-less command has no run")
         claimed_at = command["claimed_at"]
         expires_at = (
             _parse_time(claimed_at)
@@ -131,6 +136,58 @@ def _claim_export_workspace(
         )
     # EXPORT_WORKSPACE is claimed without a lease: the old run is already
     # CLOSED and its lease was removed by the takeover transaction.
+    return ClaimResult(
+        task_id=command["task_id"],
+        command_id=command["command_id"],
+        run_id=command["run_id"],
+        epoch=command["epoch"],
+        holder=node_id,
+        expires_at=now,
+        lease_less=True,
+    )
+
+
+def _claim_retry_output(
+    conn: Connection,
+    command: Any,
+    *,
+    clock: Clock,
+    node_id: str,
+    expected_epoch: int | None,
+) -> ClaimResult:
+    """Claim a DONE-task source-apply retry without reviving the old lease."""
+    if command["run_id"] is None or command["epoch"] is None:
+        raise Conflict("COMMAND_STATE", "retry command has no run")
+    if expected_epoch is not None and expected_epoch != command["epoch"]:
+        raise Conflict("EPOCH_STALE", "epoch does not match", status=412)
+    task_row = conn.execute(
+        "SELECT phase, current_run_id FROM tasks WHERE task_id = ?",
+        (command["task_id"],),
+    ).fetchone()
+    if (
+        task_row is None
+        or task_row["phase"] != "DONE"
+        or task_row["current_run_id"] != command["run_id"]
+    ):
+        raise Conflict(
+            "COMMAND_STATE",
+            "output apply retry no longer matches the accepted task run",
+        )
+    now = clock.now()
+    now_text = _iso(now)
+    cursor = conn.execute(
+        """
+        UPDATE commands
+        SET status = 'ACCEPTED', claimed_by = ?, claimed_at = ?, updated_at = ?
+        WHERE command_id = ? AND status IN ('PENDING', 'DELIVERED')
+        """,
+        (node_id, now_text, now_text, command["command_id"]),
+    )
+    if cursor.rowcount != 1:
+        raise Conflict(
+            "COMMAND_STATE",
+            "output apply retry is no longer claimable",
+        )
     return ClaimResult(
         task_id=command["task_id"],
         command_id=command["command_id"],
@@ -285,6 +342,14 @@ def claim_command(
 
     if command["kind"] == EXPORT_WORKSPACE_KIND:
         return _claim_export_workspace(
+            conn,
+            command,
+            clock=clock,
+            node_id=node_id,
+            expected_epoch=expected_epoch,
+        )
+    if command["kind"] == RETRY_OUTPUT_APPLY_KIND:
+        return _claim_retry_output(
             conn,
             command,
             clock=clock,

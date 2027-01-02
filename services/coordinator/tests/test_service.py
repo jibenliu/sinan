@@ -1332,6 +1332,69 @@ class TaskServiceTests(unittest.TestCase):
         goal["instructionRef"] = '订单数量至少 1\nshipping(0) -> "invalid"\nshipping(1) -> "standard"'
         return check, goal
 
+    def test_general_and_code_checks_can_share_one_catalog(self):
+        from node.core.domain.requirement_plan import build_plan
+
+        _, service, _ = self.make_service()
+        check, goal = self.publish_requirement_checks(service)
+        general = {
+            "acceptanceId": "AGENTWORK", "assertionCount": 1,
+            "assertionIds": ["AGENTWORK"], "summary": "workspace changed",
+        }
+        analysis = {
+            "acceptanceId": "ANALYSISDOC", "assertionCount": 4,
+            "assertionIds": [
+                "ANALYSISDOC", "ANALYSISDOC-SCOPE",
+                "ANALYSISDOC-CITATIONS", "ANALYSISDOC-SECTIONS",
+            ],
+            "summary": "analysis document complete",
+            "paths": ["docs/analysis.md"],
+            "targets": [
+                {"kind": "file_exists", "paths": ["docs/analysis.md"]},
+                {"kind": "path_scope", "paths": ["docs/analysis.md"]},
+                {"kind": "material_citations", "paths": ["docs/analysis.md"]},
+                {"kind": "markdown_sections", "paths": ["docs/analysis.md"]},
+            ],
+        }
+        service.heartbeat(
+            "N3", project_id="P9", device_version="worker", current_lease={},
+            last_cursor="0", harness="codex",
+            capabilities=[{
+                "type": "acceptanceCatalog",
+                "checks": [general, analysis, check],
+            }],
+        )
+        created = create_task(service, goal=goal)
+        plan, _ = build_plan(goal["instructionRef"], check["requirementChecks"])
+        self.assertEqual(service.get_task(created.task_id)["requirementReview"], plan)
+        generic_goal = goal_with_acceptance_refs("AGENTWORK")
+        generic_goal["allow"] = [dict(generic_goal["allow"][0], objectRef="path:README.md")]
+        created_generic = create_task(
+            service,
+            client_task_id="generic-task",
+            idempotency_key="generic-key",
+            goal=generic_goal,
+        )
+        self.assertEqual(
+            service.get_task(created_generic.task_id)["goal"]["acceptanceRefs"],
+            ["AGENTWORK"],
+        )
+        analysis_goal = goal_with_acceptance_refs("ANALYSISDOC")
+        analysis_goal["allow"] = [
+            dict(analysis_goal["allow"][0], objectRef="path:docs/analysis.md")
+        ]
+        created_analysis = create_task(
+            service,
+            client_task_id="analysis-task",
+            idempotency_key="analysis-key",
+            goal=analysis_goal,
+            delivery_type="analysis",
+        )
+        self.assertEqual(
+            service.get_task(created_analysis.task_id)["goal"]["acceptanceRefs"],
+            ["ANALYSISDOC"],
+        )
+
     def test_frozen_requirement_plan_rejects_stale_module_or_edited_examples(self):
         from node.core.domain.requirement_plan import build_plan, RECEIPT
 
@@ -1878,8 +1941,10 @@ class TaskServiceTests(unittest.TestCase):
 
     def test_starter_rejects_unreviewed_or_ambiguous_paths_before_queueing(self):
         store, service, _ = self.make_service()
-        check = {"acceptanceId": "CODEUNIT", "assertionCount": 2, "paths": ["src/"], "targets": [
-            {"kind": kind, "paths": ["src/"]} for kind in ("path_scope", "tests_preserve")
+        check = {"acceptanceId": "CODEUNIT", "assertionCount": 3, "paths": ["src/", "tests/"], "targets": [
+            {"kind": "path_scope", "paths": ["src/"]},
+            {"kind": "tests_preserve", "paths": ["src/"]},
+            {"kind": "no_path_changes", "paths": ["tests/"]},
         ]}
         service.heartbeat(
             "N3", project_id="P9", device_version="worker", current_lease={}, last_cursor="0",
@@ -1896,6 +1961,30 @@ class TaskServiceTests(unittest.TestCase):
         self.assertFalse(store.query_all("SELECT 1 FROM tasks"))
         goal["allow"] = [dict(clause, objectRef="path:src/calc.py")]
         create_task(service, delivery_type="code", goal=goal)
+
+    def test_malformed_codeunit_catalog_fails_closed_before_queueing(self):
+        store, service, _ = self.make_service()
+        legacy = {
+            "acceptanceId": "CODEUNIT",
+            "assertionCount": 2,
+            "paths": ["src/"],
+            "targets": [
+                {"kind": "path_scope", "paths": ["src/"]},
+                {"kind": "tests_preserve", "paths": ["src/"]},
+            ],
+        }
+        service.heartbeat(
+            "N3", project_id="P9", device_version="worker",
+            current_lease={}, last_cursor="0",
+            capabilities=[{"type": "acceptanceCatalog", "checks": [legacy]}],
+            harness="codex",
+        )
+        goal = goal_with_acceptance_refs("CODEUNIT")
+        goal["allow"] = [dict(goal["allow"][0], objectRef="path:README.md")]
+        with self.assertRaises(Conflict) as caught:
+            create_task(service, delivery_type="code", goal=goal)
+        self.assertEqual(caught.exception.code, "CODE_SCOPE_MISMATCH")
+        self.assertFalse(store.query_all("SELECT 1 FROM tasks"))
 
     def test_list_nodes_exposes_acceptance_catalog(self):
         store, service, _ = self.make_service()

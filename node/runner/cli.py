@@ -208,6 +208,26 @@ def build_parser(
         ),
     )
     parser.add_argument(
+        "--apply-to-source",
+        dest="apply_to_source",
+        action="store_true",
+        default=None,
+        help=(
+            "After final acceptance, apply the isolated task result to the "
+            "project source (overrides the project profile). The mirror copy "
+            "is still written to --output-dir."
+        ),
+    )
+    parser.add_argument(
+        "--no-apply-to-source",
+        dest="apply_to_source",
+        action="store_false",
+        help=(
+            "Keep the project source untouched and only write the accepted "
+            "mirror to --output-dir (overrides the project profile)."
+        ),
+    )
+    parser.add_argument(
         "--workspace-mode",
         choices=["auto", "isolated_copy", "git_worktree"],
         default=None,
@@ -454,8 +474,19 @@ def _resolve_runner_options(
         "output_session_index": (
             profile.output_session_index if profile is not None else True
         ),
+        "apply_to_source": (
+            args.apply_to_source
+            if args.apply_to_source is not None
+            else profile.apply_to_source if profile is not None else False
+        ),
         "workspace_mode": workspace_mode,
         "worktree_root": worktree_root,
+        "workspace_exclude": (
+            profile.workspace_exclude if profile is not None else ()
+        ),
+        "workspace_symlink_policy": (
+            profile.workspace_symlink_policy if profile is not None else "reject"
+        ),
         "base_ref": base_ref,
         "test_runners": test_runners,
         "allowed_workspace_modes": allowed_modes,
@@ -607,7 +638,10 @@ def main(
             test_runner=test_runner,
             output_dir=options["output_dir"],
             output_session_index=options["output_session_index"],
+            apply_to_source=options["apply_to_source"],
             workspace_mode=options["workspace_mode"],
+            workspace_exclude=options["workspace_exclude"],
+            workspace_symlink_policy=options["workspace_symlink_policy"],
             allowed_workspace_modes=options["allowed_workspace_modes"],
             worktree_root=options["worktree_root"],
             base_ref=options["base_ref"],

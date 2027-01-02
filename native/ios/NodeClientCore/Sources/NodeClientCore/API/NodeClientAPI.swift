@@ -406,7 +406,12 @@ public struct NodeClientAPI: Sendable {
         if !MutationSupport.isNonNegativeInteger(request.epoch) {
             issues.append("epoch must be a non-negative integer string.")
         }
-        if let kind = TaskControlKind(rawValue: request.kind) {
+        if request.kind == "RETRY_OUTPUT_APPLY" {
+            if let raw = request.instruction,
+               !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                issues.append("instruction is only valid for STEER_RUN.")
+            }
+        } else if let kind = TaskControlKind(rawValue: request.kind) {
             if kind == .steerRun {
                 if let raw = request.instruction {
                     let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -425,7 +430,7 @@ public struct NodeClientAPI: Sendable {
                 issues.append("instruction is only valid for STEER_RUN.")
             }
         } else {
-            issues.append("kind must be REQUEST_STOP, CANCEL_RUN, REQUEST_REPLAN or STEER_RUN.")
+            issues.append("kind must be REQUEST_STOP, CANCEL_RUN, REQUEST_REPLAN, STEER_RUN or RETRY_OUTPUT_APPLY.")
         }
         if request.reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             issues.append("reason must not be empty.")

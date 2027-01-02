@@ -242,6 +242,34 @@ class HostBridgeTests(unittest.TestCase):
         self.assertNotIn(str(directory), json.dumps(self.fake.projects))
         self.assertNotIn(validated["validationId"], json.dumps(self.fake.projects))
 
+    def test_general_workspace_enables_an_empty_directory_on_local_bridge(self):
+        base = self.bridge_web()
+        directory = self.root / "empty-workspace"
+        directory.mkdir()
+        body = {"path": str(directory)}
+        projects = "/api/v1/host/projects"
+        status, preview = self.request(base, "POST", projects + "/preview", body=body)
+        self.assertEqual(status, 200)
+        self.assertIsNone(preview["profileDraft"])
+        draft = preview["workspaceDraft"]
+        self.assertEqual(draft["kind"], "workspace")
+        self.assertNotIn("validationId", draft)
+        status, reviewed = self.request(
+            base, "POST", projects + "/preview",
+            body={**body, "validateDraft": draft["revision"]},
+        )
+        self.assertEqual(status, 200)
+        validation_id = reviewed["workspaceDraft"]["validationId"]
+        self.assertNotIn("web-bridge-token", json.dumps(reviewed))
+        status, _ = self.request(
+            base, "POST", projects,
+            body={**body, "confirmDraft": True, "draftKind": "workspace",
+                  "validationId": validation_id},
+        )
+        self.assertEqual(status, 201)
+        self.assertEqual(list(directory.iterdir()), [])
+        self.assertNotIn(str(directory), json.dumps(self.fake.projects))
+
     def test_refresh_is_local_post_only_and_forwards_only_once(self):
         base = self.bridge_web()
         path = "/api/v1/host/projects/refresh"
@@ -271,6 +299,133 @@ class HostBridgeTests(unittest.TestCase):
             del preview["projectId"]
             self.assertEqual(self.request(base, "POST", "/api/v1/host/projects/preview", body=preview)[0], 200)
             request.assert_called_once_with("POST", "/v1/projects/preview", body=preview, timeout=140)
+
+    def test_reviewed_test_setup_needs_confirmation_through_web_bridge(self):
+        base = self.bridge_web()
+        source = self.root / "code-project"
+        (source / "src").mkdir(parents=True)
+        (source / "tests").mkdir()
+        (source / "src" / "number.py").write_text("x = 1", encoding="utf-8")
+        (source / "tests" / "test_number.py").write_text(
+            "import unittest", encoding="utf-8"
+        )
+        (source / "pyproject.toml").touch()
+        probe = {
+            "state": "OK",
+            "counts": {"pass": 1, "fail": 0, "skip": 0},
+            "cases": {"test_number.example": "PASS"},
+            "testSourceDigest": "sha256:" + "a" * 64,
+        }
+        with patch(
+            "node.host.code_draft.starter_command",
+            return_value=[sys.executable, "-I", "-V"],
+        ), patch(
+            "node.host.code_draft.starter_runtime_files",
+            return_value=(Path(sys.executable),),
+        ), patch("node.host.code_draft.TestSuiteRunner.probe", return_value=probe):
+            projects = "/api/v1/host/projects"
+            status, preview = self.request(
+                base, "POST", projects + "/preview", body={"path": str(source)}
+            )
+            self.assertEqual(status, 200, preview)
+            draft = next(item for item in preview["codeDrafts"] if item["status"] == "ready")
+            review_body = {
+                "path": str(source),
+                "validateCodeDraft": draft["revision"],
+                "confirmTestRun": True,
+            }
+            status, reviewed = self.request(base, "POST", projects + "/preview", body=review_body)
+            self.assertEqual(status, 200, reviewed)
+            selected = next(
+                item for item in reviewed["codeDrafts"] if "validationId" in item
+            )
+            status, added = self.request(
+                base,
+                "POST",
+                projects,
+                body={
+                    "path": str(source),
+                    "confirmCodeDraft": True,
+                    "codeRevision": selected["revision"],
+                    "validationId": selected["validationId"],
+                    "projectId": "P11",
+                    "nodeId": "N5",
+                },
+            )
+            self.assertEqual(status, 201, added)
+            project_id = added["project"]["projectId"]
+            self.assertTrue(added["project"]["canConfigureTestSetup"])
+            self.assertIsNone(added["project"]["testSetup"])
+            path = f"/api/v1/host/projects/{project_id}/test-setup"
+            body = {
+                "enabled": True,
+                "command": "python -c 'pass'",
+                "timeoutSeconds": 120,
+                "confirmSetup": False,
+            }
+            self.assertEqual(self.request(base, "GET", path)[0], 405)
+            self.assertEqual(self.request(base, "POST", path + "?x=1", body=body)[0], 400)
+            status, error = self.request(base, "POST", path, body=body)
+            self.assertEqual(status, 422, error)
+            self.assertEqual(error["code"], "INVALID_REQUEST")
+            status, updated = self.request(
+                base, "POST", path, body={**body, "confirmSetup": True}
+            )
+            self.assertEqual(status, 200, updated)
+            self.assertEqual(
+                updated["project"]["testSetup"]["command"], ["python", "-c", "pass"]
+            )
+            self.assertEqual(updated["project"]["testSetup"]["timeoutSeconds"], 120)
+            self.assertEqual(
+                updated["project"]["testSetup"]["commandText"], "python -c pass"
+            )
+            self.assertNotIn("python -c pass", json.dumps(self.fake.projects))
+            status, disabled = self.request(
+                base,
+                "POST",
+                path,
+                body={
+                    "enabled": False,
+                    "command": None,
+                    "timeoutSeconds": 120,
+                    "confirmSetup": False,
+                },
+            )
+            self.assertEqual(status, 200, disabled)
+            self.assertIsNone(disabled["project"]["testSetup"])
+            reset_path = f"/api/v1/host/projects/{project_id}/reset-profile"
+            self.assertEqual(self.request(base, "GET", reset_path)[0], 405)
+            self.assertEqual(
+                self.request(base, "POST", reset_path + "?x=1", body={})[0], 400
+            )
+            status, error = self.request(
+                base, "POST", reset_path, body={"confirmReset": False}
+            )
+            self.assertEqual(status, 400, error)
+            self.assertEqual(error["code"], "INVALID_REQUEST")
+            status, reset = self.request(
+                base, "POST", reset_path, body={"confirmReset": True}
+            )
+            self.assertEqual(status, 200, reset)
+            self.assertTrue(reset["project"]["canRefreshCode"])
+            self.assertFalse(reset["project"]["canResetProfile"])
+            self.assertFalse(reset["project"]["canConfigureTestSetup"])
+            self.assertIsNone(reset["project"]["testSetup"])
+            self.assertFalse(reset["project"]["profileSummary"]["hasTestRunnerConfig"])
+            status, error = self.request(
+                base, "POST", reset_path, body={"confirmReset": True}
+            )
+            self.assertEqual(status, 409, error)
+            self.assertEqual(error["code"], "PROFILE_ALREADY_GENERAL")
+            self.assertEqual(
+                self.request(
+                    base,
+                    "POST",
+                    f"{projects}/P12/test-setup",
+                    body={**body, "confirmSetup": True},
+                )[0],
+                404,
+            )
 
     def test_preview_add_list_remove_through_web_bridge(self):
         base = self.bridge_web()
@@ -318,6 +473,22 @@ class HostBridgeTests(unittest.TestCase):
         # Host-local paths may appear only in the Host Admin view, never in the
         # coordinator registration payload.
         self.assertNotIn(str(self.source), json.dumps(self.fake.projects))
+        published = self.root / "published-from-bridge"
+        status, updated = self.request(
+            base,
+            "POST",
+            "/api/v1/host/projects/P9/output",
+            body={"applyToSource": False, "directory": str(published)},
+        )
+        self.assertEqual(status, 200, updated)
+        self.assertEqual(
+            updated["project"]["outputSettings"]["directory"],
+            str(published.resolve()),
+        )
+        self.assertEqual(
+            updated["project"]["outputSettings"]["applyToSource"], False
+        )
+        self.assertNotIn(str(published), json.dumps(self.fake.projects))
 
         # Wrong methods and malformed paths are rejected by the bridge itself.
         status, error = self.request(base, "POST", "/api/v1/host/capabilities", body={})
@@ -550,6 +721,10 @@ class ProjectUiCases(unittest.TestCase):
             "consoleProjectModal",
             "projectAddSubmit",
             "data-project-profile",
+            "data-project-test-setup",
+            "data-project-reset-profile",
+            "openTestSetupModal",
+            "openResetModal",
             "HOST_BRIDGE_ORIGIN_FORBIDDEN",
         ):
             haystack = shell_js + core_js

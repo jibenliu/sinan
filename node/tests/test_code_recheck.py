@@ -93,6 +93,16 @@ class RecheckTests(unittest.TestCase):
         self.assertEqual(code_recheck.resume(self.runner), [])
         self.runner._verify.assert_called_once()
 
+    def test_general_checks_do_not_block_code_recheck(self):
+        self.runner.assertion_specs.extend([
+            AssertionSpec("AGENTWORK", "workspace_rev", expected="W1"),
+            AssertionSpec("ANALYSISDOC", "file_exists", path="docs/analysis.md"),
+        ])
+        self.offer()
+        self.assertTrue(self.queue())
+        self.assertEqual(code_recheck.resume(self.runner), ["code-rechecked"])
+        self.runner._verify.assert_called_once_with(self.task, recheck_of="b")
+
     def test_assignment_and_rule_changes_prevent_reuse(self):
         changes = [
             lambda: self.task.update(currentRunEpoch="2"),

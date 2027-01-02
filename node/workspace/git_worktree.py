@@ -98,10 +98,34 @@ def _reject_tracked_symlinks(repo_root: Path) -> None:
         )
 
 
-def _reject_symlinks(work: Path) -> None:
-    for path in work.rglob("*"):
-        if path.is_symlink():
-            raise SessionError(f"worktree contains a symlink: {path}")
+def _reject_symlinks(work: Path, exclude_names: tuple[str, ...] = ()) -> None:
+    excluded = set(exclude_names) | {".git"}
+    for directory, dirnames, filenames in os.walk(work, followlinks=False):
+        dirnames[:] = [name for name in dirnames if name not in excluded]
+        filenames[:] = [name for name in filenames if name not in excluded]
+        for name in dirnames + filenames:
+            path = Path(directory) / name
+            if path.is_symlink():
+                raise SessionError(f"worktree contains a symlink: {path}")
+
+
+def _unstage_excluded(work: Path, exclude_names: tuple[str, ...]) -> None:
+    """Keep configured generated/dependency names out of session commits."""
+    if not exclude_names:
+        return
+    excluded = set(exclude_names) | {".git"}
+    staged = _git(work, ["diff", "--cached", "--name-only", "-z"])
+    paths = [
+        path
+        for path in staged.stdout.split("\0")
+        if path and any(part in excluded for part in path.split("/"))
+    ]
+    if paths:
+        _git(
+            work,
+            ["reset", "-q", "HEAD", "--", *paths],
+            env={"GIT_LITERAL_PATHSPECS": "1"},
+        )
 
 
 class GitWorktreeProvider:
@@ -344,11 +368,17 @@ class GitWorktreeProvider:
             if result.returncode != 0:
                 detail = (result.stderr or result.stdout or "").strip()[:400]
                 raise SessionError(f"cannot create task worktree: {detail}")
-            _reject_symlinks(work)
+            exclude_names = tuple(sorted(self.workspace_manager.default_exclude))
+            _reject_symlinks(work, exclude_names)
+            excluded = set(exclude_names) | {".git"}
+
+            def ignore_excluded(_directory: str, names: list[str]) -> set[str]:
+                return {name for name in names if name in excluded}
+
             shutil.copytree(
                 work,
                 baseline_source,
-                ignore=shutil.ignore_patterns(".git"),
+                ignore=ignore_excluded,
                 symlinks=False,
                 dirs_exist_ok=False,
             )
@@ -360,6 +390,7 @@ class GitWorktreeProvider:
                 now_text=now_text,
                 extra_meta={
                     "provider": "git_worktree",
+                    "exclude": list(exclude_names),
                     "projectId": self.project_id,
                     "sessionId": session_id,
                     "taskId": task_id,
@@ -442,6 +473,9 @@ class GitWorktreeProvider:
         commit_id: str | None = None
         if status.stdout.strip():
             _git(work, ["add", "-A"])
+            _unstage_excluded(
+                work, tuple(sorted(self.workspace_manager.default_exclude))
+            )
             staged = _git(work, ["diff", "--cached", "--quiet"], check=False)
             if staged.returncode == 1:
                 commit = _git(

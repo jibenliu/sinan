@@ -23,6 +23,7 @@ export function kindLabel(kind) {
 
 export function draftChoices(data) {
   const choices = data.codeDrafts.filter((item) => item.status === "ready");
+  if (data.workspaceDraft) choices.push(data.workspaceDraft);
   if (data.profileDraft) choices.push(data.profileDraft);
   return choices;
 }
@@ -86,7 +87,9 @@ function codeReason(draft, reason) {
 }
 
 function draftName(draft, showRoot = false) {
-  if (!draft.engine) return t("projectDraftDocument");
+  if (!draft.engine) {
+    return t(draft.kind === "workspace" ? "projectWorkspaceDraftTitle" : "projectDraftDocument");
+  }
   if (draft.label) return draft.label;
   const name = TEST_ENGINES[draft.engine].name;
   const location = isModule(draft) ? draft.cwd : showRoot ? t("projectModuleRoot") : "";
@@ -146,7 +149,7 @@ export function draftPicker(choices, state, actions) {
       const selected = draft === state.draft;
       const adapter = draft.isolation === "operator";
       const id = "projectDraftChoice-" + (adapter ? `adapter-${index}` : isModule(draft) ? `module-${index}`
-        : draft.engine || "document");
+        : draft.engine || (draft.kind === "workspace" ? "workspace" : "document"));
       const scope = modules && draft.engine && !adapter ? t("projectModuleScope", {
         write: draft.writePaths[0], tests: draft.testPaths[0],
       }) + " · " : "";
@@ -166,7 +169,8 @@ export function draftPicker(choices, state, actions) {
           el("strong", { className: isModule(draft) ? "ac-project-profile-path" : "", text: draftName(draft, modules) }),
           el("span", { className: "ac-project-profile-meta",
             text: adapter ? draft.marker + " · " + t("projectAdapterAccess")
-              : draft.engine ? scope + t("projectCodeFiles", { count: draft.testFileCount }) : draft.output }),
+              : draft.engine ? scope + t("projectCodeFiles", { count: draft.testFileCount })
+                : draft.kind === "workspace" ? t("projectWorkspaceDraftMeta") : draft.output }),
         ]),
       ]);
     }),
@@ -268,6 +272,8 @@ export function codePreview(state, actions) {
       el("dt", { text: t("projectCodeRun") }),
       el("dd", { text: t(limits, { seconds: draft.timeoutSeconds, path: draft.cwd }) }),
     ]),
+    el("p", { className: "ac-hint", text: t("projectCodeApply") }),
+    el("p", { className: "ac-hint", text: t("projectCodeGeneral") }),
     draft.exampleFunction ? el("p", { className: "ac-hint ac-project-profile-meta",
       text: t("projectAdapterExample", { name: draft.exampleFunction }) }) : null,
     relatedPicker(draft, state, actions),

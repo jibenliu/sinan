@@ -16,6 +16,9 @@ from typing import Any, Mapping
 SCHEMA_VERSION = "1"
 WORKSPACE_MODES = ("auto", "isolated_copy", "git_worktree")
 PROVIDER_MODES = ("isolated_copy", "git_worktree")
+SYMLINK_POLICIES = ("reject", "skip")
+MAX_EXCLUDE_NAMES = 64
+MAX_EXCLUDE_NAME_CHARS = 128
 _PROJECT_RE = re.compile(r"^[A-Za-z][A-Za-z0-9._-]{0,63}$")
 _ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 _TOP_FIELDS = {
@@ -31,8 +34,10 @@ _TOP_FIELDS = {
     "testRunnerConfig",
     "deliveryProfiles",
 }
-_WORKSPACE_FIELDS = {"defaultMode", "allowedModes", "worktreeRoot"}
-_OUTPUT_POLICY_FIELDS = {"sessionIndex"}
+_WORKSPACE_FIELDS = {
+    "defaultMode", "allowedModes", "worktreeRoot", "exclude", "symlinkPolicy",
+}
+_OUTPUT_POLICY_FIELDS = {"sessionIndex", "applyToSource"}
 
 
 class ProjectProfileError(ValueError):
@@ -66,8 +71,11 @@ class ProjectProfile:
     default_workspace_mode: str | None = None
     allowed_workspace_modes: tuple[str, ...] = PROVIDER_MODES
     worktree_root: Path | None = None
+    workspace_exclude: tuple[str, ...] = ()
+    workspace_symlink_policy: str = "reject"
     output_dir: Path | None = None
     output_session_index: bool = True
+    apply_to_source: bool = False
     assertion_packs: tuple[Path, ...] = ()
     assertion_mapping: Path | None = None
     test_runner_config: Path | None = None
@@ -85,6 +93,7 @@ class ProjectProfile:
             "hasWorktreeRoot": self.worktree_root is not None,
             "hasOutputDir": self.output_dir is not None,
             "outputSessionIndex": self.output_session_index,
+            "applyToSource": self.apply_to_source,
             "assertionPackCount": len(self.assertion_packs),
             "hasAssertionMapping": self.assertion_mapping is not None,
             "hasTestRunnerConfig": self.test_runner_config is not None,
@@ -164,10 +173,40 @@ def load_project_profile(path: str | Path) -> ProjectProfile:
         worktree_root = _relative_path(
             base, workspace["worktreeRoot"], "workspace.worktreeRoot"
         )
+    exclude_raw = workspace.get("exclude", [])
+    if not isinstance(exclude_raw, list) or len(exclude_raw) > MAX_EXCLUDE_NAMES:
+        raise ProjectProfileError(
+            f"workspace.exclude must be a list of at most {MAX_EXCLUDE_NAMES} names"
+        )
+    workspace_exclude: list[str] = []
+    for index, item in enumerate(exclude_raw):
+        if (
+            not isinstance(item, str)
+            or not item
+            or len(item) > MAX_EXCLUDE_NAME_CHARS
+            or item in (".", "..")
+            or "/" in item
+            or "\\" in item
+            or "\x00" in item
+        ):
+            raise ProjectProfileError(
+                f"workspace.exclude[{index}] must be a plain name, not a path"
+            )
+        if item in workspace_exclude:
+            raise ProjectProfileError(
+                f"workspace.exclude has duplicate name: {item}"
+            )
+        workspace_exclude.append(item)
+    symlink_policy = workspace.get("symlinkPolicy", "reject")
+    if symlink_policy not in SYMLINK_POLICIES:
+        raise ProjectProfileError(
+            "workspace.symlinkPolicy must be reject or skip"
+        )
     output_dir = None
     if "outputDir" in document:
         output_dir = _relative_path(base, document["outputDir"], "outputDir")
     output_session_index = True
+    apply_to_source = False
     output_policy = document.get("outputPolicy", {})
     if not isinstance(output_policy, Mapping):
         raise ProjectProfileError("outputPolicy must be an object")
@@ -180,6 +219,15 @@ def load_project_profile(path: str | Path) -> ProjectProfile:
         output_session_index = output_policy["sessionIndex"]
         if not isinstance(output_session_index, bool):
             raise ProjectProfileError("outputPolicy.sessionIndex must be a boolean")
+    if "applyToSource" in output_policy:
+        apply_to_source = output_policy["applyToSource"]
+        if not isinstance(apply_to_source, bool):
+            raise ProjectProfileError("outputPolicy.applyToSource must be a boolean")
+    if apply_to_source and allowed != ("isolated_copy",):
+        raise ProjectProfileError(
+            "outputPolicy.applyToSource requires allowedModes to be exactly "
+            "['isolated_copy']"
+        )
     assertion_packs: list[Path] = []
     packs_raw = document.get("assertionPacks")
     if packs_raw is not None:
@@ -219,8 +267,11 @@ def load_project_profile(path: str | Path) -> ProjectProfile:
         default_workspace_mode=default_mode,
         allowed_workspace_modes=allowed,
         worktree_root=worktree_root,
+        workspace_exclude=tuple(workspace_exclude),
+        workspace_symlink_policy=symlink_policy,
         output_dir=output_dir,
         output_session_index=output_session_index,
+        apply_to_source=apply_to_source,
         assertion_packs=tuple(assertion_packs),
         assertion_mapping=assertion_mapping,
         test_runner_config=test_runner,

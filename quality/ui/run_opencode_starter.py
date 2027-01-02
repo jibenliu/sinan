@@ -150,6 +150,7 @@ def main() -> None:
         model.calls = [("write", {"path": target, "content": content})]
         stack.enter_context(patch.dict(os.environ, {
             "AC_OPENCODE_EXECUTABLE": cli, "AC_OPENCODE_BASE_URL": serve(stack, model) + "/v1",
+            "AC_NODE_EXECUTABLE": str(Path(node).resolve()),
             "AC_WEB_GOAL_DRAFT": "0", "AC_WEB_MATERIALS": "0", "TMPDIR": str(root),
             "PATH": os.defpath, "PYTHONDONTWRITEBYTECODE": "1",
         }, clear=True))
@@ -211,9 +212,15 @@ File.write(ENV.fetch""")
         )
         rows = store.query_all("SELECT task_id, project_id FROM tasks")
         actual = {p.relative_to(source).as_posix(): p.read_text() for p in source.rglob("*") if p.is_file()}
+        expected_source = dict(files)
         if case == "joint":
-            files["apps/orders/tests/test_double.py"] += "\n    def test_one(self):\n        self.assertEqual(double(1), 2)\n"
-        if actual != files:
+            expected_source["apps/orders/tests/test_double.py"] += (
+                "\n    def test_one(self):\n        self.assertEqual(double(1), 2)\n"
+            )
+        failed_cases = {"regression", "invalid", "behavior", "joint-regression", "broken"}
+        if case not in failed_cases:
+            expected_source[target] = content
+        if actual != expected_source:
             raise AssertionError("Unexpected source changes")
         if case == "broken":
             if rows or manager.list_projects()["projects"] or model.requests:
@@ -290,12 +297,14 @@ File.write(ENV.fetch""")
                 print("PASS", outcome, "evidence, no final vote or export")
                 return
         receipt = task["outputReceipt"]
+        if receipt.get("appliedToSource") is not True:
+            raise AssertionError("Accepted result was not applied to the project")
         record = manager._record(row["project_id"])
         output = manager._worker_paths(record)["output_dir"] / receipt["directoryName"]
         counts = verify_output_directory(output, receipt["markerDigest"])
         if counts != {"fileCount": 1, "deletedCount": 0} or (output / target).read_text() != content:
             raise AssertionError("Output differs from the approved sample")
-        print(f"PASS verified {target} and unchanged source")
+        print(f"PASS verified {target} and applied accepted result to source")
 
 
 if __name__ == "__main__":

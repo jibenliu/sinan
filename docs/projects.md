@@ -164,13 +164,13 @@ filesystem access. Use a dedicated low-privilege worker and trusted projects.
    deciding what to do. A changed or expired review requires fresh validation.
 4. Review a single grant inside the declared source directory. A new
    `CODEUNIT` group requires actual changes within scope, preservation of
-   passing cases and protection of the test directory. Older two-member
-   starters retain their original `src/` and `tests/` conventions. The coordinator
+   passing cases and protection of the test directory. The coordinator
    checks the advertised catalog, and the worker checks the goal again at
    execution. The actual task may narrow its grant to a file or subdirectory.
    A single filename in the request can be selected explicitly. No version
    continuation, test editing, package installation or approval shortcut is
-   part of this template.
+   part of this template. Accepted changes are applied to the project directory;
+   the Host output mirror remains as a separate copy.
 
 The wizard can preview [requirement checks](test-runners.md#requirement-driven-checks)
 when the worker advertises a pinned code suite. The module and suite are bound
@@ -208,7 +208,8 @@ or queued task prevents activation. Failed activation retains the old profile
 and attempts to restart the original worker. Later crashes follow normal Host
 supervision. Inspect the project after an ambiguous response. An offline
 worker stays offline until started. Manual profiles remain operator-managed.
-Use a separate reviewed profile for intentional engine, scope or case removal.
+Use a separate reviewed profile for intentional engine or scope changes, or
+**Remove tests** to restore the general workspace and clear the reviewed suite.
 
 ### Rechecking a saved change
 
@@ -233,14 +234,96 @@ inconclusive regression check and no missing checks or unresolved effects.
 It is unavailable for failed tests, separate approval duties, multiple votes
 and independent verification contracts.
 
+### Starting with a general AI workspace
+
+An unconfigured directory, including an empty folder or an old repository with
+several languages and directory layouts, can start with **General AI workspace**.
+This draft does not require a framework, test command, source directory or test
+directory. After its samples validate and the user confirms, the AI agent works
+in an isolated copy on code and documents. Acceptance requires an actual change;
+the same profile also advertises the analysis checks for `docs/analysis.md`, so
+the project can run either code or analysis tasks.
+
+The general workspace does not install dependencies or run the project's test
+framework by default. Its code acceptance check proves that an allowed change
+occurred, not that the change is correct. When a reviewed test suite is wanted,
+choose **Add tests** in the project switcher. The Host discovers the same code
+drafts described below, runs the selected tests in a temporary copy only after
+explicit confirmation, and replaces the generated workspace profile with one
+that carries the reviewed `CODEUNIT` checks and still keeps `AGENTWORK` and
+`ANALYSISDOC`. The selected tests are validated again before activation.
+
+The generated workspace profile:
+
+- uses `isolated_copy` and excludes common dependency, build and cache directory
+  names and symlinks as described below;
+- applies changed files to the project directory after final acceptance and
+  still keeps the normal Host output mirror;
+- refuses to overwrite local project files that changed after the task started
+  and reports the apply conflict instead of replacing them. The accepted mirror
+  is preserved first, and the conflict paths plus an explicit retry entry are
+  shown in the task page.
+
+A completely empty directory, a project without a marker, and a project whose
+`docs/analysis.md` already exists can all use the general workspace. Use the
+analysis-only draft when a fixed Markdown template with no code changes is
+wanted instead.
+
+The **Output** action in the project switcher is the Host-local configuration
+for the generated output behavior. It can disable writing accepted changes back
+to the source, or name one additional output directory outside the project and
+Host state. The worker restarts after saving. See
+[accepted outputs](outputs.md#applying-to-the-project).
+
+Once a reviewed code test suite is active, the project switcher also offers
+**Test setup** for an optional dependency install or build command that runs
+before the fixed tests. It is available only on Host-generated code profiles,
+requires explicit trust confirmation and a 1–600 second timeout, and is stored
+in the Host's local runner configuration, not in the project or task. The
+command runs with the Host user's permissions in each disposable test snapshot;
+the Host refuses to change it while tasks are running and restarts the worker
+after saving. Disabling it removes the setup command. See
+[test runners](test-runners.md#optional-dependency-and-build-setup).
+
+The project switcher also offers **Remove tests** on a Host-generated profile
+with reviewed code tests, and **Use general workspace** on a Host-generated
+analysis-only profile. The action asks for explicit confirmation, refuses while
+tasks are running or queued, writes a fresh general workspace profile, clears
+the reviewed tests and any test setup, preserves the Host's Output settings and
+restarts the worker. The previous profile directory remains on disk but is no
+longer active. The general workspace can later add reviewed tests again through
+**Add tests**. Manual profiles are never changed by this action.
+
+For general code tasks the simple task form also has a local fallback that does
+not call the AI goal-draft service. Enter one or more project-relative files or
+directories (comma-separated, with a trailing `/` for directories) under
+**Allowed paths for local planning**, then choose **Plan locally from allowed
+paths**. This produces a normal Goal with explicit allow clauses for review;
+it never widens permissions or creates a task without the usual confirmation.
+
 ### Starting with a document draft
 
 An unconfigured folder with a recognized marker such as `pyproject.toml`,
-`package.json` or `README.md` can start with one small task. In **Add project**,
-inspect the folder and review **Draft for analysis documents only**. The example
-applies equally to a mixed-language project. Empty folders, a read-only worker,
-an existing profile (including a broken one), or a blocked or occupied
-`docs/analysis.md` path need manual setup. A symlink cannot act as a marker.
+`package.json` or `README.md` can instead start with the narrower analysis-only
+draft. It still requires a marker and no occupied `docs/analysis.md` path. The
+general workspace above is the choice for empty folders, a pre-existing analysis
+file, or a project that also needs code changes.
+
+The example applies equally to a mixed-language project. The target
+`docs/analysis.md` does **not** need to exist: the task creates it in an isolated
+copy. A new project or a historical project with an existing `docs/` directory
+and no analysis file can therefore use the draft. A read-only worker, an existing
+profile (including a broken one), or a blocked `docs/analysis.md` path still needs
+manual setup. A symlink cannot act as a marker.
+
+The generated analysis profile excludes common dependency, build and cache
+directory names at any depth and sets `workspace.symlinkPolicy` to `skip`. This
+keeps installed dependencies such as `node_modules`, build products such as
+`target`, local caches and symlinks out of draft validation, the task's isolated
+copy and the analysis context. Excluded content is deliberately unavailable to
+the analysis task. The names are stored in the generated profile; see
+[workspace providers](workspace-sessions.md) for `workspace.exclude` and use a
+custom profile if a project needs a different set.
 
 1. Select **Validate draft on samples**. The Host checks the isolation
    constraints, validates the profile and assertion pack, and runs its
@@ -249,27 +332,40 @@ an existing profile (including a broken one), or a blocked or occupied
 2. Choose **Enable analysis and start** to save the two files in a fresh
    private `<data-dir>/profile-*/` directory and register the worker. Returning
    to the chooser discards the browser's validation. No file is added to
-   the source tree.
+   the source tree during onboarding. After a task is finally accepted, the
+   generated profile applies `docs/analysis.md` to the project and the Host keeps
+   an output copy as well.
 3. When the worker is online, choose **analysis** in the new task form and
-   keep `docs/analysis.md`. The task uses an isolated copy. The
+   keep `docs/analysis.md`. The task uses an isolated copy with the generated
+   exclusions and symlink policy. The
    [analysis-doc@v1 contract](analysis-doc.md) supplies the headings. The
    `ANALYSISDOC` group checks existence, changed-path scope, material IDs and
    headings. The task's write boundary allows only the selected Markdown file.
 
 The samples exercise those four rules. They cannot establish the quality of a
 document, model availability, installed project dependencies or passing code
-tests. For code, choose code checks during setup or supply a verified runner and pack.
+tests. For a reviewed test suite, choose code checks during setup or supply a
+verified runner and pack. For arbitrary languages and layouts, use the general
+workspace instead of the language-specific code draft.
 Registration and project removal follow the usual ownership and ACL rules.
+The Host Admin API also exposes `POST /v1/projects/{id}/test-setup` with
+`enabled`, `command`, `timeoutSeconds` and explicit `confirmSetup`, and
+`POST /v1/projects/{id}/reset-profile` with explicit `confirmReset`; the local
+Web bridge exposes both under `/api/v1/host/projects/{id}/...`.
 
 The local bridge uses its existing authenticated POST routes. The first
-`/v1/projects/preview` returns a reviewable `profileDraft` with a revision.
-Preview again with `validateDraft` set to that revision to obtain a one-use
-`validationId`, valid for up to ten minutes on that Host. The final
-`/v1/projects` request requires both that ID and `confirmDraft: true` in place
-of `profilePath`. The Host rebuilds the template and checks the directory
-identity, marker metadata, conflicts and output path again. Changes to those
-inputs invalidate the review. Files elsewhere in the project can still change.
-No browser-supplied command, pack or profile body is accepted.
+`/v1/projects/preview` returns a reviewable `profileDraft` and/or
+`workspaceDraft` with a revision. The general workspace draft contains
+`AGENTWORK`, which requires an actual workspace change, and the analysis checks;
+it has no built-in test runner. Preview again with `validateDraft` set to that
+revision to obtain a one-use `validationId`, valid for up to ten minutes on that
+Host. The final `/v1/projects` request requires both that ID and
+`confirmDraft: true` in place of `profilePath`; add
+`draftKind: "workspace"` when activating `workspaceDraft`. The Host rebuilds the
+selected template and checks the directory identity, conflicts and output path
+again.
+Changes to those inputs invalidate the review. Files elsewhere in the project
+can still change. No browser-supplied command, pack or profile body is accepted.
 
 ### Supplying a profile
 
@@ -311,11 +407,29 @@ uv run python -m node.host project add /path/to/project \
 
 # retire a project; active tasks must be finished or cancelled first
 uv run python -m node.host project remove <projectId> --data-dir ~/.sinan/host
+
+# enable a reviewed dependency/build setup; --confirm records explicit trust
+uv run python -m node.host project test-setup <projectId> \
+  --command "npm ci --ignore-scripts" --timeout 300 --confirm \
+  --data-dir ~/.sinan/host
+
+# remove that setup command
+uv run python -m node.host project test-setup <projectId> --disable \
+  --data-dir ~/.sinan/host
+
+# remove reviewed tests and restore the general workspace
+uv run python -m node.host project reset-profile <projectId> --confirm \
+  --data-dir ~/.sinan/host
 ```
 
 The CLI accepts `--project-id` and `--node-id` for stable migrations and
 pre-provisioned per-node token maps. Without `--project-id`, the coordinator
 allocates a random `prj-<uuid>` id.
+`test-setup` requires `--confirm` before enabling a command and refuses to
+combine `--disable` with `--command`; both it and `reset-profile` push the
+explicit confirmation flags to the local Host Admin API. They are available
+only for Host-generated profiles, preserve Output settings unless explicitly
+changed, and leave running or queued tasks untouched by returning an error.
 
 ## Directory selection and trust boundaries
 

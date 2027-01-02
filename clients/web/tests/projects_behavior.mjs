@@ -18,6 +18,7 @@ import {
   normalizeProjectRefresh,
   projectKindLabelKey,
   projectNodeStatus,
+  withRefreshAccess,
 } from "../console/core/projects.js";
 
 const projects = normalizeProjectList({
@@ -151,6 +152,67 @@ assert.equal(projectKindLabelKey("unknown"), "projectKindUnknown");
 assert.equal(projectNodeStatus({ workerOnline: true }).tone, "online");
 assert.equal(projectNodeStatus({ onlineNodeCount: 0, workerOnline: false }).tone, "offline");
 
+const outputProjects = withRefreshAccess(
+  [{
+    projectId: "P9", registered: true, hostId: "host-a", workerNodeId: "worker",
+    kind: "folder", displayName: "Demo", sourceLabel: "repo", workerOnline: true,
+    nodeCount: 1, onlineNodeCount: 1,
+  }],
+  { canListProjects: true, hostId: "host-a" },
+  { projects: [{
+    projectId: "P9", worker: { nodeId: "worker" },
+    outputSettings: {
+      applyToSource: true, directory: null,
+      effectiveDirectory: "/data/output", defaultDirectory: "/data/output",
+    },
+  }] },
+);
+assert.equal(outputProjects[0].canConfigureOutput, true);
+assert.deepEqual(outputProjects[0].outputSettings, {
+  applyToSource: true, directory: null,
+  effectiveDirectory: "/data/output", defaultDirectory: "/data/output",
+});
+const foreignOutput = withRefreshAccess(outputProjects, { canListProjects: true, hostId: "host-b" }, { projects: [] });
+assert.equal(foreignOutput[0].canConfigureOutput, false);
+assert.equal(foreignOutput[0].outputSettings, null);
+
+const testSetupProjects = withRefreshAccess(
+  [{
+    projectId: "P9", registered: true, hostId: "host-a", workerNodeId: "worker",
+    kind: "folder", displayName: "Demo", sourceLabel: "repo", workerOnline: true,
+    nodeCount: 1, onlineNodeCount: 1,
+  }],
+  { canListProjects: true, hostId: "host-a" },
+  { projects: [{
+    projectId: "P9", worker: { nodeId: "worker" },
+    canConfigureTestSetup: true,
+    canResetProfile: true,
+    profileResetKind: "remove-tests",
+    testSetup: {
+      command: ["python", "-c", "pass"], commandText: "python -c pass",
+      timeoutSeconds: 120,
+    },
+  }] },
+);
+assert.equal(testSetupProjects[0].canConfigureTestSetup, true);
+assert.equal(testSetupProjects[0].canResetProfile, true);
+assert.equal(testSetupProjects[0].profileResetKind, "remove-tests");
+assert.deepEqual(testSetupProjects[0].testSetup, {
+  command: ["python", "-c", "pass"], commandText: "python -c pass",
+  timeoutSeconds: 120,
+});
+const foreignSetup = withRefreshAccess(testSetupProjects, { canListProjects: true, hostId: "host-b" }, { projects: [] });
+assert.equal(foreignSetup[0].canConfigureTestSetup, false);
+assert.equal(foreignSetup[0].testSetup, null);
+assert.equal(foreignSetup[0].canResetProfile, false);
+assert.equal(foreignSetup[0].profileResetKind, null);
+const unconfiguredSetup = withRefreshAccess(testSetupProjects, { canListProjects: true, hostId: "host-a" }, {
+  projects: [{ projectId: "P9", worker: { nodeId: "worker" }, testSetup: null }],
+});
+assert.equal(unconfiguredSetup[0].canConfigureTestSetup, false);
+assert.equal(unconfiguredSetup[0].testSetup, null);
+assert.equal(unconfiguredSetup[0].canResetProfile, false);
+
 const path = "/project";
 const revision = "a".repeat(64);
 const validationId = "b".repeat(64);
@@ -182,6 +244,41 @@ const partial = structuredClone(draftPreview);
 partial.profileDraft.pack.assertions.pop();
 assert.equal(normalizeProjectPreview(partial, revision).profileDraft, null);
 
+const workspacePreviewRaw = {
+  path, displayName: "project", profileCandidates: [], blockingErrors: [], codeDrafts: [],
+  suggestedChecks: [], canAdd: false,
+  workspaceDraft: {
+    kind: "workspace", revision,
+    profile: {
+      schemaVersion: "1", source: path, assertionPacks: ["checks.json"],
+      workspace: { defaultMode: "isolated_copy", allowedModes: ["isolated_copy"] },
+      outputPolicy: { applyToSource: true },
+    },
+    pack: {
+      acceptanceId: "AGENTWORK",
+      assertions: [
+        { assertionId: "AGENTWORK", kind: "workspace_rev", expected: "W1" },
+        { assertionId: "ANALYSISDOC", kind: "file_exists", path: output },
+        { assertionId: "ANALYSISDOC-SCOPE", kind: "path_scope", expected: [output] },
+        { assertionId: "ANALYSISDOC-CITATIONS", kind: "material_citations", path: output },
+        { assertionId: "ANALYSISDOC-SECTIONS", kind: "markdown_sections", path: output,
+          expected: ["Conclusion|结论"] },
+      ],
+    },
+  },
+};
+const workspacePreview = normalizeProjectPreview(workspacePreviewRaw, revision);
+assert.equal(workspacePreview.workspaceDraft.kind, "workspace");
+assert.equal(workspacePreview.profileDraft, null);
+assert.equal(workspacePreview.workspaceDraft.appliedToSource, true);
+assert.equal(workspacePreview.workspaceDraft.validationId, "");
+const validatedWorkspace = structuredClone(workspacePreviewRaw);
+validatedWorkspace.workspaceDraft.validationId = validationId;
+assert.equal(
+  normalizeProjectPreview(validatedWorkspace, revision).workspaceDraft.validationId,
+  validationId,
+);
+
 const python = {
   engine: "unittest", revision: "c".repeat(64), command: "python -m unittest discover -s tests",
   cwd: ".", writePaths: ["src/"], testPaths: ["tests/"], timeoutSeconds: 30, testFileCount: 2,
@@ -205,6 +302,16 @@ const request = { path, kind: "git", draft: python };
 const tested = { ...python, validation: passed, validationId, stdout: "do not display" };
 const result = (draft, overrides = {}) => ({ ...codePreview, codeDrafts: [draft], ...overrides });
 const reviewed = (raw) => normalizeProjectPreview(raw, "", request).codeDrafts[0];
+const upgradeScan = {
+  projectId: "internal-project-id", previousCount: 0, activeSources: [], activeEngines: [],
+  needsCode: true, codeDrafts: [python],
+};
+assert.equal(normalizeProjectRefresh(upgradeScan, upgradeScan.projectId).needsCode, true);
+assert.deepEqual(normalizeProjectRefresh(upgradeScan, upgradeScan.projectId).activeSources, []);
+assert.equal(
+  normalizeProjectRefresh({ ...upgradeScan, previousCount: 6 }, upgradeScan.projectId),
+  null,
+);
 assert.equal(normalizeProjectPreview(result(tested)).codeDrafts[0].validationId, "");
 assert.equal(normalizeProjectPreview(result(tested), python.revision).codeDrafts[0].validation, null);
 assert.equal(reviewed(result(tested)).validationId, validationId);
@@ -393,6 +500,49 @@ for (const locale of ["en", "zh"]) {
   await click("projectAddSubmit");
   assert.equal(calls.length, 5);
   assert.deepEqual(calls.at(-1), { path, confirmDraft: true, validationId, displayName: "project" });
+  assert.equal(selected, "New");
+  assert.equal(modal.isOpen(), false);
+}
+
+for (const locale of ["en", "zh"]) {
+  useLocale(locale);
+  globalThis.document = { body: new Element(), getElementById: byId, createElement: () => new Element() };
+  const calls = [];
+  let selected = "";
+  let folder = path;
+  const modal = createProjectModal({
+    bridge: {
+      async api(url, { body } = {}) {
+        if (url.includes("/directories")) return { path: folder };
+        calls.push(body);
+        if (url.endsWith("/preview")) {
+          if (body.validateDraft) return validatedWorkspace;
+          return workspacePreviewRaw;
+        }
+        return { project: { projectId: "New" } };
+      },
+    },
+    refresh: async () => {}, notice: () => {}, closePanel: () => {},
+    onSelectProject: async (id) => { selected = id; },
+    ensureCapabilities: async () => ({ available: true, canAddProject: true }),
+  });
+  await modal.openAddModal();
+  await click("projectBrowseContinue");
+  assert.equal(byId("projectDraftChoice-workspace"), undefined, "one draft is selected automatically");
+  assert.equal(byId("projectAddName").value, "project");
+  assert.match(byId("projectValidateDraft").textContent,
+    locale === "zh" ? /工作区草稿/ : /workspace draft/);
+  assert.equal(byId("projectAddSubmit").attrs.disabled, "disabled");
+  await click("projectValidateDraft");
+  assert.deepEqual(calls, [{ path }, { path, validateDraft: revision }]);
+  assert.match(byId("projectDraftValidated").textContent,
+    locale === "zh" ? /正反例/ : /good and bad/);
+  assert.match(byId("projectAddSubmit").textContent,
+    locale === "zh" ? /通用工作区/ : /AI workspace/);
+  await click("projectAddSubmit");
+  assert.deepEqual(calls.at(-1), {
+    path, confirmDraft: true, validationId, displayName: "project", draftKind: "workspace",
+  });
   assert.equal(selected, "New");
   assert.equal(modal.isOpen(), false);
 }
@@ -875,6 +1025,21 @@ assert.equal(byId("projectRefreshApply").attrs.disabled, "disabled");
 await click("projectInspectAgain");
 assert.deepEqual(removed.calls, [identifier, { ...refreshRun, ...relatedFields(active) }, identifier]);
 
+const upgradeChecked = { ...upgradeScan, validationId, validation: passed };
+const upgrade = await recheck(upgradeScan, () => upgradeChecked, () => ({
+  projectId: project.projectId, previousCount: 0, activeSources: ["src/"], activeEngines: ["unittest"],
+  codeDrafts: [python], applied: true,
+}));
+assert.ok(byId("projectAddChecksHint"));
+assert.equal(byId("projectRefreshApply").attrs.disabled, "disabled");
+await click("projectValidateCode");
+await click("projectRefreshApply");
+assert.deepEqual(upgrade.calls, [
+  identifier,
+  { ...identifier, validateCodeDraft: python.revision, confirmTestRun: true },
+  { ...identifier, codeRevision: python.revision, confirmCodeDraft: true, validationId },
+]);
+
 const previous = { ...identifier, previousCount: 3, ...enabled([adapter]), codeDrafts: [adapter, python] };
 const adapterRun = { ...identifier, validateCodeDraft: adapter.revision, confirmTestRun: true, confirmOperatorRun: true };
 const adapterResult = { ...previous, validationId, validation: passed };
@@ -913,5 +1078,152 @@ resolveLate(adapterResult);
 await render();
 assert.deepEqual(late.calls, [identifier, adapterRun, identifier]);
 assert.equal(byId("projectRefreshApply").attrs.disabled, "disabled");
+
+for (const locale of ["en", "zh"]) {
+  useLocale(locale);
+  globalThis.document = { body: new Element(), getElementById: byId, createElement: () => new Element() };
+  let saved = null;
+  let refreshed = 0;
+  const notices = [];
+  const modal = createProjectModal({
+    bridge: { async api(url, options) {
+      assert.equal(url, "/v1/host/projects/P9/output");
+      assert.equal(options.method, "POST");
+      saved = options.body;
+      return {
+        project: {
+          projectId: "P9",
+          outputSettings: {
+            applyToSource: saved.applyToSource,
+            directory: saved.directory,
+            effectiveDirectory: saved.directory || "/data/output",
+            defaultDirectory: "/data/output",
+          },
+        },
+      };
+    } },
+    refresh: async () => { refreshed += 1; },
+    notice: (message) => notices.push(message),
+    closePanel: () => {},
+    ensureCapabilities: async () => ({ available: true, canAddProject: true }),
+  });
+  await modal.openOutputModal({
+    projectId: "P9", displayName: "Demo",
+    outputSettings: {
+      applyToSource: true, directory: null,
+      effectiveDirectory: "/data/output", defaultDirectory: "/data/output",
+    },
+  });
+  assert.equal(byId("projectOutputApply").attrs.checked, "checked");
+  assert.equal(byId("projectOutputDirectory").attrs.placeholder, "/data/output");
+  byId("projectOutputApply").events.change({ target: { checked: false } });
+  byId("projectOutputDirectory").events.input({ target: { value: "/published/out" } });
+  await click("projectOutputSave");
+  assert.deepEqual(saved, { applyToSource: false, directory: "/published/out" });
+  assert.equal(modal.isOpen(), false);
+  assert.equal(refreshed, 1);
+  assert.equal(notices.length, 1);
+}
+
+for (const locale of ["en", "zh"]) {
+  useLocale(locale);
+  globalThis.document = { body: new Element(), getElementById: byId, createElement: () => new Element() };
+  let saved = null;
+  let refreshed = 0;
+  const notices = [];
+  const modal = createProjectModal({
+    bridge: { async api(url, options) {
+      assert.equal(url, "/v1/host/projects/P9/test-setup");
+      assert.equal(options.method, "POST");
+      saved = options.body;
+      return {
+        project: {
+          projectId: "P9",
+          testSetup: saved.enabled
+            ? {
+                command: ["python", "-c", "pass"],
+                commandText: "python -c pass",
+                timeoutSeconds: 120,
+              }
+            : null,
+        },
+      };
+    } },
+    refresh: async () => { refreshed += 1; },
+    notice: (message) => notices.push(message),
+    closePanel: () => {},
+    ensureCapabilities: async () => ({ available: true, canAddProject: true }),
+  });
+  await modal.openTestSetupModal({
+    projectId: "P9", displayName: "Demo", canConfigureTestSetup: true, testSetup: null,
+  });
+  assert.equal(byId("projectTestSetupEnabled").attrs.checked, undefined);
+  assert.equal(byId("projectTestSetupCommand"), undefined);
+  assert.equal(byId("projectTestSetupSave").attrs.disabled, undefined);
+  byId("projectTestSetupEnabled").events.change({ target: { checked: true } });
+  assert.ok(byId("projectTestSetupCommand"));
+  assert.equal(byId("projectTestSetupSave").attrs.disabled, "disabled");
+  byId("projectTestSetupCommand").events.input({ target: { value: "python -c 'pass'" } });
+  byId("projectTestSetupTimeout").events.input({ target: { value: "120" } });
+  assert.equal(byId("projectTestSetupSave").attrs.disabled, "disabled");
+  byId("projectTestSetupConfirm").events.change({ target: { checked: true } });
+  await click("projectTestSetupSave");
+  assert.deepEqual(saved, {
+    enabled: true, command: "python -c 'pass'", timeoutSeconds: 120, confirmSetup: true,
+  });
+  assert.equal(modal.isOpen(), false);
+  assert.equal(refreshed, 1);
+  assert.equal(notices.length, 1);
+
+  // Disabling a saved setup needs no trust confirmation.
+  saved = null;
+  await modal.openTestSetupModal({
+    projectId: "P9", displayName: "Demo", canConfigureTestSetup: true,
+    testSetup: {
+      command: ["python", "-c", "pass"], commandText: "python -c pass",
+      timeoutSeconds: 120,
+    },
+  });
+  assert.equal(byId("projectTestSetupEnabled").attrs.checked, "checked");
+  byId("projectTestSetupEnabled").events.change({ target: { checked: false } });
+  assert.equal(byId("projectTestSetupCommand"), undefined);
+  await click("projectTestSetupSave");
+  assert.deepEqual(saved, {
+    enabled: false, command: null, timeoutSeconds: 120, confirmSetup: false,
+  });
+  assert.equal(refreshed, 2);
+}
+
+for (const locale of ["en", "zh"]) {
+  useLocale(locale);
+  globalThis.document = { body: new Element(), getElementById: byId, createElement: () => new Element() };
+  let saved = null;
+  let refreshed = 0;
+  const notices = [];
+  const modal = createProjectModal({
+    bridge: { async api(url, options) {
+      assert.equal(url, "/v1/host/projects/P9/reset-profile");
+      assert.equal(options.method, "POST");
+      saved = options.body;
+      return { project: { projectId: "P9", canResetProfile: false, testSetup: null } };
+    } },
+    refresh: async () => { refreshed += 1; },
+    notice: (message) => notices.push(message),
+    closePanel: () => {},
+    ensureCapabilities: async () => ({ available: true, canAddProject: true }),
+  });
+  await modal.openResetModal({
+    projectId: "P9", displayName: "Demo", canResetProfile: true,
+    profileResetKind: "remove-tests",
+  });
+  assert.ok(byId("projectResetConfirm"));
+  assert.equal(byId("projectResetSave").attrs.disabled, "disabled");
+  byId("projectResetConfirm").events.change({ target: { checked: true } });
+  await click("projectResetSave");
+  assert.deepEqual(saved, { confirmReset: true });
+  assert.equal(modal.isOpen(), false);
+  assert.equal(refreshed, 1);
+  assert.equal(notices.length, 1);
+}
 delete globalThis.document;
 console.log("project behaviour checks passed");

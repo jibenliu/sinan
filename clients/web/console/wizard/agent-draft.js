@@ -1,6 +1,6 @@
 import {
   normalizeMultilineText, REQUIREMENT_MAX_CHARS, applyCompilerResult,
-  scopeGoalToScenario, mergeManualRequirements,
+  scopeGoalToScenario, mergeManualRequirements, classifyObjectRef,
 } from "../core/goal.js";
 import { previewRequirements, previewErrorKey } from "../core/requirement-review.js";
 import { safeMessage } from "./text.js";
@@ -26,11 +26,11 @@ export function createAgentDraft({ ui, store, simple, nodes, checks, createState
   async function runAgentDraft(harnessRaw, profile = "") {
     if (ui.destroyed || agentDraftState.inFlight) return { ok: false };
     const tool = nodes.projectTools?.find((item) => item.value === harnessRaw);
-    const codeStarter = simple.simpleMode && simple.codeStarter;
+    const codeTests = simple.simpleMode && simple.codeTestsMode;
     const profileAllowed = simple.simpleMode && simple.simpleDelivery === profile && !store.draft.scenarioPackId &&
-      (profile === "code" ? codeStarter && tool?.canWrite : profile === "analysis" && !codeStarter && !tool?.readOnly);
+      (profile === "code" ? codeTests && tool?.canWrite : profile === "analysis" && !codeTests && !tool?.readOnly);
     const harness = profile ? profileAllowed && tool?.value
-      : !codeStarter && ["claude", "codex"].includes(harnessRaw) ? harnessRaw : "";
+      : !codeTests && ["claude", "codex"].includes(harnessRaw) ? harnessRaw : "";
     if (!harness) {
       agentDraftState = { inFlight: false, harness: "", error: T("wizardSimpleNoNode"), message: "" };
       render();
@@ -204,7 +204,120 @@ export function createAgentDraft({ ui, store, simple, nodes, checks, createState
     return showPlan(requirement, instruction, harness, false);
   }
 
-  async function showPlan(requirement, instruction, harness, fromProfile, loading, plan) {
+  function localScopePaths() {
+    const raw = String(simple.codeScopeText || "");
+    const items = raw.split(/[\r\n,]+/).map((item) => item.trim()).filter(Boolean);
+    if (!items.length) return { ok: false, error: T("wizardLocalPlanNeedPaths") };
+    if (items.length > 32) return { ok: false, error: T("wizardLocalPlanTooManyPaths") };
+    const refs = [];
+    for (const item of items) {
+      const value = item.startsWith("path:") ? item.slice(5) : item;
+      if (!value || value.length > 240 || /[\u0000-\u001f\u007f\\]/.test(value)) {
+        return { ok: false, error: T("wizardLocalPlanPathInvalid", { path: item }) };
+      }
+      const classified = classifyObjectRef("path:" + value);
+      if (classified.kind !== "path") {
+        return { ok: false, error: T("wizardLocalPlanPathInvalid", { path: item }) };
+      }
+      if (!refs.includes(classified.normalized)) refs.push(classified.normalized);
+    }
+    return { ok: true, refs };
+  }
+
+  async function runLocalScopePlan(harnessRaw) {
+    if (ui.destroyed || agentDraftState.inFlight) return { ok: false };
+    const tool = nodes.projectTools?.find((item) => item.value === harnessRaw);
+    if (!simple.simpleMode || simple.simpleDelivery !== "code" || simple.codeMode !== "agent" ||
+        simple.codeTestsMode || !tool?.value || tool.readOnly || !tool.canWrite) {
+      agentDraftState = { inFlight: false, harness: tool?.value || "",
+        error: T("wizardLocalPlanUnavailable"), message: "" };
+      render();
+      return { ok: false };
+    }
+    const harness = tool.value;
+    const requirement = normalizeMultilineText(store.draft.requirement);
+    if (requirement !== store.draft.requirement) store.draft.requirement = requirement;
+    if (!requirement.trim()) {
+      agentDraftState = { inFlight: false, harness,
+        error: T("wizardErrRequirementRequired"), message: "" };
+      render();
+      return { ok: false };
+    }
+    if (requirement.trim().length > REQUIREMENT_MAX_CHARS) {
+      agentDraftState = { inFlight: false, harness,
+        error: T("wizardAgentDraftError", { message: T("wizardErrRequirementTooLong", { max: REQUIREMENT_MAX_CHARS }) }),
+        message: "" };
+      render();
+      return { ok: false };
+    }
+    const scope = localScopePaths();
+    if (!scope.ok) {
+      agentDraftState = { inFlight: false, harness, error: scope.error, message: "" };
+      render();
+      return { ok: false };
+    }
+    const draft = store.draft;
+    let context = simple.draftContext();
+    beginSimpleDraft(requirement);
+    const delivery = simple.validateDelivery();
+    if (!delivery.ok) {
+      agentDraftState = { inFlight: false, harness,
+        error: delivery.message || T("wizardSimplePolicyUnavailable"), message: "" };
+      render();
+      return { ok: false };
+    }
+    agentDraftState = { inFlight: true, harness, error: "", message: "" };
+    context = simple.draftContext();
+    render();
+    const materialResult = await simple.prepareMaterials();
+    if (ui.destroyed) return { ok: false };
+    if (draft !== store.draft || context !== simple.draftContext()) {
+      agentDraftState = { inFlight: false, harness, error: T("wizardSimpleDraftChanged"), message: "" };
+      render();
+      return { ok: false };
+    }
+    if (!materialResult.ok) {
+      agentDraftState = { inFlight: false, harness,
+        error: materialResult.message || T("wizardSimpleMaterialsFailed", { message: "material resolution failed" }),
+        message: "" };
+      render();
+      return { ok: false };
+    }
+    const loading = updateExecutionField("harness", harness);
+    draft.goal = {
+      instructionRef: requirement,
+      allow: scope.refs.map((objectRef, index) => ({
+        clauseId: `C-ALLOW-LOCAL-${index + 1}`,
+        sourceRef: "requirement#chars:0-0",
+        subject: "DEVELOPMENT",
+        polarity: "ALLOW",
+        objectRef,
+        action: "write",
+        phase: "IMPLEMENT",
+        conditions: ["only inside the isolated workspace"],
+        exceptions: [],
+      })),
+      deny: [],
+      acceptanceRefs: [],
+      sourceRefs: [{ ref: "requirement", locator: "chars:0-0" }],
+    };
+    draft.requirements = [];
+    draft.questions = [];
+    draft.acceptanceCandidates = [];
+    draft.compilerCandidates = [];
+    draft.warnings = [];
+    draft.compiler = {
+      source: "agent-draft", attempted: true, ok: true, fallback: false, unverified: false, local: true,
+    };
+    return showPlan(
+      requirement, requirement, harness, false, loading, null,
+      T("wizardLocalPlanDone"),
+    );
+  }
+
+  async function showPlan(
+    requirement, instruction, harness, fromProfile, loading, plan, message = "",
+  ) {
     if (simple.simpleMode) {
       store.draft.simpleInput = requirement;
       simple.applyDelivery(instruction, fromProfile, plan);
@@ -221,7 +334,7 @@ export function createAgentDraft({ ui, store, simple, nodes, checks, createState
       inFlight: false,
       harness,
       error: "",
-      message: fromProfile ? "" : T("wizardAgentDraftDone", { harness: harness === "claude" ? "Claude" : "Codex" }),
+      message: message || (fromProfile ? "" : T("wizardAgentDraftDone", { harness: harness === "claude" ? "Claude" : "Codex" })),
     };
     if (simple.simpleMode) {
       clearSimpleReview();
@@ -243,6 +356,7 @@ export function createAgentDraft({ ui, store, simple, nodes, checks, createState
 
   return {
     runAgentDraft,
+    runLocalScopePlan,
     get agentDraftState() { return agentDraftState; },
   };
 }

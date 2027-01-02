@@ -15,7 +15,14 @@ _DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
 _REASONS = {
     "EXPORTED": {"EXPORTED"},
     "SKIPPED": {"NO_CHANGES", "NOT_CONFIGURED", "WORKSPACE_MISSING", "QUARANTINED"},
-    "FAILED": {"PERMISSION_DENIED", "SNAPSHOT_MISMATCH", "OUTPUT_INVALID", "EXPORT_FAILED"},
+    "FAILED": {
+        "PERMISSION_DENIED",
+        "SNAPSHOT_MISMATCH",
+        "OUTPUT_INVALID",
+        "EXPORT_FAILED",
+        "APPLY_CONFLICT",
+        "APPLY_FAILED",
+    },
 }
 _BASIC = {"taskId", "projectId", "status", "reasonCode"}
 _SNAPSHOT = {"manifestDigest", "baselineDigest", "fileCount", "deletedCount"}
@@ -44,6 +51,10 @@ def _validate(payload: dict[str, Any]) -> None:
             raise ValidationError("output counts do not match the result")
         if (payload["manifestDigest"] == payload["baselineDigest"]) != (reason == "NO_CHANGES"):
             raise ValidationError("output fingerprints do not match the result")
+    if "appliedToSource" in payload:
+        if payload["appliedToSource"] is not True or status != "EXPORTED":
+            raise ValidationError("appliedToSource is only valid for an exported result")
+        required = required | {"appliedToSource"}
     if set(payload) != required:
         raise ValidationError("unexpected or missing output receipt fields")
 

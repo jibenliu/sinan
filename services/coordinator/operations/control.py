@@ -14,6 +14,7 @@ from ..service.rules import (
     DEGRADED_CONTROL_STATUSES,
     IN_FLIGHT_CONTROL_STATUSES,
     MAX_STEER_INSTRUCTION_CHARS,
+    RETRY_OUTPUT_APPLY_KIND,
     STEER_ALLOWED_PHASES,
     STEER_RUN_KIND,
 )
@@ -257,6 +258,17 @@ class RequestCommand:
                 "EPOCH_STALE",
                 "epoch does not match the current run",
                 status=412,
+            )
+
+        if self.kind == RETRY_OUTPUT_APPLY_KIND:
+            return self._queue_output_retry(
+                conn,
+                task_row=task_row,
+                run=run,
+                ids=ids,
+                write_outbox=write_outbox,
+                now=now,
+                now_text=now_text,
             )
 
         task = _task_from_row(task_row)
@@ -571,6 +583,142 @@ class RequestCommand:
         )
         return response
 
+    def _queue_output_retry(
+        self,
+        conn: Connection,
+        *,
+        task_row: Any,
+        run: Any,
+        ids: IdGenerator,
+        write_outbox: OutboxWriter,
+        now: datetime,
+        now_text: str,
+    ) -> dict[str, Any]:
+        """Queue one lease-less retry without changing task state or approval.
+
+        The output mirror receipt is immutable; only the node-reported
+        source-apply state changes. A retry is allowed only after that state
+        recorded a failure, and only one retry may be in flight.
+        """
+        if task_row["phase"] != "DONE":
+            raise Conflict(
+                "INVALID_TASK_STATE",
+                "output apply retry requires a DONE task",
+            )
+        raw = task_row["output_apply_json"]
+        current = json.loads(raw) if raw else None
+        if (
+            not isinstance(current, dict)
+            or current.get("status") != "FAILED"
+            or current.get("runId") != self.run_id
+        ):
+            raise Conflict(
+                "OUTPUT_APPLY_NOT_RETRYABLE",
+                "the current accepted run has no failed project apply to retry",
+            )
+        in_flight = conn.execute(
+            """
+            SELECT command_id, status FROM commands
+            WHERE task_id = ? AND run_id = ? AND kind = ?
+              AND status IN ('PENDING', 'DELIVERED', 'ACCEPTED')
+            ORDER BY rowid DESC LIMIT 1
+            """,
+            (self.task_id, self.run_id, RETRY_OUTPUT_APPLY_KIND),
+        ).fetchone()
+        if in_flight is not None:
+            raise Conflict(
+                "OUTPUT_APPLY_IN_PROGRESS",
+                f"output apply retry {in_flight['command_id']} is already "
+                f"{in_flight['status']}",
+            )
+        target_node = run["node_id"]
+        if not target_node:
+            raise Conflict("NO_NODE_TARGET", "task run has no execution node")
+        start_command = conn.execute(
+            """
+            SELECT * FROM commands
+            WHERE task_id = ? AND run_id = ? AND kind = 'START_RUN'
+            ORDER BY rowid DESC LIMIT 1
+            """,
+            (self.task_id, self.run_id),
+        ).fetchone()
+        command_id = ids.new_id("cmd")
+        payload_digest = _digest(
+            {
+                "taskId": self.task_id,
+                "runId": self.run_id,
+                "epoch": self.epoch,
+                "kind": self.kind,
+                "reason": self.reason,
+            }
+        )
+        conn.execute(
+            """
+            INSERT INTO commands(
+                command_id, task_id, run_id, epoch, kind, expected_phase,
+                target_node_id, capability_ref, harness, mode, sop_ref,
+                payload_digest, instruction, status, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, 'DONE', ?, ?, ?, ?, ?, ?, NULL, 'PENDING', ?, ?)
+            """,
+            (
+                command_id,
+                self.task_id,
+                self.run_id,
+                self.epoch,
+                self.kind,
+                target_node,
+                start_command["capability_ref"] if start_command else None,
+                start_command["harness"] if start_command else None,
+                start_command["mode"] if start_command else None,
+                start_command["sop_ref"] if start_command else None,
+                payload_digest,
+                now_text,
+                now_text,
+            ),
+        )
+        write_outbox(
+            conn,
+            "command",
+            command_id,
+            "CommandQueued",
+            {
+                "commandId": command_id,
+                "taskId": self.task_id,
+                "kind": self.kind,
+                "runId": self.run_id,
+                "epoch": self.epoch,
+                "targetNodeId": target_node,
+                "reason": self.reason,
+            },
+            now,
+        )
+        response = {
+            "taskId": self.task_id,
+            "commandId": command_id,
+            "kind": self.kind,
+            "status": "PENDING",
+            "phase": task_row["phase"],
+            "taskRev": str(task_row["rev"]),
+            "commandUrl": f"/v1/commands/{command_id}",
+        }
+        conn.execute(
+            """
+            INSERT INTO idempotency_keys(
+                scope, idempotency_key, request_digest, response_json,
+                resource_id, created_at, updated_at
+            ) VALUES ('P4:request_command', ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                self.idempotency_key,
+                self.request_digest,
+                _canonical_json(response),
+                self.task_id,
+                now_text,
+                now_text,
+            ),
+        )
+        return response
+
 
 def prepare_request_command(
     *,
@@ -606,10 +754,10 @@ def prepare_request_command(
         or epoch < 0
     ):
         raise ValidationError("epoch must be a non-negative integer")
-    if kind not in CONTROL_COMMAND_KINDS:
+    if kind not in CONTROL_COMMAND_KINDS and kind != RETRY_OUTPUT_APPLY_KIND:
         raise Unsupported(
-            "P4 supports only REQUEST_STOP, CANCEL_RUN, REQUEST_REPLAN "
-            "and STEER_RUN"
+            "P4 supports only REQUEST_STOP, CANCEL_RUN, REQUEST_REPLAN, "
+            "STEER_RUN and RETRY_OUTPUT_APPLY"
         )
     instruction = _normalize_steer_instruction(kind, instruction)
 

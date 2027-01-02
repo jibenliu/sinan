@@ -252,7 +252,10 @@ function draftPreview(data, actions) {
     el("div", { className: "ac-simple-target" }, [
       el("code", { text: draft.output }),
       el("p", { text: t("projectDraftChecks", { sections }) }),
-      el("span", { className: "ac-hint", text: t("projectDraftStorage") }),
+      el("span", {
+        className: "ac-hint",
+        text: t(draft.appliedToSource ? "projectDraftStorageApplied" : "projectDraftStorage"),
+      }),
     ]),
     draft.validationId
       ? el("p", {
@@ -262,6 +265,27 @@ function draftPreview(data, actions) {
       : el("button", {
           id: "projectValidateDraft", className: "ac-button ac-primary",
           attrs: { type: "button" }, text: t("projectValidateDraft"),
+          on: { click: actions.validateDraft },
+        }),
+  ]);
+}
+
+function workspacePreview(draft, actions) {
+  return el("div", {
+    className: "ac-project-profile-section",
+    attrs: { "data-project-profile-draft": "workspace" },
+  }, [
+    el("strong", { text: t("projectWorkspaceDraftTitle") }),
+    el("p", { className: "ac-hint", text: t("projectWorkspaceDraftChecks") }),
+    el("p", { className: "ac-hint", text: t("projectWorkspaceDraftStorage") }),
+    draft.validationId
+      ? el("p", {
+          id: "projectDraftValidated", className: "ac-inline-note",
+          attrs: { role: "status", tabindex: "-1" }, text: t("projectWorkspaceDraftValidated"),
+        })
+      : el("button", {
+          id: "projectValidateDraft", className: "ac-button ac-primary",
+          attrs: { type: "button" }, text: t("projectValidateWorkspaceDraft"),
           on: { click: actions.validateDraft },
         }),
   ]);
@@ -283,22 +307,38 @@ export function renderRefreshStep(dialog, state, actions) {
       className: "ac-inline-note", attrs: { "data-tone": "error", role: "alert" }, text: preview.error,
     }));
   } else if (data) {
-    body.append(el("div", { className: "ac-project-selected-path", id: "projectRefreshCurrent" }, [
-      el("span", { text: t("projectRefreshCurrent", { count: data.previousCount }) }),
-      el("code", { text: data.activeSources.join(", ") }),
-    ]));
-    if (data.changedSources?.length) {
-      body.append(el("p", { className: "ac-inline-note", id: "projectChangedTests",
-        text: t("projectChangedTests", { paths: data.changedSources.join(", ") }) }));
+    if (data.needsCode) {
+      body.append(el("p", { className: "ac-hint", id: "projectAddChecksHint", text: t("projectAddChecksHint") }));
+      const choices = draftChoices(data);
+      if (draft) body.append(codePreview(state, actions));
+      else appendNodes(body,
+        choices.length ? draftPicker(choices, state, actions)
+          : el("p", { className: "ac-inline-note", attrs: { "data-tone": "warning", role: "alert" }, text: t("projectAddChecksNone") }),
+        setupHints(data)
+      );
+    } else {
+      body.append(el("div", { className: "ac-project-selected-path", id: "projectRefreshCurrent" }, [
+        el("span", { text: t("projectRefreshCurrent", { count: data.previousCount }) }),
+        el("code", { text: data.activeSources.join(", ") }),
+      ]));
+      if (data.changedSources?.length) {
+        body.append(el("p", { className: "ac-inline-note", id: "projectChangedTests",
+          text: t("projectChangedTests", { paths: data.changedSources.join(", ") }) }));
+      }
+      if (draft) body.append(codePreview(state, actions));
+      else appendNodes(body,
+        el("p", { className: "ac-inline-note", attrs: { "data-tone": "warning", role: "alert" }, text: t("projectRefreshScope") }),
+        setupHints(data)
+      );
     }
-    if (draft) body.append(codePreview(state, actions));
-    else appendNodes(body,
-      el("p", { className: "ac-inline-note", attrs: { "data-tone": "warning", role: "alert" }, text: t("projectRefreshScope") }),
-      setupHints(data)
-    );
   }
+  const addChecks = data?.needsCode === true;
   dialog.append(
-    renderModalHeader("projectRefreshTitle", t("projectRefreshSubtitle"), actions),
+    renderModalHeader(
+      addChecks ? "projectAddChecksTitle" : "projectRefreshTitle",
+      t(addChecks ? "projectAddChecksSubtitle" : "projectRefreshSubtitle"),
+      actions,
+    ),
     body,
     el("div", { className: "ac-project-modal-actions" }, [
       el("button", {
@@ -316,8 +356,276 @@ export function renderRefreshStep(dialog, state, actions) {
           type: "button", disabled: busy || !draft?.validationId ? "disabled" : undefined,
           "aria-describedby": adapter ? "projectCodeTrust projectSourcePath projectCodeScope" : undefined,
         },
-        text: t(busy ? "projectRefreshApplying" : adapter ? "projectRefreshAdapter" : "projectRefreshApply"),
+        text: t(busy ? "projectRefreshApplying"
+          : addChecks ? "projectAddChecksApply" : adapter ? "projectRefreshAdapter" : "projectRefreshApply"),
         on: { click: actions.applyRefresh },
+      }),
+    ])
+  );
+}
+
+export function renderOutputStep(dialog, state, actions) {
+  const { outputProject, output } = state;
+  const body = el("section", { className: "ac-project-modal-body" }, [
+    el("strong", { id: "projectOutputProject", className: "ac-project-item-name", text: outputProject.displayName }),
+    el("label", { className: "ac-wizard-label", attrs: { for: "projectOutputApply" } }, [
+      el("span", { text: t("projectOutputApply") }),
+      el("input", {
+        id: "projectOutputApply",
+        attrs: {
+          type: "checkbox",
+          checked: output.applyToSource ? "checked" : undefined,
+          disabled: state.busy ? "disabled" : undefined,
+        },
+        on: {
+          change: (event) => {
+            if (!state) return;
+            output.applyToSource = event.target.checked === true;
+          },
+        },
+      }),
+      el("span", { className: "ac-hint", text: t("projectOutputApplyHint") }),
+    ]),
+    el("label", { className: "ac-wizard-label", attrs: { for: "projectOutputDirectory" } }, [
+      el("span", { text: t("projectOutputDirectory") }),
+      el("input", {
+        className: "ac-input",
+        id: "projectOutputDirectory",
+        value: output.directory,
+        attrs: {
+          type: "text",
+          autocomplete: "off",
+          spellcheck: "false",
+          placeholder: output.defaultDirectory,
+          disabled: state.busy ? "disabled" : undefined,
+        },
+        on: {
+          input: (event) => {
+            if (state) output.directory = event.target.value;
+          },
+        },
+      }),
+      el("span", { className: "ac-hint", text: t("projectOutputDirectoryHint") }),
+    ]),
+    el("p", { className: "ac-hint", id: "projectOutputDefault", text: t("projectOutputDefault", { path: output.defaultDirectory }) }),
+    output.directory
+      ? el("p", { className: "ac-hint", id: "projectOutputCurrent", text: t("projectOutputCurrent", { path: output.effectiveDirectory }) })
+      : null,
+    state.error
+      ? el("p", { className: "ac-inline-note", attrs: { "data-tone": "error", role: "alert" }, id: "projectOutputError", text: state.error })
+      : null,
+  ]);
+  dialog.append(
+    renderModalHeader("projectOutputTitle", t("projectOutputSubtitle"), actions),
+    body,
+    el("div", { className: "ac-project-modal-actions" }, [
+      el("button", {
+        className: "ac-button",
+        attrs: { type: "button", disabled: state.busy ? "disabled" : undefined },
+        text: t("wizardCancel"),
+        on: { click: () => actions.closeModal() },
+      }),
+      el("button", {
+        className: "ac-button ac-primary",
+        id: "projectOutputSave",
+        attrs: { type: "button", disabled: state.busy ? "disabled" : undefined },
+        text: t(state.busy ? "projectOutputSaving" : "projectOutputSave"),
+        on: { click: () => { void actions.saveOutput(); } },
+      }),
+    ])
+  );
+}
+
+export function renderTestSetupStep(dialog, state, actions) {
+  const { testSetupProject, testSetup } = state;
+  const timeout = Number(testSetup.timeoutSeconds);
+  const invalid = testSetup.enabled && (
+    !testSetup.command.trim() || !Number.isInteger(timeout) || timeout < 1 || timeout > 600
+  );
+  const body = el("section", { className: "ac-project-modal-body" }, [
+    el("strong", { id: "projectTestSetupProject", className: "ac-project-item-name", text: testSetupProject.displayName }),
+    el("p", { className: "ac-inline-note", attrs: { "data-tone": "warning", role: "alert" }, text: t("projectTestSetupWarning") }),
+    el("label", { className: "ac-wizard-label", attrs: { for: "projectTestSetupEnabled" } }, [
+      el("span", { text: t("projectTestSetupEnabled") }),
+      el("input", {
+        id: "projectTestSetupEnabled",
+        attrs: {
+          type: "checkbox",
+          checked: testSetup.enabled ? "checked" : undefined,
+          disabled: state.busy ? "disabled" : undefined,
+        },
+        on: {
+          change: (event) => {
+            if (!state) return;
+            testSetup.enabled = event.target.checked === true;
+            if (!testSetup.enabled) testSetup.confirmed = false;
+            actions.renderModal();
+          },
+        },
+      }),
+      el("span", { className: "ac-hint", text: t("projectTestSetupEnabledHint") }),
+    ]),
+    ...(testSetup.enabled ? [
+      el("label", { className: "ac-wizard-label", attrs: { for: "projectTestSetupCommand" } }, [
+        el("span", { text: t("projectTestSetupCommand") }),
+        el("input", {
+          className: "ac-input",
+          id: "projectTestSetupCommand",
+          value: testSetup.command,
+          attrs: {
+            type: "text",
+            autocomplete: "off",
+            spellcheck: "false",
+            placeholder: t("projectTestSetupCommandPlaceholder"),
+            disabled: state.busy ? "disabled" : undefined,
+          },
+          on: {
+            input: (event) => {
+              if (state) testSetup.command = event.target.value;
+            },
+          },
+        }),
+        el("span", { className: "ac-hint", text: t("projectTestSetupCommandHint") }),
+      ]),
+      el("label", { className: "ac-wizard-label", attrs: { for: "projectTestSetupTimeout" } }, [
+        el("span", { text: t("projectTestSetupTimeout") }),
+        el("input", {
+          className: "ac-input",
+          id: "projectTestSetupTimeout",
+          value: testSetup.timeoutSeconds,
+          attrs: {
+            type: "number",
+            min: "1",
+            max: "600",
+            step: "1",
+            disabled: state.busy ? "disabled" : undefined,
+          },
+          on: {
+            input: (event) => {
+              if (state) testSetup.timeoutSeconds = event.target.value;
+            },
+          },
+        }),
+        el("span", { className: "ac-hint", text: t("projectTestSetupTimeoutHint") }),
+      ]),
+      el("label", { className: "ac-wizard-label", attrs: { for: "projectTestSetupConfirm" } }, [
+        el("span", { text: t("projectTestSetupConfirm") }),
+        el("input", {
+          id: "projectTestSetupConfirm",
+          attrs: {
+            type: "checkbox",
+            checked: testSetup.confirmed ? "checked" : undefined,
+            disabled: state.busy ? "disabled" : undefined,
+          },
+          on: {
+            change: (event) => {
+              if (!state) return;
+              testSetup.confirmed = event.target.checked === true;
+              actions.renderModal();
+            },
+          },
+        }),
+      ]),
+    ] : []),
+    state.error
+      ? el("p", { className: "ac-inline-note", attrs: { "data-tone": "error", role: "alert" }, id: "projectTestSetupError", text: state.error })
+      : null,
+  ]);
+  dialog.append(
+    renderModalHeader("projectTestSetupTitle", t("projectTestSetupSubtitle"), actions),
+    body,
+    el("div", { className: "ac-project-modal-actions" }, [
+      el("button", {
+        className: "ac-button",
+        attrs: { type: "button", disabled: state.busy ? "disabled" : undefined },
+        text: t("wizardCancel"),
+        on: { click: () => actions.closeModal() },
+      }),
+      el("button", {
+        className: "ac-button ac-primary",
+        id: "projectTestSetupSave",
+        attrs: {
+          type: "button",
+          disabled: state.busy || invalid || (testSetup.enabled && !testSetup.confirmed)
+            ? "disabled"
+            : undefined,
+        },
+        text: t(state.busy ? "projectTestSetupSaving" : "projectTestSetupSave"),
+        on: { click: () => { void actions.saveTestSetup(); } },
+      }),
+    ])
+  );
+}
+
+export function renderResetStep(dialog, state, actions) {
+  const { resetProject, reset } = state;
+  const removing = resetProject.kind === "remove-tests";
+  const body = el("section", { className: "ac-project-modal-body" }, [
+    el("strong", {
+      id: "projectResetProject",
+      className: "ac-project-item-name",
+      text: resetProject.displayName,
+    }),
+    el("p", {
+      className: "ac-inline-note",
+      attrs: { "data-tone": "warning", role: "alert" },
+      text: t("projectResetWarning"),
+    }),
+    el("label", { className: "ac-wizard-label", attrs: { for: "projectResetConfirm" } }, [
+      el("span", { text: t("projectResetConfirm") }),
+      el("input", {
+        id: "projectResetConfirm",
+        attrs: {
+          type: "checkbox",
+          checked: reset.confirmed ? "checked" : undefined,
+          disabled: state.busy ? "disabled" : undefined,
+        },
+        on: {
+          change: (event) => {
+            if (!state) return;
+            reset.confirmed = event.target.checked === true;
+            actions.renderModal();
+          },
+        },
+      }),
+    ]),
+    state.error
+      ? el("p", {
+          className: "ac-inline-note",
+          attrs: { "data-tone": "error", role: "alert", id: "projectResetError" },
+          text: state.error,
+        })
+      : null,
+  ]);
+  dialog.append(
+    renderModalHeader(
+      removing ? "projectResetTestsTitle" : "projectResetWorkspaceTitle",
+      t(removing ? "projectResetTestsSubtitle" : "projectResetWorkspaceSubtitle"),
+      actions
+    ),
+    body,
+    el("div", { className: "ac-project-modal-actions" }, [
+      el("button", {
+        className: "ac-button",
+        attrs: { type: "button", disabled: state.busy ? "disabled" : undefined },
+        text: t("wizardCancel"),
+        on: { click: () => actions.closeModal() },
+      }),
+      el("button", {
+        className: "ac-button ac-primary",
+        id: "projectResetSave",
+        attrs: {
+          type: "button",
+          disabled: state.busy || !reset.confirmed ? "disabled" : undefined,
+        },
+        text: t(
+          state.busy
+            ? "projectResetSaving"
+            : removing
+              ? "projectResetTestsSave"
+              : "projectResetWorkspaceSave"
+        ),
+        on: { click: () => { void actions.saveResetProfile(); } },
       }),
     ])
   );
@@ -398,7 +706,8 @@ export function renderConfirmStep(dialog, state, actions) {
         ...setupHints(data),
         draftPicker(choices, state, actions),
         state.draft?.engine ? codePreview(state, actions)
-          : state.draft ? draftPreview(data, actions) : null,
+          : state.draft?.kind === "workspace" ? workspacePreview(state.draft, actions)
+            : state.draft ? draftPreview(data, actions) : null,
         choices.length ? null : el("p", { className: "ac-hint", text: t("projectProfileHint") }),
         choices.length ? null : validCandidates.length
           ? el("div", { className: "ac-project-profile-list", attrs: { role: "radiogroup", "aria-label": t("projectProfileTitle") } },
@@ -521,7 +830,9 @@ export function renderConfirmStep(dialog, state, actions) {
               : undefined,
         },
         text: t(state.busy ? "projectAdding" : adapter ? "projectConfirmAdapter"
-          : state.draft?.engine ? "projectConfirmCode" : state.draft ? "projectConfirmDraft" : "projectAddSubmit"),
+          : state.draft?.engine ? "projectConfirmCode"
+            : state.draft?.kind === "workspace" ? "projectConfirmWorkspace"
+              : state.draft ? "projectConfirmDraft" : "projectAddSubmit"),
         on: { click: () => { void actions.submitAdd(); } },
       }),
     ])

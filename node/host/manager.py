@@ -486,6 +486,8 @@ class HostManager(SupervisionMixin, OnboardingMixin, RefreshMixin):
 
     def _project_view(self, record: dict[str, Any]) -> dict[str, Any]:
         runtime = self._workers.get(record["projectId"])
+        active = active_code(self.data_dir, record)
+        reset_kind = self._profile_reset_kind(record, active)
         worker: dict[str, Any] = {
             "nodeId": record["workerNodeId"],
             "state": runtime.state if runtime is not None else "unknown",
@@ -508,7 +510,14 @@ class HostManager(SupervisionMixin, OnboardingMixin, RefreshMixin):
             "sourceFingerprint": record["sourceFingerprint"],
             "gitRemoteIdentity": record.get("gitRemoteIdentity"),
             "profileSummary": record.get("profileSummary") or {},
-            "canRefreshCode": self._draft_write_capable and active_code(self.data_dir, record) is not None,
+            "outputSettings": self._output_configuration(record),
+            "testSetup": self._current_test_setup(record),
+            "canConfigureTestSetup": bool(
+                self._draft_write_capable and active is not None and active.modules
+            ),
+            "profileResetKind": reset_kind,
+            "canResetProfile": bool(self._draft_write_capable and reset_kind is not None),
+            "canRefreshCode": self._draft_write_capable and active is not None,
             "worker": worker,
             "createdAt": record.get("addedAt"),
             "updatedAt": record.get("updatedAt"),

@@ -12,6 +12,7 @@ from typing import Any
 
 from ..operations import (
     devices,
+    output_apply,
     output_receipts,
     projects as project_operations,
     sessions as development_session_ops,
@@ -317,6 +318,15 @@ class ProjectsMixin:
     ) -> dict[str, Any]:
         with self.store.transaction() as conn:
             return output_receipts.record(
+                conn, node_id=node_id, run_id=run_id, payload=payload,
+                now_text=_iso(self.clock.now()),
+            )
+
+    def record_output_apply(
+        self, node_id: str, run_id: str, payload: dict[str, Any],
+    ) -> dict[str, Any]:
+        with self.store.transaction() as conn:
+            return output_apply.record(
                 conn, node_id=node_id, run_id=run_id, payload=payload,
                 now_text=_iso(self.clock.now()),
             )

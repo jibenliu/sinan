@@ -308,7 +308,7 @@ class RefreshTests(unittest.TestCase):
                 with self.assertRaises(HostError):
                     self.refresh(**apply)
 
-    def test_legacy_generated_profile_can_refresh_but_manual_or_tampered_files_cannot(self):
+    def test_tampered_or_unmanaged_profiles_cannot_refresh(self):
         self.register()
         profile = Path(self.original["profilePath"])
         checks = profile.with_name("checks.json")
@@ -323,9 +323,11 @@ class RefreshTests(unittest.TestCase):
         state["projects"][0].pop("hostCodeDigest")
         (self.data / "host.json").write_text(json.dumps(state))
         self.host = self.manager()
-        _, apply = self.validate()
-        self.assertTrue(self.refresh(**apply)["applied"])
-        self.assertIsNone(self.host._workers["Example"].process)
+        self.assertFalse(
+            self.host.list_projects()["projects"][0]["canRefreshCode"]
+        )
+        with self.assertRaises(HostError):
+            self.refresh()
         self.host.remove_project("Example")
         explicit = self.host.add_project({**self.path, **self.project, "profilePath": str(profile)})
         self.assertFalse(explicit["project"]["canRefreshCode"])

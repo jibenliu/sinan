@@ -29,6 +29,7 @@ _PROFILE_FIELDS = (
     "hasWorktreeRoot",
     "hasOutputDir",
     "outputSessionIndex",
+    "applyToSource",
     "assertionPackCount",
     "hasAssertionMapping",
     "hasTestRunnerConfig",

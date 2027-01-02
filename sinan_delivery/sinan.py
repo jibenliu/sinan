@@ -73,7 +73,9 @@ def default_transport(
     if method != "GET":
         raise DeliveryError("内部错误：只读客户端不允许非 GET 请求")
     request = urllib.request.Request(url, headers=headers, method="GET")
-    opener = urllib.request.build_opener(_NoRedirect())
+    opener = urllib.request.build_opener(
+        urllib.request.ProxyHandler({}), _NoRedirect()
+    )
     try:
         with opener.open(request, timeout=timeout) as response:
             status = int(response.status)

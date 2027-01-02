@@ -245,8 +245,7 @@ def _build_session_plan(
                 seen_ref_names.add(name)
                 raw_refs.append((name, commit))
 
-        # Provider convention: refs under refs/heads/sinan-rescue/<session>/
-        # (legacy: refs/heads/sinan/<session>/).
+        # Provider convention: refs under refs/heads/sinan-rescue/<session>/.
         if _is_session_id(session_id):
             prefix_refs = repo_reader.rescue_refs(session_id)
             if prefix_refs is None:

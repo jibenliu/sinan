@@ -42,6 +42,34 @@ from node.workspace.local.errors import (
     WorkspaceNotFound,
     WorkspaceQuarantined,
 )
+from node.workspace.project_profile import (
+    MAX_EXCLUDE_NAME_CHARS,
+    MAX_EXCLUDE_NAMES,
+)
+
+
+def _bundle_exclude_names(
+    raw: Any, default: tuple[str, ...],
+) -> tuple[str, ...]:
+    if raw is None:
+        return tuple(sorted(set(default) | {".git"}))
+    if (
+        isinstance(raw, list)
+        and len(raw) <= MAX_EXCLUDE_NAMES
+        and len(set(item for item in raw if isinstance(item, str))) == len(raw)
+        and all(
+            isinstance(name, str)
+            and name
+            and name not in {".", ".."}
+            and len(name) <= MAX_EXCLUDE_NAME_CHARS
+            and "/" not in name
+            and "\\" not in name
+            and "\x00" not in name
+            for name in raw
+        )
+    ):
+        return tuple(sorted(set(raw) | {".git"}))
+    raise WorkspaceBundleError("workspace bundle exclude list is invalid")
 
 
 class LocalWorkspaceBundleMixin:
@@ -109,8 +137,18 @@ class LocalWorkspaceBundleMixin:
             or prior_handle.baseline_digest != baseline_digest
         ):
             raise WorkspaceError("prior workspace baseline digest mismatch")
-        self._reject_unsafe_entries(prior_work)
-        manifest = self._manifest(prior_work)
+        prior_excludes = _bundle_exclude_names(
+            prior_meta.get("exclude"), tuple(sorted(self.default_exclude))
+        )
+        if any(
+            any(part in set(prior_excludes) for part in entry["path"].split("/"))
+            for entry in baseline
+        ):
+            raise WorkspaceBundleError(
+                "workspace bundle baseline contains excluded paths"
+            )
+        self._reject_unsafe_entries(prior_work, prior_excludes)
+        manifest = self._manifest(prior_work, prior_excludes)
         candidate_digest = _digest(manifest)
         if prior_meta.get("sealed"):
             sealed_digest = prior_meta.get("sealedDigest")
@@ -179,6 +217,7 @@ class LocalWorkspaceBundleMixin:
             "candidateDigest": candidate_digest,
             "fileCount": len(manifest),
             "baselineFileCount": len(baseline),
+            "exclude": list(prior_excludes),
             "baseRef": base_ref if isinstance(base_ref, str) else None,
         }
         metadata_bytes = json.dumps(
@@ -200,9 +239,13 @@ class LocalWorkspaceBundleMixin:
             )
         directories = sorted(
             {
-                path.relative_to(prior_work).as_posix()
+                relative
                 for path in prior_work.rglob("*")
                 if path.is_dir() and not path.is_symlink()
+                for relative in [path.relative_to(prior_work).as_posix()]
+                if not any(
+                    part in set(prior_excludes) for part in relative.split("/")
+                )
             }
         )
 
@@ -331,6 +374,26 @@ class LocalWorkspaceBundleMixin:
             file_cap=file_cap,
             uncompressed_cap=uncompressed_cap,
         )
+        bundle_excludes = set(
+            _bundle_exclude_names(
+                metadata.get("exclude"), tuple(sorted(self.default_exclude))
+            )
+        )
+        excluded = set(bundle_excludes)
+
+        def _excluded_relative(relative: str) -> bool:
+            return any(part in excluded for part in relative.split("/"))
+
+        if (
+            any(_excluded_relative(path) for path in work_files)
+            or any(_excluded_relative(path) for path in baseline_work_files)
+            or any(
+                _excluded_relative(entry["path"]) for entry in baseline
+            )
+        ):
+            raise WorkspaceBundleError(
+                "workspace bundle contains excluded paths"
+            )
         baseline_digest = _digest(baseline)
         baseline_entries = {entry["path"]: entry for entry in baseline}
         for relative, data in baseline_work_files.items():
@@ -432,7 +495,7 @@ class LocalWorkspaceBundleMixin:
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(data)
             self._make_files_writable(work)
-            if self._manifest(work) != work_manifest:
+            if self._manifest(work, bundle_excludes) != work_manifest:
                 raise WorkspaceBundleError(
                     "imported workspace content does not match bundle"
                 )
@@ -448,7 +511,7 @@ class LocalWorkspaceBundleMixin:
                 "workspaceId": workspace_id,
                 "sourcePath": provenance_source,
                 "baseRef": base_ref,
-                "exclude": sorted(self.default_exclude),
+                "exclude": sorted(bundle_excludes),
                 "workspaceRev": revision,
                 "baselineDigest": baseline_digest,
                 "sealed": False,

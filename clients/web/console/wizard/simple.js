@@ -26,8 +26,11 @@ import {
 import {
   acceptanceCatalog,
   CODE_CHECK,
+  deliveryAcceptanceCatalog,
   codeStarterScope,
   sameCodeScope,
+  hasGeneralCode,
+  hasAnalysisChecks,
   hasDocumentStarter,
   validCodePath,
   analysisCovered,
@@ -78,6 +81,9 @@ export function createSimpleMode({
   let simpleAcceptanceTouched = false;
   // Analysis-doc delivery profile + optional material snapshots (links/local files).
   let simpleDelivery = "code";
+  let simpleCodeMode = "";
+  // User-authored fallback scope for general code tasks.
+  let simpleCodeScopeText = "";
   let documentStarter = false;
   // Only an untouched field follows project discovery. Empty and previously
   // saved inputs must be validated, never widened to a new default.
@@ -100,8 +106,15 @@ export function createSimpleMode({
     get refreshing() { return refreshing; },
     get documentStarter() { return documentStarter; },
     get codeStarter() { return Boolean(codeScope()); },
+    get codeStarterOnly() { return codeStarterOnly(); },
+    get codeTestsAvailable() { return codeTestsAvailable(); },
+    get generalCodeAvailable() { return generalCodeAvailable(); },
+    get analysisChecksAvailable() { return analysisChecksAvailable(); },
+    get codeMode() { return codeTaskMode(); },
+    get codeTestsMode() { return codeTestsModeActive(); },
     get codeScope() { return codeScope(); },
     get codePlan() { return codePlan(); },
+    get codeScopeText() { return simpleCodeScopeText; },
     get simpleCodePath() { return codePath(); },
     get plannedCodeScope() { return plannedCodeScope; },
     get requirementPlan() { return requirementPlan; },
@@ -142,6 +155,32 @@ export function createSimpleMode({
     return store.draft.scenarioPackId ? null : codeStarterScope(nodes.projectNodes);
   }
 
+  function codeTestsAvailable() {
+    return Boolean(codeScope());
+  }
+
+  function generalCodeAvailable() {
+    return !store.draft.scenarioPackId && hasGeneralCode(nodes.projectNodes);
+  }
+
+  function analysisChecksAvailable() {
+    return !store.draft.scenarioPackId && hasAnalysisChecks(nodes.projectNodes);
+  }
+
+  function codeStarterOnly() {
+    return codeTestsAvailable() && !generalCodeAvailable() && !analysisChecksAvailable();
+  }
+
+  function codeTaskMode() {
+    if (!codeTestsAvailable()) return "agent";
+    if (!generalCodeAvailable()) return "tests";
+    return simpleCodeMode === "agent" ? "agent" : "tests";
+  }
+
+  function codeTestsModeActive() {
+    return simpleDelivery === "code" && codeTaskMode() === "tests" && codeTestsAvailable();
+  }
+
   function codePath() {
     return simpleCodePath ?? codeScope()?.source ?? "";
   }
@@ -149,7 +188,7 @@ export function createSimpleMode({
   // Keep a reviewed code plan pinned even if a subsequent heartbeat removes
   // the project checks. It must never fall back to generic acceptance.
   function codePlan() {
-    return simpleDelivery === "code" && store.draft.compiler?.source === "project-profile";
+    return codeTestsModeActive() && store.draft.compiler?.source === "project-profile";
   }
 
   function deliveryDirective(profile, path) {
@@ -168,6 +207,8 @@ export function createSimpleMode({
       simpleCodePath = "";
     }
     if (!saved) return;
+    simpleCodeMode = saved.codeMode === "agent" ? "agent" : saved.codeMode === "tests" ? "tests" : "";
+    simpleCodeScopeText = typeof saved.codeScope === "string" ? saved.codeScope.slice(0, 512) : "";
     simpleDelivery = saved.type;
     sessions.select(saved.session, true);
     // Older drafts may retain the last Markdown path even in code mode.
@@ -185,14 +226,14 @@ export function createSimpleMode({
     const path = simpleDelivery === "code" && (codeScope() || simpleCodePath !== null)
       ? "path:" + codePath() : simpleAnalysisPathTouched ? simpleAnalysisPath : "";
     store.draft.deliveryPreferences = {
-      type: simpleDelivery, path,
+      type: simpleDelivery, codeMode: simpleCodeMode, path, codeScope: simpleCodeScopeText,
       session: sessions.id, needsMaterials: Boolean(simpleMaterialText.trim()),
     };
     store.scheduleSave?.();
   }
 
   function draftContext() {
-    return JSON.stringify([simpleMode, simpleDelivery, simpleAnalysisPath, simpleCodePath, codeScope(), sessions.id,
+    return JSON.stringify([simpleMode, simpleDelivery, simpleCodeMode, simpleCodeScopeText, simpleAnalysisPath, simpleCodePath, codeScope(), sessions.id,
       simpleMaterialText, store.draft.requirement, store.draft.scenarioPackId,
       store.draft.execution?.harness, store.currentScope?.()]);
   }
@@ -362,7 +403,11 @@ export function createSimpleMode({
 
   function simpleAcceptanceCatalog() {
     if (codePlan() && !sameCodeScope(plannedCodeScope, codeScope())) return [];
-    return acceptanceCatalog(nodes.nodesState, store.draft.selectedNodeId);
+    return deliveryAcceptanceCatalog(
+      acceptanceCatalog(nodes.nodesState, store.draft.selectedNodeId),
+      simpleDelivery,
+      codeTaskMode(),
+    );
   }
 
   function simpleAllowList() {
@@ -419,7 +464,8 @@ export function createSimpleMode({
   }
 
   function deliveryCovered(facts) {
-    if (codePlan()) {
+    if (simpleDelivery === "code" && codeTestsModeActive()) {
+      if (!codePlan()) return false;
       const { draft } = store;
       const { goal, execution } = draft;
       const scope = store.currentScope();
@@ -439,8 +485,10 @@ export function createSimpleMode({
         facts.selected.length === 1 && facts.selected[0] === CODE_CHECK &&
         facts.matching.length === 1 && facts.matching[0].acceptanceId === CODE_CHECK;
     }
-    return simpleDelivery !== "analysis" ||
-      analysisCovered(facts, simpleAnalysisOutputPath(), analysisDeliveryProfile());
+    if (simpleDelivery === "code") {
+      return store.draft.compiler?.source === "agent-draft";
+    }
+    return analysisCovered(facts, simpleAnalysisOutputPath(), analysisDeliveryProfile());
   }
 
   function simpleAnalysisOutputPath() {
@@ -449,13 +497,15 @@ export function createSimpleMode({
 
   function validateDelivery() {
     const scope = codeScope();
-    if (scope) {
-      if (simpleDelivery !== "code") return { ok: false, message: T("wizardCodeStarter", scope) };
-      if (sessions.id) return { ok: false, message: T("wizardCodeSession") };
-      if (!validCodePath(codePath(), scope.source)) return { ok: false, message: T("wizardCodePathInvalid", scope) };
-      if (store.policyUnavailable()) return { ok: false, message: T("wizardSimplePolicyUnavailable") };
+    if (simpleDelivery === "code") {
+      if (codeTestsModeActive()) {
+        if (!scope) return { ok: false, message: T("wizardSimpleChecksUnavailable") };
+        if (sessions.id) return { ok: false, message: T("wizardCodeSession") };
+        if (!validCodePath(codePath(), scope.source)) return { ok: false, message: T("wizardCodePathInvalid", scope) };
+        if (store.policyUnavailable()) return { ok: false, message: T("wizardSimplePolicyUnavailable") };
+      }
+      return { ok: true };
     }
-    if (simpleDelivery !== "analysis") return { ok: true };
     if (!String(simpleAnalysisPath || "").trim()) {
       simpleAnalysisPath = analysisDefaultPath();
       simpleAnalysisPathTouched = false;
@@ -763,6 +813,38 @@ export function createSimpleMode({
     render();
   }
 
+  function invalidateSimplePlan() {
+    const { draft } = store;
+    if (simpleOriginalRequirement) {
+      draft.requirement = simpleOriginalRequirement;
+      draft.goal.instructionRef = simpleOriginalRequirement;
+      draft.compiledRequirement = simpleOriginalRequirement;
+    }
+    draft.step = 1;
+    draft.confirmCreate = false;
+    draft.compiler = null;
+    draft.acceptanceCandidates = [];
+    draft.questions = [];
+    draft.requirements = [];
+    requirementPlan = null;
+    plannedCodeScope = null;
+    simpleAcceptanceText = null;
+    simpleAcceptanceTouched = false;
+    simpleAcceptanceAutoNote = "";
+    simpleAutoAcceptFinal = false;
+    cancelCompilation();
+  }
+
+  function setCodeMode(value) {
+    const next = value === "agent" ? "agent" : "tests";
+    if (next === codeTaskMode()) return;
+    if (simpleReviewReady()) invalidateSimplePlan();
+    simpleCodeMode = next;
+    simpleError = "";
+    saveDelivery();
+    render();
+  }
+
   function updateAnalysisPath(value) {
     simpleAnalysisPath = String(value || "");
     simpleAnalysisPathTouched = true;
@@ -771,6 +853,11 @@ export function createSimpleMode({
 
   function updateCodePath(value) {
     simpleCodePath = String(value || "");
+    saveDelivery();
+  }
+
+  function updateCodeScope(value) {
+    simpleCodeScopeText = String(value || "").slice(0, 512);
     saveDelivery();
   }
 
@@ -841,6 +928,8 @@ export function createSimpleMode({
     validateDelivery,
     applyDelivery,
     setDelivery,
+    setCodeMode,
+    updateCodeScope,
     updateAnalysisPath,
     updateCodePath,
     updateMaterialsText,
@@ -857,7 +946,14 @@ export function createSimpleMode({
     renderSimple: view.renderSimple,
     get simpleMode() { return simpleMode; },
     get codeStarter() { return Boolean(codeScope()); },
+    get codeStarterOnly() { return codeStarterOnly(); },
+    get codeTestsAvailable() { return codeTestsAvailable(); },
+    get generalCodeAvailable() { return generalCodeAvailable(); },
+    get analysisChecksAvailable() { return analysisChecksAvailable(); },
+    get codeMode() { return codeTaskMode(); },
+    get codeTestsMode() { return codeTestsModeActive(); },
     get codeScope() { return codeScope(); },
+    get codeScopeText() { return simpleCodeScopeText; },
     get simpleAuto() { return simpleAuto && !requiresOtherReviewer(); },
     get simpleAutoAcceptFinal() {
       return canAutoAccept();

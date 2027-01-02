@@ -153,10 +153,17 @@ submits its results to E2; eligible bundles create the FINAL approval.
   [manual landing](../docs/landing.md).
 - `--project-profile PATH` loads one versioned local JSON profile supplying
   `source`, `projectId`, `baseRef`, workspace policy (`defaultMode`,
-  `allowedModes`, `worktreeRoot`), `outputDir`, `assertionPacks`,
-  `assertionMapping` and `testRunnerConfig`. Explicit CLI flags override the
+  `allowedModes`, `worktreeRoot`, `exclude`, `symlinkPolicy`), `outputDir`,
+  `outputPolicy.applyToSource`, `assertionPacks`, `assertionMapping` and
+  `testRunnerConfig`. Explicit CLI
+  flags override the
   profile; relative paths resolve against the profile directory. Invalid
   fields, duplicate keys and disallowed defaults fail at startup.
+- Host-generated analysis, code and general-workspace profiles use
+  `isolated_copy` with `outputPolicy.applyToSource: true`. After final
+  acceptance the worker applies changed files to the project directory and
+  still writes the normal output mirror. Local changes after the task started
+  refuse the apply; manual profiles can enable this explicitly.
 - Every heartbeat advertises a `workspace` capability (`mode`,
   `allowedModes`, `providers`, `gitRoot`, `gitDirty`,
   `supportsDevelopmentSessions`, and a path-free `projectProfile` summary).
@@ -731,6 +738,13 @@ uv run python -m node.host project list --data-dir ~/.sinan/host
 uv run python -m node.host project add /abs/project \
   --profile /abs/project/.sinan/project.json --data-dir ~/.sinan/host
 uv run python -m node.host project remove <projectId> --data-dir ~/.sinan/host
+uv run python -m node.host project test-setup <projectId> \
+  --command "npm ci --ignore-scripts" --timeout 300 --confirm \
+  --data-dir ~/.sinan/host
+uv run python -m node.host project test-setup <projectId> --disable \
+  --data-dir ~/.sinan/host
+uv run python -m node.host project reset-profile <projectId> --confirm \
+  --data-dir ~/.sinan/host
 ```
 
 See [Projects and the local Host](../docs/projects.md) for the full trust
@@ -1498,11 +1512,13 @@ queues the target `START_RUN`.
 `LocalWorkspaceManager.export_bundle(prior)` builds a **deterministic** tar.gz
 (sorted member order, zero mtime/uid/gid, fixed modes, gzip mtime 0):
 
-- `bundle.json` (the importer also accepts `metadata.json`) — metadata:
+- `bundle.json` — metadata:
   `format: "tar.gz"`, `version: 1`,
   `baselineDigest`, `workspaceRev` (recomputed W0/W1), `candidateDigest`,
-  `fileCount`, `baselineFileCount`, `baseRef`. No source path or host path is
-  included.
+  `fileCount`, `baselineFileCount`, `baseRef`, and `exclude` (the sorted plain
+  names from the source workspace's `workspace.exclude`, always including
+  `.git`). No source path or host path is included. Excluded paths are omitted
+  from the archive, baseline manifest and work-tree manifest.
 - `baseline.json` — the original baseline manifest (original
   `baselineDigest` preserved).
 - `baseline-work/...` — original baseline file contents for baseline paths
@@ -1586,6 +1602,12 @@ decoded byte count, matching the coordinator cap (default 8 MiB).
   null; a missing `bundle.json` is tolerated for minimal third-party archives
   (content is still verified from `baseline.json`/work), but tampered
   metadata is rejected;
+- `exclude`, when present, must be a list of plain names (no separators,
+  traversal or NUL); the importer merges `.git` and uses the resulting set as
+  the imported workspace's exclusions. A bundle without the field uses the
+  importing manager's configured defaults plus `.git`. Baseline, work or
+  baseline-work entries containing an excluded name are rejected fail-closed
+  rather than silently trusted;
 - the new isolated workspace writes `baseline.json`, `work/`, and
   `baseline-source/` (baseline contents), recomputes W0/W1 and verifies the
   written manifest/baseline; provenance is recorded in `meta.json`

@@ -147,6 +147,10 @@ data class TaskDetail(
     val developmentSession: String? = null,
     /** Q1 output report is optional and parsed separately from the task itself. */
     val outputReceipt: JsonElement? = null,
+    /** Q1 project-apply state; parsed defensively by OutputApplyPresentation. */
+    val outputApply: JsonElement? = null,
+    /** Newest RETRY_OUTPUT_APPLY command projection for the task. */
+    val latestOutputApplyRetry: JsonElement? = null,
 ) {
     val phaseValue: TaskPhase? get() = TaskPhase.fromWire(phase)
 

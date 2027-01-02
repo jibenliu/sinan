@@ -1,10 +1,9 @@
 """Deterministic tar.gz encoding and validation for workspace takeover bundles.
 
-The archive layout is owned here: ``bundle.json`` (or legacy
-``metadata.json``), ``baseline.json``, optional ``baseline-work/...`` and
-``work/...``. Parsing rejects links, devices, traversal, duplicates, path
-conflicts, oversized metadata and limit violations before anything is written
-to disk.
+The archive layout is owned here: ``bundle.json``, ``baseline.json``, optional
+``baseline-work/...`` and ``work/...``. Parsing rejects links, devices,
+traversal, duplicates, path conflicts, oversized metadata and limit violations
+before anything is written to disk.
 """
 
 from __future__ import annotations
@@ -30,7 +29,6 @@ from node.workspace.local.common import (
 from node.workspace.local.errors import WorkspaceBundleError, WorkspaceError
 
 _BUNDLE_METADATA_NAME = "bundle.json"
-_BUNDLE_METADATA_NAMES = frozenset({_BUNDLE_METADATA_NAME, "metadata.json"})
 _BUNDLE_BASELINE_NAME = "baseline.json"
 _BUNDLE_WORK_PREFIX = "work/"
 _MAX_BUNDLE_METADATA_BYTES = 1024 * 1024
@@ -242,7 +240,7 @@ def read_bundle_archive(
                     raise WorkspaceBundleError(
                         f"workspace bundle contains a duplicate path: {path!r}"
                     )
-                if path in _BUNDLE_METADATA_NAMES or path == _BUNDLE_BASELINE_NAME:
+                if path == _BUNDLE_METADATA_NAME or path == _BUNDLE_BASELINE_NAME:
                     if not member.isreg():
                         raise WorkspaceBundleError(
                             f"workspace bundle entry {path!r} must be a file"
@@ -311,7 +309,7 @@ def read_bundle_archive(
                     raise WorkspaceBundleError(
                         f"workspace bundle entry {member.name!r} is truncated"
                     )
-                if path in _BUNDLE_METADATA_NAMES:
+                if path == _BUNDLE_METADATA_NAME:
                     if metadata_bytes is not None:
                         raise WorkspaceBundleError(
                             "workspace bundle contains multiple metadata "

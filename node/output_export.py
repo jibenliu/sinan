@@ -150,6 +150,45 @@ def _changed_entries(
     }
 
 
+def _accepted_changes(
+    *,
+    workspace_manager: Any,
+    workspace: WorkspaceHandle,
+    task: Mapping[str, Any],
+    run_id: str,
+    verified_digest: str | None,
+) -> tuple[str, dict[str, Any], dict[str, Any], dict[str, Any], dict[str, str]]:
+    """Validate the accepted run and return its baseline and candidate maps."""
+    if task.get("phase") != "DONE":
+        raise OutputExportError("only a DONE task can be exported")
+    task_id = task.get("taskId")
+    if not isinstance(task_id, str) or not _TASK_ID_RE.fullmatch(task_id):
+        raise OutputExportError("task id is invalid for output export")
+    if not isinstance(run_id, str) or not run_id:
+        raise OutputExportError("run id is required for output export")
+    current_map, baseline_map, changed = _changed_entries(workspace, workspace_manager)
+    snapshot = changed["snapshot"]
+    if task.get("currentRunId") not in (None, run_id):
+        raise OutputSnapshotMismatch("not the current accepted run")
+    if verified_digest is not None and snapshot["manifestDigest"] != verified_digest:
+        raise OutputSnapshotMismatch("workspace changed after verification")
+    if any(task.get(k) is not None for k in ("acceptanceMode", "contractDigest", "acceptedCandidate")):
+        accepted = task.get("acceptedCandidate")
+        if (task.get("acceptanceMode") != "ACCEPTANCE_V1"
+                or not isinstance(accepted, dict)
+                or task.get("currentRunId") != run_id or accepted.get("runId") != run_id
+                or not task.get("contractDigest") or accepted.get("contractDigest") != task["contractDigest"]
+                or accepted.get("candidateDigest") != snapshot["manifestDigest"]
+                or accepted.get("baselineDigest") != snapshot["baselineDigest"]
+                or accepted.get("workspaceRev") != snapshot["workspaceRev"]):
+            raise OutputSnapshotMismatch("candidate does not match independent acceptance")
+    fingerprints = {
+        "manifestDigest": snapshot["manifestDigest"],
+        "baselineDigest": workspace.baseline_digest,
+    }
+    return task_id, current_map, baseline_map, changed, fingerprints
+
+
 def _copy_file(source: Path, target: Path) -> None:
     target.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(source, target)
@@ -432,34 +471,18 @@ def export_accepted_outputs(
     verified_digest: str | None = None,
 ) -> dict[str, Any]:
     """Export changed files for one accepted (DONE) task. Idempotent."""
-    if task.get("phase") != "DONE":
-        raise OutputExportError("only a DONE task can be exported")
-    task_id = task.get("taskId")
-    if not isinstance(task_id, str) or not _TASK_ID_RE.fullmatch(task_id):
-        raise OutputExportError("task id is invalid for output export")
-    if not isinstance(run_id, str) or not run_id:
-        raise OutputExportError("run id is required for output export")
     root = _output_root(output_dir)
     _assert_disjoint(root, workspace)
     policy = OutputPolicy(root=root, session_index=bool(session_index))
-    current_map, _baseline_map, changed = _changed_entries(workspace, workspace_manager)
+    task_id, current_map, _baseline_map, changed, fingerprints = _accepted_changes(
+        workspace_manager=workspace_manager,
+        workspace=workspace,
+        task=task,
+        run_id=run_id,
+        verified_digest=verified_digest,
+    )
     added, modified, deleted = changed["added"], changed["modified"], changed["deleted"]
     snapshot = changed["snapshot"]
-    if task.get("currentRunId") not in (None, run_id):
-        raise OutputSnapshotMismatch("not the current accepted run")
-    if verified_digest is not None and snapshot["manifestDigest"] != verified_digest:
-        raise OutputSnapshotMismatch("workspace changed after verification")
-    if any(task.get(k) is not None for k in ("acceptanceMode", "contractDigest", "acceptedCandidate")):
-        accepted = task.get("acceptedCandidate")
-        if (task.get("acceptanceMode") != "ACCEPTANCE_V1"
-                or not isinstance(accepted, dict)
-                or task.get("currentRunId") != run_id or accepted.get("runId") != run_id
-                or not task.get("contractDigest") or accepted.get("contractDigest") != task["contractDigest"]
-                or accepted.get("candidateDigest") != snapshot["manifestDigest"]
-                or accepted.get("baselineDigest") != snapshot["baselineDigest"]
-                or accepted.get("workspaceRev") != snapshot["workspaceRev"]):
-            raise OutputSnapshotMismatch("candidate does not match independent acceptance")
-    fingerprints = {"manifestDigest": snapshot["manifestDigest"], "baselineDigest": workspace.baseline_digest}
     if not added and not modified and not deleted:
         return {
             "exported": False,

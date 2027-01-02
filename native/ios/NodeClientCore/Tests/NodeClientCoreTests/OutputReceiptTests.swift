@@ -35,6 +35,10 @@ final class OutputReceiptTests: XCTestCase {
         let guidance = try XCTUnwrap(self.guidance(exported))
         XCTAssertEqual(guidance.title, "Worker exported changes")
         XCTAssertTrue(guidance.message.contains("Merge status is separate"))
+        var applied = exported
+        applied["appliedToSource"] = true
+        XCTAssertTrue(try XCTUnwrap(self.guidance(applied)?.message)
+            .contains("applied to the project directory"))
         var none = receipt("SKIPPED", "NO_CHANGES")
         none["manifestDigest"] = baseline
         none["baselineDigest"] = baseline
@@ -49,7 +53,10 @@ final class OutputReceiptTests: XCTestCase {
         for reason in ["NOT_CONFIGURED", "WORKSPACE_MISSING", "QUARANTINED"] {
             XCTAssertEqual(try guidance(receipt("SKIPPED", reason))?.title, "Export skipped")
         }
-        for reason in ["PERMISSION_DENIED", "SNAPSHOT_MISMATCH", "OUTPUT_INVALID", "EXPORT_FAILED"] {
+        for reason in [
+            "PERMISSION_DENIED", "SNAPSHOT_MISMATCH", "OUTPUT_INVALID", "EXPORT_FAILED",
+            "APPLY_CONFLICT", "APPLY_FAILED",
+        ] {
             XCTAssertEqual(try guidance(receipt("FAILED", reason))?.title, "Export failed")
         }
     }

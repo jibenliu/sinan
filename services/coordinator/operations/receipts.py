@@ -13,6 +13,7 @@ from ..service.rules import (
     INTERRUPTED_TURN_TASK_PHASES,
     IN_FLIGHT_TURN_COMMAND_KINDS,
     MAX_TAKEOVER_ERROR_CHARS,
+    RETRY_OUTPUT_APPLY_KIND,
     STEER_RUN_KIND,
     TERMINAL_COMMAND_STATUSES,
 )
@@ -105,6 +106,7 @@ def submit_receipt(
         status == "UNSUPPORTED"
         and command["kind"] not in CONTROL_COMMAND_KINDS
         and command["kind"] != EXPORT_WORKSPACE_KIND
+        and command["kind"] != RETRY_OUTPUT_APPLY_KIND
         and not (
             command["kind"] == "START_RUN"
             and command["takeover_id"]
@@ -159,6 +161,39 @@ def submit_receipt(
         # accepted in any phase (including after the turn ended, while
         # STOPPING, or after CANCELLED). A stale steer is rejected by
         # the node; the coordinator records that outcome verbatim.
+        conn.execute(
+            """
+            UPDATE commands
+            SET status = ?, native_receipt_json = ?, updated_at = ?
+            WHERE command_id = ?
+            """,
+            (status, _canonical_json(receipt), now_text, command_id),
+        )
+        write_outbox(
+            conn,
+            "command",
+            command_id,
+            "CommandReceipt",
+            {
+                "taskId": task_row["task_id"],
+                "commandId": command_id,
+                "status": status,
+                "receipt": receipt,
+            },
+            now,
+        )
+        return ReceiptResult(
+            task_id=task_row["task_id"],
+            command_id=command_id,
+            task_phase=task_row["phase"],
+            task_rev=str(task_row["rev"]),
+            command_status=status,
+        )
+
+    if command["kind"] == RETRY_OUTPUT_APPLY_KIND:
+        # Lease-less and record-only: the retry command reports the node's
+        # outcome but never changes task phase, revision, run state,
+        # approvals or the immutable mirror receipt.
         conn.execute(
             """
             UPDATE commands

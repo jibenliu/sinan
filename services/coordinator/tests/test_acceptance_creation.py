@@ -293,7 +293,7 @@ class MigrationTests(unittest.TestCase):
             updated = SqliteStore(base / "upgrade")
             updated.initialize()
             self.addCleanup(updated.close)
-            self.assertEqual(updated.query_one("SELECT MAX(version) v FROM schema_migrations")["v"], 29)
+            self.assertEqual(updated.query_one("SELECT MAX(version) v FROM schema_migrations")["v"], 30)
             self.assertFalse(updated.query_all("PRAGMA foreign_key_check"))
             service = TaskService(updated, clock=FakeClock())
             self.assertEqual(service.get_task(original.task_id)["phase"], "QUEUED")

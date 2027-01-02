@@ -18,13 +18,23 @@ def separate_roots(write: Any, tests: Any) -> bool:
             and not tests.casefold().startswith(write.casefold()))
 
 
-def code_roots(catalog: list[dict[str, Any]]) -> tuple[str, str] | None:
-    if (not isinstance(catalog, list) or len(catalog) != 1 or not isinstance(catalog[0], dict)
-            or catalog[0].get("acceptanceId") != "CODEUNIT"):
+def code_starter_entry(catalog: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """Find the single CODEUNIT group even when the catalog has other groups."""
+    if not isinstance(catalog, list):
         return None
-    item = catalog[0]
+    entries = [
+        item for item in catalog
+        if isinstance(item, dict) and item.get("acceptanceId") == "CODEUNIT"
+    ]
+    return entries[0] if len(entries) == 1 else None
+
+
+def code_roots(catalog: list[dict[str, Any]]) -> tuple[str, str] | None:
+    item = code_starter_entry(catalog)
+    if item is None:
+        return None
     targets = item.get("targets")
-    if not isinstance(targets, list) or item.get("assertionCount") != len(targets) or len(targets) not in (2, 3):
+    if not isinstance(targets, list) or item.get("assertionCount") != len(targets) or len(targets) != 3:
         return None
     paths = {}
     for target in targets:
@@ -37,9 +47,6 @@ def code_roots(catalog: list[dict[str, Any]]) -> tuple[str, str] | None:
     root = paths.get("path_scope")
     if not root or paths.get("tests_preserve") != root:
         return None
-    # Previously activated two-rule profiles were restricted to these directories.
-    if len(targets) == 2:
-        return ("src/", "tests/") if root == "src/" and item.get("paths") == ["src/"] else None
     tests = paths.get("no_path_changes")
     if separate_roots(root, tests) and item.get("paths") in ([root, tests], [tests, root]):
         return root, tests
@@ -58,3 +65,27 @@ def code_goal_allowed(goal: dict[str, Any], root: str) -> bool:
         return False
     parts = ref[5:].removesuffix("/").split("/")
     return all(part not in ("", ".", "..") and part.strip() == part for part in parts)
+
+
+def code_goal_allowed_for_catalog(
+    goal: dict[str, Any],
+    catalog: list[dict[str, Any]],
+) -> bool:
+    """Allow an explicit generic check while keeping CODEUNIT scope rules."""
+    roots = code_roots(catalog)
+    if roots is None:
+        # A malformed CODEUNIT entry must fail closed rather than turning into
+        # an unrestricted generic check.
+        return not any(
+            isinstance(item, dict) and item.get("acceptanceId") == "CODEUNIT"
+            for item in (catalog if isinstance(catalog, list) else [])
+        )
+    selected = goal.get("acceptanceRefs")
+    if isinstance(selected, list) and selected:
+        catalog_ids = {
+            item.get("acceptanceId") for item in catalog if isinstance(item, dict)
+        }
+        generic_ids = catalog_ids - {"CODEUNIT"}
+        if "CODEUNIT" not in selected and set(selected) <= generic_ids:
+            return True
+    return code_goal_allowed(goal, roots[0])

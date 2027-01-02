@@ -118,7 +118,11 @@ existence, write scope, material-ID citation and heading coverage; they do not
 prove technical correctness or that each claim is supported by the cited
 excerpt. After the task is accepted, the node runner mirrors the generated
 Markdown to `--output-dir` (demo default `.artifacts/output/<task-id>/docs/analysis.md`,
-with `latest`/`latest.json`); see [accepted outputs](outputs.md).
+with `latest`/`latest.json`); see [accepted outputs](outputs.md). Profiles
+created by the Host for an analysis draft also set
+`outputPolicy.applyToSource: true`, so the accepted `docs/analysis.md` is
+applied to the project directory as well. A local edit made after the task
+started makes that apply fail closed.
 
 ## Limits
 
@@ -143,3 +147,12 @@ with `latest`/`latest.json`); see [accepted outputs](outputs.md).
   `promptBudgetChars`/`instructionMaxChars` budget (7400/8000 by default); long
   materials are truncated in the instruction even though their IDs/digests
   remain in `sourceRefs`.
+- **Excluded source is not analyzed.** An analysis profile may set
+  `workspace.exclude` and `workspace.symlinkPolicy`. The unconfigured-project
+  draft uses both: common dependency/build/cache directory names are not
+  copied, and symlinks are skipped. Excluded files cannot be read, cited or
+  modified by the task. This keeps large historical repositories usable
+  without deleting local artifacts; use a custom profile if the analysis needs
+  additional source. `docs/analysis.md` does not need to exist before the
+  task; the task creates it in the isolated copy. See
+  [Starting with a document draft](projects.md#starting-with-a-document-draft).

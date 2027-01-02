@@ -35,7 +35,15 @@ import { createAgentDraft } from "../console/wizard/agent-draft.js";
 import { createNodePicker } from "../console/wizard/nodes.js";
 import { createWizardPreflight } from "../console/wizard/preflight.js";
 import { createSubmissionState, createTaskSubmission } from "../console/wizard/submit.js";
-import { hasCodeStarter, validCodePath, suggestedCodeFile } from "../console/wizard/simple/acceptance.js";
+import {
+  deliveryAcceptanceCatalog,
+  hasAnalysisChecks,
+  hasCodeStarter,
+  hasDocumentStarter,
+  hasGeneralCode,
+  validCodePath,
+  suggestedCodeFile,
+} from "../console/wizard/simple/acceptance.js";
 import {
   createSimpleMode,
   deliveryMaterialPolicy,
@@ -1452,6 +1460,63 @@ test("simple mode: loaded profile drives applyDelivery without legacy magic sour
   assert.equal(invalid.message, "wizardSimpleAnalysisPathInvalid");
 });
 
+test("general workspace: code and analysis checks stay available by delivery", () => {
+  const code = {
+    acceptanceId: "CODEUNIT", assertionCount: 3, assertionIds: ["CODEUNIT", "CODEUNIT-TESTS", "CODEUNIT-PROTECTED"],
+    paths: ["src/", "tests/"],
+    targets: [
+      { kind: "path_scope", paths: ["src/"] },
+      { kind: "tests_preserve", paths: ["src/"] },
+      { kind: "no_path_changes", paths: ["tests/"] },
+    ],
+  };
+  const checks = [
+    { acceptanceId: "AGENTWORK", assertionCount: 1, targets: [{ kind: "workspace_rev", paths: [] }], paths: [] },
+    {
+      acceptanceId: "ANALYSISDOC", assertionCount: 4, paths: ["docs/analysis.md"],
+      targets: [
+        { kind: "file_exists", paths: ["docs/analysis.md"] },
+        { kind: "path_scope", paths: ["docs/analysis.md"] },
+        { kind: "material_citations", paths: ["docs/analysis.md"] },
+        { kind: "markdown_sections", paths: ["docs/analysis.md"] },
+      ],
+    },
+  ];
+  const node = { online: true, availableActions: ["read", "write"], acceptanceChecks: checks };
+  assert.deepEqual(
+    deliveryAcceptanceCatalog(checks, "analysis").map((item) => item.acceptanceId),
+    ["ANALYSISDOC"],
+  );
+  assert.deepEqual(
+    deliveryAcceptanceCatalog(checks, "code").map((item) => item.acceptanceId),
+    ["AGENTWORK"],
+  );
+  assert.deepEqual(
+    deliveryAcceptanceCatalog(checks, "code", "agent").map((item) => item.acceptanceId),
+    ["AGENTWORK"],
+  );
+  assert.equal(hasCodeStarter([node]), false);
+  assert.equal(hasDocumentStarter([node]), false);
+  const mixed = [code, ...checks];
+  const mixedNode = { ...node, acceptanceChecks: mixed };
+  assert.equal(hasCodeStarter([mixedNode]), true);
+  assert.equal(hasGeneralCode([mixedNode]), true);
+  assert.equal(hasAnalysisChecks([mixedNode]), true);
+  assert.equal(hasDocumentStarter([mixedNode]), false);
+  assert.deepEqual(
+    deliveryAcceptanceCatalog(mixed, "code", "tests").map((item) => item.acceptanceId),
+    ["CODEUNIT"],
+  );
+  assert.deepEqual(
+    deliveryAcceptanceCatalog(mixed, "code", "agent").map((item) => item.acceptanceId),
+    ["AGENTWORK"],
+  );
+  assert.deepEqual(
+    deliveryAcceptanceCatalog(mixed, "analysis").map((item) => item.acceptanceId),
+    ["ANALYSISDOC"],
+  );
+});
+
 test("simple mode: profile load failure falls back to the fixed i18n directive", async () => {
   const { simple, draft } = makeSimpleModeHarness({
     api: async () => {
@@ -1476,8 +1541,13 @@ test("simple mode: profile load failure falls back to the fixed i18n directive",
 });
 
 const codeCheck = {
-  acceptanceId: "CODEUNIT", assertionCount: 2, summary: "Check scope and preserve passing tests",
-  paths: ["src/"], targets: ["path_scope", "tests_preserve"].map((kind) => ({ kind, paths: ["src/"] })),
+  acceptanceId: "CODEUNIT", assertionCount: 3, summary: "Check scope and protect passing tests",
+  paths: ["src/", "tests/"],
+  targets: [
+    { kind: "path_scope", paths: ["src/"] },
+    { kind: "tests_preserve", paths: ["src/"] },
+    { kind: "no_path_changes", paths: ["tests/"] },
+  ],
 };
 const codeNode = {
   nodeId: "local", online: true, environment: { harness: "opencode" },
@@ -1511,7 +1581,7 @@ test("code plan: custom scopes require one exact catalog shared across workers",
   for (const other of [codeNode, moduleNode("app/lib/", "test/"), moduleNode("other/", "app/spec/")]) {
     assert.equal(hasCodeStarter([node, other]), false);
   }
-  assert.equal(hasCodeStarter([moduleNode("src/", "tests/"), codeNode]), false);
+  assert.ok(hasCodeStarter([moduleNode("src/", "tests/"), codeNode]));
   assert.equal(hasCodeStarter([node, { online: false, acceptanceCapabilities: { mode: "OPTIONAL" } }]), false);
   for (const tests of ["app/", "app/lib/", "app/lib/spec/", "App/Lib/spec/", "APP/"]) {
     assert.equal(hasCodeStarter([moduleNode("app/lib/", tests)]), false);
@@ -1553,7 +1623,7 @@ test("code plan: require the exact Host checks, never infer tests from paths, na
   }
   for (const acceptanceChecks of [
     [], [codeCheck, codeCheck], [{ ...codeCheck, acceptanceId: "CODE" }],
-    [{ ...codeCheck, assertionCount: 3 }], [{ ...codeCheck, paths: ["src/", "tests/"] }],
+    [{ ...codeCheck, assertionCount: 2 }], [{ ...codeCheck, paths: ["src/"] }],
     [{ ...codeCheck, targets: undefined }], [{ ...codeCheck, targets: Array(2).fill(codeCheck.targets[0]) }],
     [{ ...codeCheck, targets: [codeCheck.targets[0], { kind: "tests_preserve", paths: ["tests/"] }] }],
   ]) assert.equal(hasCodeStarter([codeNode, { ...codeNode, acceptanceChecks }]), false);
@@ -1575,7 +1645,7 @@ test("code plan: require the exact Host checks, never infer tests from paths, na
 // Exercise the real simple, picker, preflight and submission controllers together.
 // The synthetic bridge records every request and has no provider or real task.
 function codeWizard(draft = validCustomDraft({ requirement: "Fix the counter." }), items = [codeNode], T = (key) => key) {
-  const state = { items, paths: [], submitted: [], policyUnavailable: false };
+  const state = { items, paths: [], submitted: [], policyUnavailable: false, goalDraft: null };
   const ui = {
     T, render() {}, destroyed: false,
     bridge: { async api(path, options = {}) {
@@ -1583,6 +1653,7 @@ function codeWizard(draft = validCustomDraft({ requirement: "Fix the counter." }
       if (path === "/v1/delivery-profiles") return DELIVERY_PROFILES_CONTRACT;
       if (path.startsWith("/v1/projects/P9/nodes")) return { nodes: cloneJson(state.items) };
       if (path === "/v1/materials/resolve") return state.materials;
+      if (path === "/v1/goal-drafts") return state.goalDraft;
       if (path === "/v1/tasks") {
         state.submitted.push(options.body);
         return { taskId: "local-task" };
@@ -1610,6 +1681,174 @@ function codeWizard(draft = validCustomDraft({ requirement: "Fix the counter." }
   simple.offerProjectDelivery(items);
   return { ...common, draft, simple, agent, state };
 }
+
+test("general workspace: simple mode plans and starts a generic code or analysis task", async () => {
+  const checks = [
+    {
+      acceptanceId: "AGENTWORK", assertionCount: 1, summary: "The workspace changed",
+      paths: [], targets: [{ kind: "workspace_rev", paths: [] }],
+    },
+    {
+      acceptanceId: "ANALYSISDOC", assertionCount: 4, summary: "The analysis document is complete",
+      paths: ["docs/analysis.md"],
+      targets: [
+        { kind: "file_exists", paths: ["docs/analysis.md"] },
+        { kind: "material_citations", paths: ["docs/analysis.md"] },
+        { kind: "markdown_sections", paths: ["docs/analysis.md"] },
+        { kind: "path_scope", paths: ["docs/analysis.md"] },
+      ],
+    },
+  ];
+  const genericNode = {
+    ...codeNode, nodeId: "N10", environment: { harness: "codex" }, acceptanceChecks: checks,
+  };
+  const goalDraft = {
+    schemaVersion: "1", clauses: [], unresolvedQuestions: [], warnings: [],
+    suggestedGoal: {
+      instructionRef: "Create README.md.",
+      allow: [{
+        clauseId: "C-ALLOW-1", sourceRef: "requirement#chars:0-9", subject: "DEVELOPMENT",
+        polarity: "ALLOW", objectRef: "path:README.md", action: "write", phase: "IMPLEMENT",
+        conditions: [], exceptions: [],
+      }],
+      deny: [], acceptanceRefs: ["AC01"],
+      sourceRefs: [{ ref: "requirement", locator: "chars:0-9" }],
+    },
+  };
+  for (const delivery of ["code", "analysis"]) {
+    const flow = codeWizard(validCustomDraft({ requirement: "Create README.md." }), [genericNode]);
+    flow.simple.setDelivery(delivery);
+    flow.state.goalDraft = goalDraft;
+    await flow.simple.loadDeliveryProfiles();
+    assert.equal((await flow.agent.runAgentDraft("codex")).ok, true, delivery);
+    const expectedCheck = delivery === "analysis" ? "ANALYSISDOC" : "AGENTWORK";
+    assert.deepEqual(flow.draft.goal.acceptanceRefs, [expectedCheck], delivery);
+    if (delivery === "analysis") {
+      assert.deepEqual(flow.draft.goal.allow.map((item) => item.objectRef), ["path:docs/analysis.md"]);
+    } else {
+      assert.deepEqual(flow.draft.goal.allow.map((item) => item.objectRef), ["path:README.md"]);
+    }
+    await flow.simple.runSimpleCreate();
+    assert.equal(flow.state.submitted.length, 1, delivery);
+    const body = flow.state.submitted[0];
+    assert.equal(body.deliveryType, delivery);
+    assert.deepEqual(body.goal.acceptanceRefs, [expectedCheck]);
+    assert.equal(body.harness, "codex");
+  }
+});
+
+test("general workspace: local path planning works without the AI draft endpoint", async () => {
+  const checks = [
+    {
+      acceptanceId: "AGENTWORK", assertionCount: 1, summary: "The workspace changed",
+      paths: [], targets: [{ kind: "workspace_rev", paths: [] }],
+    },
+    {
+      acceptanceId: "ANALYSISDOC", assertionCount: 4, summary: "The analysis document is complete",
+      paths: ["docs/analysis.md"],
+      targets: [
+        { kind: "file_exists", paths: ["docs/analysis.md"] },
+        { kind: "material_citations", paths: ["docs/analysis.md"] },
+        { kind: "markdown_sections", paths: ["docs/analysis.md"] },
+        { kind: "path_scope", paths: ["docs/analysis.md"] },
+      ],
+    },
+  ];
+  const node = {
+    ...codeNode, nodeId: "N10", environment: { harness: "codex" }, acceptanceChecks: checks,
+    availableActions: ["read", "write"], workspace: { allowedModes: ["isolated_copy"] },
+  };
+  const flow = codeWizard(
+    validCustomDraft({ requirement: "Implement the requested behavior." }),
+    [node],
+  );
+  assert.equal(flow.draft.execution.harness, "codex");
+  flow.state.items = [node];
+  flow.simple.updateCodeScope("src/, app/lib/, README.md");
+  assert.equal((await flow.agent.runLocalScopePlan("codex")).ok, true);
+  assert.equal(flow.state.paths.includes("/v1/goal-drafts"), false);
+  assert.equal(flow.draft.compiler.source, "agent-draft");
+  assert.equal(flow.draft.compiler.local, true);
+  assert.deepEqual(
+    flow.draft.goal.allow.map((clause) => clause.objectRef),
+    ["path:src/", "path:app/lib/", "path:README.md"],
+  );
+  assert.deepEqual(flow.draft.goal.acceptanceRefs, ["AGENTWORK"]);
+  await flow.simple.runSimpleCreate();
+  assert.equal(flow.state.submitted.length, 1);
+  assert.equal(flow.state.submitted[0].deliveryType, "code");
+  assert.equal(flow.state.submitted[0].harness, "codex");
+
+  const invalid = codeWizard(
+    validCustomDraft({ requirement: "Implement the requested behavior." }),
+    [node],
+  );
+  invalid.state.items = [node];
+  invalid.simple.updateCodeScope("src/../outside");
+  assert.equal((await invalid.agent.runLocalScopePlan("codex")).ok, false);
+  assert.match(invalid.agent.agentDraftState.error, /wizardLocalPlanPathInvalid/);
+  assert.equal(invalid.state.submitted.length, 0);
+});
+
+test("mixed workspace: a tested code project can switch to generic AI tasks", async () => {
+  const analysisCheck = {
+    acceptanceId: "ANALYSISDOC", assertionCount: 4, summary: "The analysis document is complete",
+    paths: ["docs/analysis.md"],
+    targets: [
+      { kind: "file_exists", paths: ["docs/analysis.md"] },
+      { kind: "material_citations", paths: ["docs/analysis.md"] },
+      { kind: "markdown_sections", paths: ["docs/analysis.md"] },
+      { kind: "path_scope", paths: ["docs/analysis.md"] },
+    ],
+  };
+  const checks = [
+    {
+      acceptanceId: "AGENTWORK", assertionCount: 1, summary: "The workspace changed",
+      paths: [], targets: [{ kind: "workspace_rev", paths: [] }],
+    },
+    analysisCheck,
+    moduleNode().acceptanceChecks[0],
+  ];
+  const mixedNode = {
+    ...moduleNode(), nodeId: "N10", environment: { harness: "codex" }, acceptanceChecks: checks,
+  };
+  const flow = codeWizard(validCustomDraft({ requirement: "Update the counter." }), [mixedNode]);
+  flow.simple.updateCodePath("app/lib/Counter.ts");
+  assert.equal(flow.simple.codeTestsAvailable, true);
+  assert.equal(flow.simple.generalCodeAvailable, true);
+  assert.equal(flow.simple.analysisChecksAvailable, true);
+  assert.equal(flow.simple.codeMode, "tests");
+
+  assert.equal((await flow.agent.runAgentDraft("codex", "code")).ok, true);
+  assert.deepEqual(flow.draft.goal.acceptanceRefs, ["CODEUNIT"]);
+  assert.equal(flow.simple.codeTestsMode, true);
+  assert.equal(flow.simple.simpleReviewReady(), true);
+
+  flow.simple.setCodeMode("agent");
+  assert.equal(flow.simple.codeMode, "agent");
+  assert.equal(flow.simple.codeTestsMode, false);
+  assert.equal(flow.simple.simpleReviewReady(), false);
+  flow.state.goalDraft = {
+    schemaVersion: "1", clauses: [], unresolvedQuestions: [], warnings: [],
+    suggestedGoal: {
+      instructionRef: "Update the counter and readme.",
+      allow: [{
+        clauseId: "C-ALLOW-1", sourceRef: "requirement#chars:0-9", subject: "DEVELOPMENT",
+        polarity: "ALLOW", objectRef: "path:app/lib/Counter.ts", action: "write", phase: "IMPLEMENT",
+        conditions: [], exceptions: [],
+      }],
+      deny: [], acceptanceRefs: ["CODEUNIT"],
+      sourceRefs: [{ ref: "requirement", locator: "chars:0-9" }],
+    },
+  };
+  await flow.simple.loadDeliveryProfiles();
+  assert.equal((await flow.agent.runAgentDraft("codex")).ok, true);
+  assert.deepEqual(flow.draft.goal.acceptanceRefs, ["AGENTWORK"]);
+  await flow.simple.runSimpleCreate();
+  const [body] = flow.state.submitted;
+  assert.equal(body.deliveryType, "code");
+  assert.deepEqual(body.goal.acceptanceRefs, ["AGENTWORK"]);
+});
 
 test("code plan: use the catalog default even with a file in the request and keep the tests protected", async () => {
   const draft = validCustomDraft({ requirement: "Fix app/lib/Counter.ts and keep app/spec/ unchanged." });

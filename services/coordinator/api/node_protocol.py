@@ -100,6 +100,24 @@ class NodeProtocolMixin:
             raise ValidationError("Idempotency-Key must be output:<runId>")
         return 200, self.service.record_output_receipt(node_id, run_id, _json_object(body))
 
+    def _record_output_apply(
+        self, node_id: str, run_id: str, headers: dict[str, str], body: bytes,
+    ) -> tuple[int, dict[str, Any]]:
+        payload = _json_object(body)
+        _require_fields(
+            payload,
+            (
+                "taskId", "projectId", "status", "reasonCode",
+                "attempt", "conflictCount", "conflictPaths",
+            ),
+        )
+        attempt = payload.get("attempt")
+        if type(attempt) is not int:
+            raise ValidationError("attempt must be an integer")
+        if _require_idempotency(headers) != f"output-apply:{run_id}:{attempt}":
+            raise ValidationError("Idempotency-Key must be output-apply:<runId>:<attempt>")
+        return 200, self.service.record_output_apply(node_id, run_id, payload)
+
     def _report_development_session(
         self,
         node_id: str,

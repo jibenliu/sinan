@@ -1297,6 +1297,7 @@ class ApprovalAnnotationApiTests(unittest.TestCase):
                 ALTER TABLE tasks DROP COLUMN workspace_mode;
                 ALTER TABLE tasks DROP COLUMN development_session;
                 ALTER TABLE tasks DROP COLUMN output_receipt_json;
+                ALTER TABLE tasks DROP COLUMN output_apply_json;
                 ALTER TABLE tasks DROP COLUMN expected_session_version_json;
                 ALTER TABLE goal_versions DROP COLUMN required_checks_json;
                 ALTER TABLE goal_versions DROP COLUMN requirement_plan_json;
@@ -1330,7 +1331,7 @@ class ApprovalAnnotationApiTests(unittest.TestCase):
                     "SELECT version FROM schema_migrations ORDER BY version"
                 )
             ]
-            self.assertEqual(versions[-10:], [20, 21, 22, 23, 24, 25, 26, 27, 28, 29])
+            self.assertEqual(versions[-11:], list(range(20, 31)))
             self.assertIn(20, versions)
             columns = [
                 row["name"]

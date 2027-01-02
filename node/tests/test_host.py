@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -348,6 +349,97 @@ class HostManagerTests(unittest.TestCase):
             != manager.get_project("P10")["project"]["worker"]["pid"]
         )
 
+    def test_output_settings_override_profile_and_restart_worker_argv(self):
+        manager = self.manager()
+        added = manager.add_project(
+            {
+                "path": str(self.source),
+                "profilePath": str(self.profile),
+                "projectId": "P9",
+                "nodeId": "N3",
+            }
+        )
+        self.assertTrue(added["created"])
+        output = self.root / "published"
+        updated = manager.update_project_output(
+            "P9", {"applyToSource": False, "directory": str(output)}
+        )["project"]
+        self.assertEqual(updated["outputSettings"]["applyToSource"], False)
+        self.assertEqual(updated["outputSettings"]["directory"], str(output.resolve()))
+        self.assertEqual(
+            updated["outputSettings"]["effectiveDirectory"], str(output.resolve())
+        )
+        record = manager._state["projects"][0]
+        argv = manager._default_argv(record)
+        self.assertEqual(argv[argv.index("--output-dir") + 1], str(output.resolve()))
+        self.assertIn("--no-apply-to-source", argv)
+        self.assertNotIn("--apply-to-source", argv)
+        reset = manager.update_project_output(
+            "P9", {"applyToSource": True, "directory": None}
+        )["project"]
+        self.assertEqual(reset["outputSettings"]["directory"], None)
+        self.assertEqual(reset["outputSettings"]["applyToSource"], True)
+        argv = manager._default_argv(record)
+        self.assertIn("--apply-to-source", argv)
+        self.assertEqual(
+            argv[argv.index("--output-dir") + 1],
+            str((self.data / "projects" / "P9" / "output").resolve()),
+        )
+        with self.assertRaises(HostError) as invalid:
+            manager.update_project_output(
+                "P9", {"applyToSource": True, "directory": str(self.source)}
+            )
+        self.assertEqual(invalid.exception.code, "OUTPUT_DIRECTORY_SOURCE_OVERLAP")
+        with self.assertRaises(HostError) as host_data:
+            manager.update_project_output(
+                "P9", {"applyToSource": True, "directory": str(self.data / "other")}
+            )
+        self.assertEqual(host_data.exception.code, "OUTPUT_DIRECTORY_HOST_DATA")
+        with self.assertRaises(HostError) as incomplete:
+            manager.update_project_output("P9", {"applyToSource": True})
+        self.assertEqual(incomplete.exception.code, "INVALID_REQUEST")
+
+    def test_output_settings_refuse_to_interrupt_an_active_task(self):
+        manager = self.manager()
+        manager.add_project(
+            {
+                "path": str(self.source),
+                "profilePath": str(self.profile),
+                "projectId": "P9",
+                "nodeId": "N3",
+            }
+        )
+        record = manager._state["projects"][0]
+        store = manager._project_data(record) / "node.sqlite3"
+        with sqlite3.connect(store) as conn:
+            conn.executescript(
+                """
+                CREATE TABLE node_meta(key TEXT PRIMARY KEY, value TEXT);
+                CREATE TABLE node_inbox(
+                    command_id TEXT PRIMARY KEY, status TEXT
+                );
+                CREATE TABLE node_code_rechecks(
+                    state TEXT
+                );
+                """
+            )
+            conn.execute(
+                "INSERT INTO node_meta(key, value) VALUES ('current_lease', ?)",
+                (json.dumps({"taskId": "task-1", "runId": "run-1"}),),
+            )
+        settings = {"applyToSource": True, "directory": str(self.root / "published")}
+        with self.assertRaises(HostError) as busy:
+            manager.update_project_output("P9", settings)
+        self.assertEqual(busy.exception.code, "PROJECT_HAS_ACTIVE_TASKS")
+        self.assertNotIn("outputSettings", record)
+        self.assertTrue(
+            manager.get_project("P9")["project"]["worker"]["state"] in {"running", "restarting"}
+        )
+        with sqlite3.connect(store) as conn:
+            conn.execute("DELETE FROM node_meta WHERE key='current_lease'")
+        updated = manager.update_project_output("P9", settings)["project"]
+        self.assertEqual(updated["outputSettings"]["directory"], settings["directory"])
+
     def test_missing_profile_suggests_checks_without_reading_scripts_or_registering(self):
         manager = self.manager()
         folder = self.source.parent / "unconfigured"
@@ -640,6 +732,19 @@ class HostAdminApiTests(unittest.TestCase):
             [item["projectId"] for item in client.list_projects()["projects"]],
             ["P9"],
         )
+        published = self.root / "published"
+        updated = client.update_project_output(
+            "P9", {"applyToSource": False, "directory": str(published)}
+        )["project"]
+        self.assertEqual(updated["outputSettings"]["applyToSource"], False)
+        self.assertEqual(
+            updated["outputSettings"]["directory"], str(published.resolve())
+        )
+        with self.assertRaises(HostError) as invalid:
+            client.update_project_output(
+                "P9", {"applyToSource": True, "directory": "relative/path"}
+            )
+        self.assertEqual(invalid.exception.code, "INVALID_OUTPUT_DIRECTORY")
         # Exact repeats are idempotent while the path is already registered.
         repeated = client.add_project(
             {

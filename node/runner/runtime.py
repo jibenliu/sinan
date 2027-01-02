@@ -22,7 +22,7 @@ from node.delivery_profiles import DeliveryProfileCatalog
 from node.exploration import ProjectExplorer
 from node.output_export import validate_output_dir
 from node.runner import code_recheck
-from node.runner.outputs import flush_one
+from node.runner.outputs import flush_one, flush_source_apply
 from node.runner.acceptance import acceptance_catalog_for_specs
 from node.runner.common import logger
 from node.storage.sqlite.store import LocalNodeStore
@@ -62,9 +62,12 @@ class RunnerRuntimeMixin:
         test_runner: TestSuiteRunner | None = None,
         output_dir: str | os.PathLike[str] | None = None,
         output_session_index: bool = True,
+        apply_to_source: bool = False,
         workspace_mode: str = "isolated_copy",
         allowed_workspace_modes: Sequence[str] | None = None,
         worktree_root: str | os.PathLike[str] | None = None,
+        workspace_exclude: Sequence[str] | None = None,
+        workspace_symlink_policy: str = "reject",
         base_ref: str = "HEAD",
         project_profile: Mapping[str, Any] | None = None,
         delivery_profile_catalog: DeliveryProfileCatalog | None = None,
@@ -110,9 +113,18 @@ class RunnerRuntimeMixin:
         )
         self._heartbeat_stop = threading.Event()
         self._heartbeat_thread: threading.Thread | None = None
-        self.workspace_manager = LocalWorkspaceManager(workspace_root)
+        if workspace_symlink_policy not in ("reject", "skip"):
+            raise ValueError("workspace symlink policy must be reject or skip")
+        self.workspace_exclude = tuple(workspace_exclude or ())
+        self.workspace_symlink_policy = workspace_symlink_policy
+        self.workspace_manager = LocalWorkspaceManager(
+            workspace_root,
+            default_exclude=(".git", *self.workspace_exclude),
+            symlink_policy=workspace_symlink_policy,
+        )
         self.workspace_mode = workspace_mode
         self.output_session_index = bool(output_session_index)
+        self.apply_to_source = bool(apply_to_source)
         self.allowed_workspace_modes = tuple(
             allowed_workspace_modes
             if allowed_workspace_modes is not None
@@ -220,6 +232,7 @@ class RunnerRuntimeMixin:
                 takeover_bundle_max_uncompressed_bytes
             ),
         )
+        self.runtime.output_retry_handler = self._handle_output_retry
 
     def step(self) -> dict[str, Any]:
         self._mark_pending_steers_stale()
@@ -236,6 +249,10 @@ class RunnerRuntimeMixin:
             flush_one(self)
         except Exception as error:
             logger.warning("output receipt queue unavailable (%s)", type(error).__name__)
+        try:
+            flush_source_apply(self)
+        except Exception as error:
+            logger.warning("source apply report queue unavailable (%s)", type(error).__name__)
         return {"tick": tick, "actions": actions}
 
     def run(self, *, once: bool = False) -> None:

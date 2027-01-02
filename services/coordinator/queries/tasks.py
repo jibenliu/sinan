@@ -378,6 +378,15 @@ def get_task(
         """,
         (task_id,),
     )
+    output_apply_retry_row = reader.query_one(
+        """
+        SELECT rowid AS control_rowid, * FROM commands
+        WHERE task_id = ? AND kind = 'RETRY_OUTPUT_APPLY'
+        ORDER BY rowid DESC
+        LIMIT 1
+        """,
+        (task_id,),
+    )
     latest_handoff = None
     if row["current_run_id"]:
         handoff_row = reader.query_one(
@@ -420,6 +429,9 @@ def get_task(
         **({"outputReceipt": json.loads(row["output_receipt_json"])}
            if row["phase"] == "DONE" and "output_receipt_json" in row.keys()
            and row["output_receipt_json"] else {}),
+        **({"outputApply": json.loads(row["output_apply_json"])}
+           if row["phase"] == "DONE" and "output_apply_json" in row.keys()
+           and row["output_apply_json"] else {}),
         "taskId": row["task_id"],
         "projectId": row["project_id"],
         "creator": row["creator"],
@@ -434,6 +446,11 @@ def get_task(
         "latestControlCommand": (
             _control_command_view(control_row)
             if control_row is not None
+            else None
+        ),
+        "latestOutputApplyRetry": (
+            _control_command_view(output_apply_retry_row)
+            if output_apply_retry_row is not None
             else None
         ),
         "latestHandoff": latest_handoff,

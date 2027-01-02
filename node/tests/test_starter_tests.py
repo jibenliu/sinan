@@ -26,9 +26,18 @@ class LauncherTests(unittest.TestCase):
         with patch.object(starter_tests, "_SANDBOX", "/unavailable/sandbox-exec"):
             with self.assertRaises(ValueError):
                 starter_runtime_files("node-test")
-        with patch.object(starter_tests, "_NODE", ()):
+        with patch.dict(
+            os.environ, {"PATH": "", "AC_NODE_EXECUTABLE": ""}
+        ):
             with self.assertRaises(ValueError):
                 starter_command("node-test")
+
+    def test_node_runtime_follows_explicit_override_or_host_path(self):
+        fake = Path(sys.executable).resolve()
+        with patch.dict(os.environ, {"AC_NODE_EXECUTABLE": str(fake)}):
+            self.assertEqual(starter_tests._node_executable(), fake)
+        with patch.dict(os.environ, {"AC_NODE_EXECUTABLE": "relative/node"}):
+            self.assertIsNone(starter_tests._node_executable())
 
     def test_pytest_rejects_missing_or_redirected_packages(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -84,6 +93,10 @@ class LauncherTests(unittest.TestCase):
             with self.subTest(engine=engine), self.assertRaises(ValueError):
                 starter_command(engine)
 
+    def test_sandbox_profile_does_not_name_package_manager_installations(self):
+        for path in ("/nix/store", "/opt/homebrew", "/usr/local"):
+            self.assertNotIn(path, starter_tests._PROFILE)
+
 
 class SnapshotTests(unittest.TestCase):
     engine: str
@@ -102,10 +115,16 @@ class SnapshotTests(unittest.TestCase):
                 path.write_text(textwrap.dedent(data).replace("@MARKER@", json.dumps(str(marker))))
             snapshot = root / "snapshot"
             run = root / "snapshot-run"
+            runtime_env = {}
+            if self.engine == "node-test":
+                node = starter_tests._node_executable()
+                if node is not None:
+                    runtime_env["AC_NODE_EXECUTABLE"] = str(node)
             with patch.dict(os.environ, {
                 "HOME": str(private), "PATH": str(private), "PRIVATE_VALUE": "private-marker",
                 "PYTEST_ADDOPTS": "--collect-only", "PYTEST_PLUGINS": "private_plugin",
                 "PYTHONPATH": str(private), "NODE_OPTIONS": "--require=missing-private-module",
+                **runtime_env,
             }):
                 command = starter_command(self.engine)
                 runtime = starter_runtime_files(self.engine)
@@ -418,8 +437,8 @@ class PytestTests(SnapshotTests):
 
 
 @unittest.skipUnless(
-    sys.platform == "darwin" and any(Path(p).is_file() for p in starter_tests._NODE),
-    "requires macOS sandbox-exec and a system Node installation",
+    sys.platform == "darwin" and starter_tests._node_executable() is not None,
+    "requires macOS sandbox-exec and a Node runtime",
 )
 class NodeTests(SnapshotTests):
     engine = "node-test"

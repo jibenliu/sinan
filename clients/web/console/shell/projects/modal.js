@@ -22,7 +22,10 @@ import { defaultDraft, draftChoices } from "./helpers.js";
 import {
   renderBrowseStep,
   renderConfirmStep,
+  renderOutputStep,
   renderRefreshStep,
+  renderResetStep,
+  renderTestSetupStep,
 } from "./modal-view.js";
 
 const NODE_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
@@ -35,6 +38,12 @@ function draftError(error, codeFallback = "") {
   if (error?.code === "TEST_ALREADY_RUNNING") return t("projectTestBusy");
   if (codeFallback) return t(codeFallback);
   if (error?.code === "DRAFT_OUTPUT_BLOCKED") return t("projectDraftOutputBlocked");
+  if (error?.code === "INVALID_OUTPUT_DIRECTORY") return t("projectOutputInvalid");
+  if (error?.code === "OUTPUT_DIRECTORY_SOURCE_OVERLAP") return t("projectOutputSource");
+  if (error?.code === "OUTPUT_DIRECTORY_HOST_DATA") return t("projectOutputHost");
+  if (["OUTPUT_DIRECTORY_PROJECT_OVERLAP", "OUTPUT_DIRECTORY_REGISTERED"].includes(error?.code)) {
+    return t("projectOutputConflict");
+  }
   if (["DRAFT_INVALID", "DRAFT_UNAVAILABLE"].includes(error?.code)) return t("projectDraftInvalid");
   return safeErrorText(error);
 }
@@ -118,8 +127,14 @@ export function createProjectModal({
       validateDraft: current(() => loadPreview(modalState.preview.data.path, modalState.draft)),
       submitAdd: current(submitAdd),
       applyRefresh: current(applyRefresh),
+      saveOutput: current(saveOutputSettings),
+      saveTestSetup: current(saveTestSetup),
+      saveResetProfile: current(saveResetProfile),
     };
-    if (modalState.refreshProject) renderRefreshStep(dialog, modalState, actions);
+    if (modalState.step === "output") renderOutputStep(dialog, modalState, actions);
+    else if (modalState.step === "testSetup") renderTestSetupStep(dialog, modalState, actions);
+    else if (modalState.step === "resetProfile") renderResetStep(dialog, modalState, actions);
+    else if (modalState.refreshProject) renderRefreshStep(dialog, modalState, actions);
     else if (modalState.step === "browse") renderBrowseStep(dialog, modalState, actions);
     else renderConfirmStep(dialog, modalState, actions);
     modalOverlay.replaceChildren(dialog);
@@ -236,8 +251,10 @@ export function createProjectModal({
         : normalizeProjectPreview(raw, validateDraft, codeRequest);
       const choices = data ? draftChoices(data) : [];
       // Only the exact requested proposal can carry a normalized test result.
-      const choice = refreshProject ? data?.active[0] : codeRequest ? choices.find((item) => item.validation)
-        : validateDraft ? data.profileDraft : defaultDraft(choices);
+      const choice = refreshProject ? (data?.needsCode ? defaultDraft(choices) : data?.active[0])
+        : codeRequest ? choices.find((item) => item.validation)
+        : validateDraft ? choices.find((item) => item.revision === draft.revision && item.validationId)
+          : defaultDraft(choices);
       if (!data || (!refreshProject && (path !== data.path || path !== raw?.path)) || (codeRequest && !choice?.validation) ||
           (validateDraft && !choice?.validationId)) {
         modalState.preview = { status: "error", data: null, error: t("projectDraftStale") };
@@ -352,6 +369,7 @@ export function createProjectModal({
       addRelated(payload, modalState.related);
     } else if (draft) {
       Object.assign(payload, { confirmDraft: true, validationId });
+      if (draft.kind === "workspace") payload.draftKind = "workspace";
     } else payload.profilePath = selected.path;
     if (projectId) payload.projectId = projectId;
     else if (selected?.projectId) payload.projectId = selected.projectId;
@@ -466,6 +484,198 @@ export function createProjectModal({
     await loadPreview();
   }
 
+  async function openOutputModal(project) {
+    if (modalState || !project?.projectId || !project.outputSettings) return;
+    closePanel();
+    modalState = {
+      step: "output",
+      previousFocus: getSwitcherButton?.() || document.activeElement,
+      outputProject: {
+        projectId: project.projectId,
+        displayName: project.displayName || project.projectId,
+      },
+      output: {
+        applyToSource: project.outputSettings.applyToSource === true,
+        directory: project.outputSettings.directory || "",
+        effectiveDirectory: project.outputSettings.effectiveDirectory,
+        defaultDirectory: project.outputSettings.defaultDirectory,
+      },
+      error: "",
+      busy: false,
+      focusId: "projectOutputApply",
+    };
+    renderModal();
+  }
+
+  async function saveOutputSettings() {
+    if (modalState?.step !== "output" || modalState.busy) return;
+    const { outputProject, output } = modalState;
+    const directory = output.directory.trim();
+    modalState.busy = true;
+    modalState.error = "";
+    renderModal();
+    let result;
+    try {
+      result = await bridge.api(
+        `/v1/host/projects/${encodeURIComponent(outputProject.projectId)}/output`,
+        {
+          method: "POST",
+          body: {
+            applyToSource: output.applyToSource,
+            directory: directory || null,
+          },
+        }
+      );
+      if (result?.project?.projectId !== outputProject.projectId ||
+          !result.project.outputSettings) throw new Error(t("projectOutputUnknown"));
+    } catch (error) {
+      if (modalState?.step !== "output") return;
+      modalState.busy = false;
+      modalState.error = error?.code === "PROJECT_HAS_ACTIVE_TASKS"
+        ? t("projectOutputActive")
+        : draftError(error, "projectOutputUnknown");
+      renderModal();
+      return;
+    }
+    if (modalState?.step !== "output") return;
+    modalState.busy = false;
+    closeModal();
+    notice(t("projectOutputSaved", { project: outputProject.displayName }), "info");
+    await refresh();
+  }
+
+  async function openTestSetupModal(project) {
+    if (modalState || !project?.projectId || project.canConfigureTestSetup !== true) return;
+    closePanel();
+    modalState = {
+      step: "testSetup",
+      previousFocus: getSwitcherButton?.() || document.activeElement,
+      testSetupProject: {
+        projectId: project.projectId,
+        displayName: project.displayName || project.projectId,
+      },
+      testSetup: {
+        enabled: Boolean(project.testSetup),
+        command: project.testSetup?.commandText || "",
+        timeoutSeconds: String(project.testSetup?.timeoutSeconds || 300),
+        confirmed: false,
+      },
+      error: "",
+      busy: false,
+      focusId: "projectTestSetupEnabled",
+    };
+    renderModal();
+  }
+
+  async function saveTestSetup() {
+    if (modalState?.step !== "testSetup" || modalState.busy) return;
+    const { testSetupProject, testSetup } = modalState;
+    if (testSetup.enabled && !testSetup.command.trim()) {
+      modalState.error = t("projectTestSetupCommandRequired");
+      renderModal();
+      return;
+    }
+    const timeout = Number(testSetup.timeoutSeconds);
+    if (testSetup.enabled && (!Number.isInteger(timeout) || timeout < 1 || timeout > 600)) {
+      modalState.error = t("projectTestSetupTimeoutInvalid");
+      renderModal();
+      return;
+    }
+    modalState.busy = true;
+    modalState.error = "";
+    renderModal();
+    let result;
+    try {
+      result = await bridge.api(
+        `/v1/host/projects/${encodeURIComponent(testSetupProject.projectId)}/test-setup`,
+        {
+          method: "POST",
+          body: {
+            enabled: testSetup.enabled,
+            command: testSetup.enabled ? testSetup.command.trim() : null,
+            timeoutSeconds: Number.isInteger(timeout) ? timeout : 300,
+            confirmSetup: testSetup.confirmed === true,
+          },
+        }
+      );
+      if (result?.project?.projectId !== testSetupProject.projectId) {
+        throw new Error(t("projectTestSetupUnknown"));
+      }
+    } catch (error) {
+      if (modalState?.step !== "testSetup") return;
+      modalState.busy = false;
+      modalState.error = error?.code === "PROJECT_HAS_ACTIVE_TASKS"
+        ? t("projectTestSetupActive")
+        : error?.code === "TEST_SETUP_UNAVAILABLE"
+          ? t("projectTestSetupUnavailable")
+          : draftError(error, "projectTestSetupUnknown");
+      renderModal();
+      return;
+    }
+    if (modalState?.step !== "testSetup") return;
+    modalState.busy = false;
+    closeModal();
+    notice(t("projectTestSetupSaved", { project: testSetupProject.displayName }), "info");
+    await refresh();
+  }
+
+  async function openResetModal(project) {
+    if (modalState || !project?.projectId || project.canResetProfile !== true) return;
+    closePanel();
+    modalState = {
+      step: "resetProfile",
+      previousFocus: getSwitcherButton?.() || document.activeElement,
+      resetProject: {
+        projectId: project.projectId,
+        displayName: project.displayName || project.projectId,
+        kind: project.profileResetKind === "remove-tests" ? "remove-tests" : "use-workspace",
+      },
+      reset: { confirmed: false },
+      error: "",
+      busy: false,
+      focusId: "projectResetConfirm",
+    };
+    renderModal();
+  }
+
+  async function saveResetProfile() {
+    if (modalState?.step !== "resetProfile" || modalState.busy) return;
+    if (modalState.reset.confirmed !== true) return;
+    const { resetProject } = modalState;
+    modalState.busy = true;
+    modalState.error = "";
+    renderModal();
+    let result;
+    try {
+      result = await bridge.api(
+        `/v1/host/projects/${encodeURIComponent(resetProject.projectId)}/reset-profile`,
+        { method: "POST", body: { confirmReset: true } }
+      );
+      if (result?.project?.projectId !== resetProject.projectId) {
+        throw new Error(t("projectResetUnknown"));
+      }
+    } catch (error) {
+      if (modalState?.step !== "resetProfile") return;
+      modalState.busy = false;
+      modalState.error = error?.code === "PROJECT_HAS_ACTIVE_TASKS"
+        ? t("projectResetActive")
+        : error?.code === "PROFILE_ALREADY_GENERAL"
+          ? t("projectResetAlready")
+          : error?.code === "PROFILE_NOT_MANAGED"
+            ? t("projectResetUnavailable")
+            : draftError(error, "projectResetUnknown");
+      renderModal();
+      return;
+    }
+    if (modalState?.step !== "resetProfile") return;
+    modalState.busy = false;
+    closeModal();
+    notice(t(resetProject.kind === "remove-tests"
+      ? "projectResetTestsSaved"
+      : "projectResetWorkspaceSaved", { project: resetProject.displayName }), "info");
+    await refresh();
+  }
+
   function handleKeydown(event) {
     if (event.key === "Escape") {
       if (!modalState) return false;
@@ -501,6 +711,9 @@ export function createProjectModal({
   return {
     openAddModal,
     openRefreshModal,
+    openOutputModal,
+    openTestSetupModal,
+    openResetModal,
     closeModal,
     isOpen: () => Boolean(modalState),
     handleKeydown,

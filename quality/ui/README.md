@@ -28,7 +28,7 @@ unset for fresh runs, especially when testing writes.
 | --- | --- |
 | `run_checks.mjs` | 38 checks across navigation, keyboard, IME, trusted identities and the advanced creation wizard. Includes 61 layout views and 48 axe scans. |
 | `run_stage8_checks.mjs` | 13 approval checks on 241 fixture tasks, including decision bodies, real rejection of truncated previews, retry behavior, accessibility, two current Python RETURN tests and fixture cleanup. |
-| `run_personal_checks.mjs` | 22 cases for approvals, document checks and delayed tool discovery, mobile editing, worker changes, late or invalid receipts, deletions, handoff and read-only tools. |
+| `run_personal_checks.mjs` | Personal workflow cases for approvals, document checks and delayed tool discovery, mobile editing, worker changes, late or invalid receipts, deletions, bounded project-apply conflicts and explicit retry, Host project output/test-setup/reset active-task flows, handoff and read-only tools. |
 | `run_session_version_checks.mjs` | Chinese and English flows for worker-bound version selection, conflicts, explicit reselection and starting separately. |
 | `run_refactor_checks.mjs` | Duplicate creation, lost responses, service worker upgrade and offline reload. |
 | `run_acceptance_checks.mjs` | Required and optional previews, stale responses, recovery and mobile creation. |
@@ -63,7 +63,7 @@ Single-module samples use three baseline cases.
 
 | Case | Expected evidence |
 | --- | --- |
-| `document` (default) | Document sample validation, review, acceptance and exported `docs/analysis.md` |
+| `document` (default) | Document sample validation, explicit draft choice, review, acceptance and `docs/analysis.md` applied to the project and exported |
 | `document-auto` | Confirm both optional decisions are off by default. Opt in on a personal document, verify reset on deselection, then check both recorded decisions and the exported file |
 | `python` | Select unittest, approve the baseline, apply the single-file suggestion for `src/double.py`, pass all three checks and verify the exported file |
 | `node` | Same flow in English at 390 px for `src/double.js`, despite a deliberately failing package script that must never run |

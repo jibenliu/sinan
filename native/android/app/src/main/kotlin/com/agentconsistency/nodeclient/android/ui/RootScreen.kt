@@ -253,6 +253,7 @@ fun RootScreen(viewModel: AppViewModel) {
                     onRefresh = viewModel::refreshAll,
                     onDecide = { approval, choice, reason -> viewModel.decide(approval, choice, reason) },
                     onControl = { task, kind, reason, retry -> viewModel.requestControl(task, kind, reason, retry) },
+                    onRetryOutputApply = viewModel::retryOutputApply,
                     onDismissDecision = viewModel::dismissDecisionBanner,
                     onDismissControl = viewModel::dismissControlBanner,
                     onReviseGoal = { screen = AppScreen.ReviseGoal(current.taskId) },

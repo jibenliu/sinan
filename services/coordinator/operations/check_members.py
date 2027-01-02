@@ -4,7 +4,11 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from node.core.domain.code_starter import code_goal_allowed, code_roots
+from node.core.domain.code_starter import (
+    code_goal_allowed_for_catalog,
+    code_roots,
+    code_starter_entry,
+)
 from node.core.domain.requirement_plan import RECEIPT, build_plan
 
 from ..queries.nodes import _acceptance_catalog
@@ -25,8 +29,7 @@ def validate_registered_checks(
     by_id = {item["acceptanceId"]: item for item in catalog}
     if any(not isinstance(ref, str) or ref not in by_id for ref in selected):
         raise Conflict("NODE_CHECKS_CHANGED", "selected checks are no longer available")
-    roots = code_roots(catalog)
-    if roots and not code_goal_allowed(goal, roots[0]):
+    if not code_goal_allowed_for_catalog(goal, catalog):
         raise Conflict("CODE_SCOPE_MISMATCH", "Choose one path in the reviewed source directory and keep the project checks.")
     if effective_delivery_type(delivery_type, goal) != "analysis":
         return
@@ -70,7 +73,12 @@ def freeze_checks(conn, task_id, version, capabilities, goal, *, parent=None):
     checks = checks[:32] if isinstance(checks, list) else []
     receipts = [item["ref"] for item in goal.get("sourceRefs", []) if isinstance(item, dict)
                 and isinstance(item.get("ref"), str) and item["ref"].startswith(RECEIPT)]
-    descriptor = catalog[0].get("requirementChecks") if code and refs == ["CODEUNIT"] else None
+    entry = code_starter_entry(catalog)
+    descriptor = (
+        entry.get("requirementChecks")
+        if code and entry is not None and refs == ["CODEUNIT"]
+        else None
+    )
     advertised = any(isinstance(c, dict) and c.get("acceptanceId") == "CODEUNIT"
                      and "requirementChecks" in c for c in checks)
     if descriptor:
@@ -101,13 +109,10 @@ def freeze_checks(conn, task_id, version, capabilities, goal, *, parent=None):
                 raise Conflict("NODE_CHECKS_CHANGED", "a required group is unavailable")
             continue
         row = rows[0]
-        # Old generated packs have a known, fixed membership. Hand-authored
-        # groups on older workers continue to require the original reference.
+        # Generated CODEUNIT packs have a fixed three-assertion membership.
         fixed = None
         if code and ref == "CODEUNIT":
-            fixed = ["CODEUNIT", "CODEUNIT-TESTS"]
-            if row.get("assertionCount") == 3:
-                fixed.append("CODEUNIT-PROTECTED")
+            fixed = ["CODEUNIT", "CODEUNIT-TESTS", "CODEUNIT-PROTECTED"]
         if (ref == "ANALYSISDOC" and row.get("assertionCount") == 4 and len(catalog) == 1
                 and {t["kind"] for t in catalog[0].get("targets", [])} == {
                     "file_exists", "path_scope", "material_citations", "markdown_sections"

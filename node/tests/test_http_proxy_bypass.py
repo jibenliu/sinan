@@ -138,8 +138,6 @@ class CoordinatorProxyBypassTests(unittest.TestCase):
             self.assertEqual(task["phase"], "QUEUED")
             page = client.list_tasks(project_id="P9", creator="actor:U7")
             self.assertEqual([item["taskId"] for item in page["items"]], ["task-1"])
-            nodes = client.list_nodes("P9", harness="codex")
-            self.assertEqual([node["nodeId"] for node in nodes["nodes"]], ["N3"])
             heartbeat = client.heartbeat(
                 "N3",
                 device_version="proxy-test",
@@ -150,6 +148,8 @@ class CoordinatorProxyBypassTests(unittest.TestCase):
                 last_cursor="0",
             )
             self.assertIn("serverTime", heartbeat)
+            nodes = client.list_nodes("P9", harness="codex")
+            self.assertEqual([node["nodeId"] for node in nodes["nodes"]], ["N3"])
             with self.assertRaises(Exception) as caught:
                 client.get_task("missing-task")
             error = caught.exception

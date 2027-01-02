@@ -12,31 +12,71 @@ const CHECK_ID = /^[A-Za-z][A-Za-z0-9._-]{0,63}$/;
 
 // The Host starter template checks the document only. Never infer that
 // a repository has code tests merely because a worker can edit files.
+function validAnalysisCheck(check) {
+  const targets = check?.targets;
+  return check?.acceptanceId === "ANALYSISDOC" &&
+    Array.isArray(targets) && targets.length === 4 &&
+    ["file_exists", "path_scope", "material_citations", "markdown_sections"].every((kind) =>
+      targets.some((t) => t?.kind === kind && t.paths?.length === 1 && t.paths[0] === "docs/analysis.md"));
+}
+
 export function hasDocumentStarter(items) {
   const online = items.filter((node) => node?.online === true);
   return online.length > 0 && online.every(({ acceptanceChecks: checks }) => {
-    if (!Array.isArray(checks) || checks.length !== 1 || checks[0]?.acceptanceId !== "ANALYSISDOC") return false;
-    const targets = checks[0].targets;
-    return Array.isArray(targets) && targets.length === 4 &&
-      ["file_exists", "path_scope", "material_citations", "markdown_sections"].every((kind) =>
-        targets.some((t) => t?.kind === kind && t.paths?.length === 1 && t.paths[0] === "docs/analysis.md"));
+    return Array.isArray(checks) && checks.length === 1 && validAnalysisCheck(checks[0]);
   });
 }
 
 export const CODE_CHECK = "CODEUNIT";
+export const ANALYSIS_CHECK = "ANALYSISDOC";
+export const AGENT_CHECK = "AGENTWORK";
 export const CODE_ROOT = "src/";
+
+function onlineAgreement(items, predicate) {
+  if (!Array.isArray(items)) return false;
+  const online = items.filter((node) => node?.online === true);
+  return online.length > 0 && online.every((node) =>
+    Array.isArray(node.acceptanceChecks) && node.acceptanceChecks.some(predicate));
+}
+
+export function hasGeneralCode(items = []) {
+  return onlineAgreement(items, (check) => check?.acceptanceId === AGENT_CHECK);
+}
+
+export function hasAnalysisChecks(items = []) {
+  return onlineAgreement(items, validAnalysisCheck);
+}
+
+// A mixed code-and-document workspace advertises both groups. Simple mode
+// should auto-select only the checks for the chosen delivery, while keeping a
+// hand-edited selection available for review.
+export function deliveryAcceptanceCatalog(catalog, delivery, codeMode = "agent") {
+  if (!Array.isArray(catalog)) return [];
+  if (delivery === "analysis") {
+    const analysis = catalog.filter((item) => item.acceptanceId === ANALYSIS_CHECK);
+    return analysis.length ? analysis : catalog;
+  }
+  const code = catalog.filter((item) => item.acceptanceId !== ANALYSIS_CHECK);
+  if (codeMode === "tests") {
+    return code.filter((item) => item.acceptanceId === CODE_CHECK);
+  }
+  const agent = code.filter((item) => item.acceptanceId === AGENT_CHECK);
+  if (agent.length) return agent;
+  return code.length ? code : catalog;
+}
 
 function validCodeRoot(path) {
   return typeof path === "string" && path.length <= 120 &&
     /^(?:[a-zA-Z0-9_][a-zA-Z0-9_.-]*\/)+$/.test(path);
 }
 
-// The original two assertions describe only src/. Custom roots require
-// the third assertion to explicitly protect a separate test directory.
 function codeCheckScope(checks) {
-  if (!Array.isArray(checks) || checks.length !== 1 || checks[0]?.acceptanceId !== CODE_CHECK) return null;
-  const { assertionCount, paths, targets } = checks[0];
-  if (![2, 3].includes(assertionCount) || !Array.isArray(paths) ||
+  if (!Array.isArray(checks)) return null;
+  const matches = checks.filter((item) => item?.acceptanceId === CODE_CHECK);
+  if (matches.length !== 1) return null;
+  const check = matches[0];
+  const { assertionCount, paths, targets } = check;
+  if (assertionCount !== 3 || !Array.isArray(paths) ||
       !Array.isArray(targets) || targets.length !== assertionCount) return null;
   const root = (kind) => {
     const entries = targets.find((target) => target?.kind === kind)?.paths;
@@ -44,15 +84,11 @@ function codeCheckScope(checks) {
   };
   const source = root("path_scope");
   if (!validCodeRoot(source) || root("tests_preserve") !== source) return null;
-  if (assertionCount === 2) {
-    return source === CODE_ROOT && paths.length === 1 && paths[0] === source
-      ? { source, tests: "tests/", assertionCount } : null;
-  }
   const tests = root("no_path_changes");
   if (!validCodeRoot(tests) || source.toLowerCase().startsWith(tests.toLowerCase()) ||
       tests.toLowerCase().startsWith(source.toLowerCase()) ||
       paths.length !== 2 || !paths.includes(source) || !paths.includes(tests)) return null;
-  const requirementChecks = checks[0].requirementChecks;
+  const requirementChecks = check.requirementChecks;
   return { source, tests, assertionCount, ...(requirementChecks ? { requirementChecks } : {}) };
 }
 

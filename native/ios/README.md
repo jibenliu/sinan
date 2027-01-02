@@ -3,8 +3,9 @@
 The SwiftUI client lets you browse accessible projects, create tasks with
 execution and approval-policy options, revise goals, steer or stop runs,
 review approvals and follow run handoffs. It supports same-node and
-cross-node takeovers and opens web-only evidence and output views through a
-task deep link. A macOS target shares the same screens and Swift core.
+cross-node takeovers, worker output receipts and project write-back
+conflicts/explicit retry, and opens web-only evidence and output views through
+a task deep link. A macOS target shares the same screens and Swift core.
 For managing a runner, use [Node Console](../macos/NodeConsole/README.md).
 
 ## Build and launch
@@ -127,7 +128,7 @@ allowlist as `clients/web/server/` and `deploy/caddy/Caddyfile`):
 | GET | `/api/v1/projects/{projectId}/nodes` | node directory for create-task and takeover target pickers (`online`, `lastSeen`) |
 | GET | `/api/v1/tasks?projectId=&creator=&limit=&afterCursor=` | task list |
 | POST | `/api/v1/tasks` | create task (P2, `Idempotency-Key`; optional `deliveryType`, `workspaceMode`, `developmentSession`, `approvalPolicy`) |
-| GET | `/api/v1/tasks/{taskId}` | task detail (goal, approvals, current run/epoch/node, `deliveryType`/`workspaceMode`/`developmentSession`, latest control, latestHandoff, optional latestTakeover and outputReceipt) |
+| GET | `/api/v1/tasks/{taskId}` | task detail (goal, approvals, current run/epoch/node, `deliveryType`/`workspaceMode`/`developmentSession`, latest control, latestHandoff, optional latestTakeover, outputReceipt, outputApply and latestOutputApplyRetry) |
 | POST | `/api/v1/tasks/{taskId}/goals` | P3 goal revision (`Idempotency-Key`) |
 | POST | `/api/v1/tasks/{taskId}/commands` | P4 stop/cancel/replan + STOPPING retry, soft `STEER_RUN` (`Idempotency-Key`) |
 | POST | `/api/v1/tasks/{taskId}/takeover` | P6 explicit same-node or cross-node takeover (`Idempotency-Key`; optional `targetNodeId`) |
@@ -711,6 +712,15 @@ malformed or mismatched receipt displays **Export unconfirmed**. Refresh
 or use **Check output in Web** to inspect the task. Verify any repository
 merge separately.
 
+Project write-back is tracked separately from that immutable receipt. Q1
+`outputApply` shows whether accepted changes were applied to the project,
+including bounded relative conflict paths (at most 20) and the reason. When an
+explicit retry is eligible, task detail offers **Retry apply**, which queues a
+lease-less, record-only `RETRY_OUTPUT_APPLY` command with a deterministic
+idempotency key. The 202 response only queues the command; the app reloads Q1
+and displays the refreshed `outputApply` / `latestOutputApplyRetry` state. It
+never retries automatically and never writes project files itself.
+
 - **Detail metadata**: Q1 includes additive `deliveryType`, `workspaceMode` and
   `developmentSession`. `TaskDetail` decodes them tolerantly (absent/null for
   legacy rows and older payloads); the detail header shows **Delivery**,
@@ -731,7 +741,9 @@ merge separately.
 - **Web-only boundary**: full **Q9/Q10/Q13 evidence views** (Evidence & SOP),
   **outputs/landing**, the **scenario-pack wizard**, Hold (P5), task/run event
   timelines, raw evidence inspection and raw context-manifest contents remain
-  in the web client and are reached from this task deep link. Deep links are
+  in the web client and are reached from this task deep link. Output receipts,
+  project write-back conflict paths and explicit **Retry apply** stay
+  available in native task detail. Deep links are
   outbound only: the app does not register a URL handler, accept inbound deep
   links or keep an offline cache. Native task list/detail, approvals, previews,
   handoff, takeover, P3/P4/steer, Q6 summaries and delivery/workspace/session
@@ -809,6 +821,8 @@ prompts sign-in.
   raw manifest contents, node administration and device pairing are web-only
   and outside this app; task detail deep-links to the web console's Evidence &
   SOP tab for those views. The node pickers serve task creation and takeover.
+  Project write-back status, conflict paths and explicit retry are shown in
+  native task detail.
 - The app shows the current goal, latest handoff, latest takeover and bounded
   preview excerpts. It has no history browser, side-by-side diff viewer or
   raw workspace viewer.

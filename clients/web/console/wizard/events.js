@@ -59,6 +59,9 @@ export function createWizardEvents({
         render();
         break;
       }
+      case "wizard-local-plan":
+        await agent.runLocalScopePlan(target.getAttribute("data-harness") || "");
+        break;
       case "wizard-compile":
         await compiler.runCompile({ auto: false });
         if (compiler.compileState.error) {
@@ -228,6 +231,10 @@ export function createWizardEvents({
       codeSuggestion();
       return;
     }
+    if (target.id === "wizardSimpleCodeScope") {
+      simple.updateCodeScope(target.value);
+      return;
+    }
     if (target.id === "wizardSimpleMaterials") {
       simple.updateMaterialsText(target.value);
       return;
@@ -258,6 +265,10 @@ export function createWizardEvents({
     }
     if (target.id === "wizardSimpleDelivery") {
       simple.setDelivery(target.value);
+      return;
+    }
+    if (target.id === "wizardSimpleCodeMode") {
+      simple.setCodeMode(target.value);
       return;
     }
     if (target.id === "wizardSimpleDevelopmentSessionSelect") {

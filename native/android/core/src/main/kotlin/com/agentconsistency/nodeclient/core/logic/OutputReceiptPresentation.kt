@@ -13,6 +13,7 @@ object OutputReceiptPresentation {
     private val fields = setOf("taskId", "projectId", "runId", "nodeId", "recordedAt", "status", "reasonCode")
     private val snapshotFields = fields + setOf("manifestDigest", "baselineDigest", "fileCount", "deletedCount")
     private val exportFields = snapshotFields + setOf("directoryName", "markerDigest")
+    private val appliedExportFields = exportFields + setOf("appliedToSource")
     private val unknown = TaskGuidance(
         PresentationTone.NEUTRAL, "Export unconfirmed",
         "No valid receipt for this run. Refresh or check the worker in the Web console.",
@@ -34,11 +35,19 @@ object OutputReceiptPresentation {
         val reason = text("reasonCode")
         val status = text("status")
         val expectedFields = when {
-            status == "EXPORTED" -> exportFields
+            status == "EXPORTED" -> if ("appliedToSource" in receipt) appliedExportFields else exportFields
             status == "SKIPPED" && reason == "NO_CHANGES" -> snapshotFields
             else -> fields
         }
         if (receipt.keys != expectedFields) return unknown
+        val applied = when (val value = receipt["appliedToSource"]) {
+            null -> false
+            is JsonPrimitive -> {
+                if (value.isString || value.content != "true") return unknown
+                true
+            }
+            else -> return unknown
+        }
         if (status == "EXPORTED" || (status == "SKIPPED" && reason == "NO_CHANGES")) {
             val manifest = text("manifestDigest").orEmpty()
             val baseline = text("baselineDigest").orEmpty()
@@ -54,7 +63,9 @@ object OutputReceiptPresentation {
                 ) return unknown
                 return TaskGuidance(
                     PresentationTone.INFO, "Worker reported a local export",
-                    "Files exported: $files. Deletions listed: $deleted. Verify the copy on the worker. Merge status is unknown.",
+                    "Files exported: $files. Deletions listed: $deleted." +
+                        (if (applied) " Accepted files were also applied to the project directory." else "") +
+                        " Verify the copy on the worker. Merge status is unknown.",
                 )
             }
             if (manifest != baseline || files != 0 || deleted != 0) return unknown
@@ -75,6 +86,8 @@ object OutputReceiptPresentation {
                 "SNAPSHOT_MISMATCH" -> "The snapshot changed before export."
                 "OUTPUT_INVALID" -> "The worker could not validate the output."
                 "EXPORT_FAILED" -> "The worker could not export the files."
+                "APPLY_CONFLICT" -> "The project changed after the task started, so the accepted files were not applied."
+                "APPLY_FAILED" -> "The worker could not apply the accepted files to the project."
                 else -> return unknown
             }
             else -> return unknown

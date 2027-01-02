@@ -99,7 +99,7 @@ export function createProjectManager({
     }
     switcherButton.setAttribute(
       "aria-label",
-      label ? t("projectSwitcherButtonAria", { project: label }) : t("projectSelect")
+      t("projectSwitcherButtonAria", { project: label || t("projectSelect") })
     );
     switcherButton.setAttribute("aria-expanded", panelOpen ? "true" : "false");
   }
@@ -173,15 +173,62 @@ export function createProjectManager({
         className: "ac-button ac-subtle",
         attrs: {
           type: "button", "data-project-refresh": project.projectId,
-          "aria-label": t("projectRefreshAria", { project: name }),
+          "aria-label": t(project.hasBuiltInChecks ? "projectRefreshAria" : "projectAddChecksAria", { project: name }),
         },
-        text: t("projectRefresh"),
+        text: t(project.hasBuiltInChecks ? "projectRefresh" : "projectAddChecks"),
         on: { click: () => {
           if (panelOpen && projects.includes(project) && capabilitiesStatus === "ready") {
             void modal.openRefreshModal({ projectId: project.projectId, displayName: name });
           }
         } },
       }) : null,
+      project.canConfigureOutput && capabilitiesStatus === "ready" ? el("button", {
+        className: "ac-button ac-subtle",
+        attrs: {
+          type: "button",
+          "data-project-output": project.projectId,
+          "aria-label": t("projectOutputAria", { project: name }),
+        },
+        text: t("projectOutput"),
+        on: { click: () => {
+          if (panelOpen && projects.includes(project) && capabilitiesStatus === "ready") {
+            void modal.openOutputModal({ ...project, displayName: name });
+          }
+        } },
+      }) : null,
+      project.canConfigureTestSetup && capabilitiesStatus === "ready" ? el("button", {
+        className: "ac-button ac-subtle",
+        attrs: {
+          type: "button",
+          "data-project-test-setup": project.projectId,
+          "aria-label": t("projectTestSetupAria", { project: name }),
+        },
+        text: t("projectTestSetupButton"),
+        on: { click: () => {
+          if (panelOpen && projects.includes(project) && capabilitiesStatus === "ready") {
+            void modal.openTestSetupModal({ ...project, displayName: name });
+          }
+        } },
+      }) : null,
+      project.canResetProfile && capabilitiesStatus === "ready" ? (() => {
+        const resetLabel = t(project.profileResetKind === "remove-tests"
+          ? "projectRemoveTests"
+          : "projectUseWorkspace");
+        return el("button", {
+          className: "ac-button ac-subtle",
+          attrs: {
+            type: "button",
+            "data-project-reset-profile": project.projectId,
+            "aria-label": t("projectResetAria", { action: resetLabel, project: name }),
+          },
+          text: resetLabel,
+          on: { click: () => {
+            if (panelOpen && projects.includes(project) && capabilitiesStatus === "ready") {
+              void modal.openResetModal({ ...project, displayName: name });
+            }
+          } },
+        });
+      })() : null,
     ]);
   }
 

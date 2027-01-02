@@ -37,30 +37,49 @@ def sha256_file(path: Path) -> str:
     return "sha256:" + digest.hexdigest()
 
 
-def manifest_tree(work: Path) -> list[dict[str, Any]]:
+def manifest_tree(
+    work: Path,
+    exclude_names: Sequence[str] = (),
+) -> list[dict[str, Any]]:
     """Build the deterministic task-content manifest for one worktree.
 
     Symlinks are rejected (the caller decides whether to fail earlier), VCS
-    metadata (``.git``) is excluded, and only regular files are included.
+    metadata (``.git``) and every configured excluded basename at any depth are
+    omitted before symlink validation, so ignored dependency/build trees never
+    affect acceptance, output export or project apply. Only regular files are
+    included.
     """
+    excluded = set(exclude_names) | {".git"}
     entries: list[dict[str, Any]] = []
-    for path in sorted(work.rglob("*")):
-        if path.is_symlink():
-            raise ManifestError(f"workspace contains a symlink: {path}")
-        if not path.is_file():
-            continue
-        relative = path.relative_to(work)
-        # A Git worktree carries a .git pointer file; VCS metadata is not
-        # part of the task baseline/candidate content.
-        if ".git" in relative.parts:
-            continue
-        entries.append(
-            {
-                "path": relative.as_posix(),
-                "size": path.stat().st_size,
-                "sha256": sha256_file(path),
-            }
-        )
+    for directory, dirnames, filenames in os.walk(work, followlinks=False):
+        dirnames.sort()
+        filenames.sort()
+        kept_dirs: list[str] = []
+        for name in dirnames:
+            candidate = Path(directory) / name
+            if name in excluded:
+                continue
+            if candidate.is_symlink():
+                raise ManifestError(f"workspace contains a symlink: {candidate}")
+            kept_dirs.append(name)
+        dirnames[:] = kept_dirs
+        for name in filenames:
+            if name in excluded:
+                continue
+            path = Path(directory) / name
+            if path.is_symlink():
+                raise ManifestError(f"workspace contains a symlink: {path}")
+            if not path.is_file():
+                continue
+            relative = path.relative_to(work)
+            entries.append(
+                {
+                    "path": relative.as_posix(),
+                    "size": path.stat().st_size,
+                    "sha256": sha256_file(path),
+                }
+            )
+    entries.sort(key=lambda entry: entry["path"])
     return entries
 
 

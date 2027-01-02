@@ -356,6 +356,42 @@ class WorkspaceBundleTests(unittest.TestCase):
             source_before,
         )
 
+    def test_bundle_export_import_keeps_workspace_exclusions(self) -> None:
+        manager = LocalWorkspaceManager(
+            self.boundary / "excluded-workspaces",
+            default_exclude=(".git", "node_modules", "build"),
+        )
+        prior = manager.prepare(str(self.repo), base_ref="main")
+        work = Path(prior.working_copy)
+        (work / "a.txt").write_text("changed\n", encoding="utf-8")
+        (work / "node_modules" / "dep").mkdir(parents=True)
+        (work / "node_modules" / "dep" / "index.js").write_text("generated", encoding="utf-8")
+        (work / "build").mkdir()
+        (work / "build" / "compiled.bin").write_bytes(b"binary")
+        export = manager.export_bundle(prior, from_run_id="run-1")
+        self.assertIn("node_modules", export["metadata"]["exclude"])
+        self.assertIn("build", export["metadata"]["exclude"])
+        entries = _load_entries(base64.b64decode(export["archiveBase64"]))
+        names = [info.name for info, _data in entries]
+        self.assertFalse(any("node_modules" in name for name in names))
+        self.assertFalse(any(name.startswith("work/build") for name in names))
+        imported = manager.import_bundle(
+            export["archiveBase64"],
+            expected_digest=export["digest"],
+            expected_size=export["size"],
+        )
+        imported_work = Path(imported.working_copy)
+        self.assertFalse((imported_work / "node_modules").exists())
+        self.assertFalse((imported_work / "build").exists())
+        self.assertEqual(
+            [entry["path"] for entry in manager.snapshot(imported)["files"]],
+            ["a.txt", "sub/b.txt", "sub/keep.txt"],
+        )
+        meta = json.loads(
+            (manager.root / imported.workspace_id / "meta.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(meta["exclude"], [".git", "build", "node_modules"])
+
     def test_export_is_deterministic_and_w0_roundtrips(self) -> None:
         prior = self._modified_prior()
         first = self.manager.export_bundle(prior, from_run_id="run-1")
@@ -680,6 +716,35 @@ class WorkspaceBundleTests(unittest.TestCase):
             (Path(handle.working_copy) / "a.txt").read_text(encoding="utf-8"),
             "changed\n",
         )
+
+    def test_import_rejects_excluded_paths_without_bundle_metadata(self) -> None:
+        baseline = [
+            {"path": "a.txt", "size": 2, "sha256": _sha(b"a\n")},
+        ]
+        archive = _build_archive(
+            [
+                (
+                    _tar_entry(
+                        "baseline.json",
+                        data=json.dumps(baseline).encode("utf-8"),
+                    ),
+                    json.dumps(baseline).encode("utf-8"),
+                ),
+                (_tar_entry("work", kind="dir"), None),
+                (_tar_entry("work/a.txt", data=b"a\n"), b"a\n"),
+                (
+                    _tar_entry("work/node_modules/dep/index.js", data=b"x"),
+                    b"x",
+                ),
+            ]
+        )
+        strict = LocalWorkspaceManager(
+            self.boundary / "strict-workspaces",
+            default_exclude=(".git", "node_modules"),
+        )
+        with self.assertRaises(WorkspaceBundleError):
+            strict.import_bundle(archive)
+        self.assertFalse(list((self.boundary / "strict-workspaces").glob("ws-*")))
 
 
 if __name__ == "__main__":

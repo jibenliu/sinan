@@ -156,18 +156,38 @@ def acceptance_catalog_for_specs(specs: list[AssertionSpec], test_runner: TestSu
         out.append(item)
         if len(out) >= 32:
             break
-    if (test_runner and code_roots(out) and len(specs) == 3 and
-            set(out[0]["assertionIds"]) == {"CODEUNIT", "CODEUNIT-TESTS", "CODEUNIT-PROTECTED"}):
-        spec = next(s for s in specs if s.kind == "tests_preserve")
+    code_entry = next(
+        (
+            item for item in out
+            if item.get("acceptanceId") == "CODEUNIT"
+        ),
+        None,
+    )
+    code_specs = [
+        spec for spec in (specs or [])
+        if (
+            parent_id(spec)
+            or str(getattr(spec, "assertion_id", "") or "").split("-", 1)[0].strip().upper()
+        ) == "CODEUNIT"
+    ]
+    if (test_runner and code_entry is not None and code_roots(out)
+            and len(code_specs) == 3
+            and set(code_entry["assertionIds"]) == {
+                "CODEUNIT", "CODEUNIT-TESTS", "CODEUNIT-PROTECTED",
+            }):
+        spec = next(s for s in code_specs if s.kind == "tests_preserve")
         suite = test_runner.suites.get(spec.parameters.get("suite"))
         cases = spec.expected
         if (spec.assertion_id == "CODEUNIT-TESTS" and suite and suite.pinned_test_source_digest
                 and isinstance(cases, list) and cases and all(isinstance(k, str) for k in cases)
                 and len(set(cases)) == len(cases) and set(suite.case_topics).issubset(cases)):
             counts = {key: sum(key in row for row in suite.case_topics.values()) for key in TOPICS}
-            out[0]["requirementChecks"] = {
+            code_entry["requirementChecks"] = {
                 "version": "1", "caseCount": len(cases),
-                "fingerprint": digest_of([[s.to_dict() for s in specs], suite_identity(test_runner, suite)]),
+                "fingerprint": digest_of([
+                    [s.to_dict() for s in code_specs],
+                    suite_identity(test_runner, suite),
+                ]),
                 "topics": {k: v for k, v in counts.items() if v},
                 **({"exampleFunction": suite.example_function} if suite.example_function else {}),
                 **({"exampleIntegerRange": list(suite.integer_range)} if suite.integer_range else {}),
@@ -177,7 +197,7 @@ def acceptance_catalog_for_specs(specs: list[AssertionSpec], test_runner: TestSu
                 rows = [(source, tests, len(cases))]
                 rows.extend((p.source, test_runner.suites[p.suite].test_paths[0], len(p.cases))
                             for p in suite.joint_suites)
-                out[0]["requirementChecks"]["modules"] = [
+                code_entry["requirementChecks"]["modules"] = [
                     {"source": src, "tests": path, "caseCount": count, "dependsOn": list(edges)}
                     for (src, path, count), edges in zip(rows, suite.module_dependencies, strict=True)
                 ]
@@ -190,7 +210,13 @@ def bind_requirements(task: dict, specs: list[AssertionSpec], test_runner: TestS
     if not review:
         return specs
     catalog = acceptance_catalog_for_specs(specs, test_runner)
-    checks = catalog[0].get("requirementChecks") if catalog else None
+    checks = next(
+        (
+            item.get("requirementChecks") for item in catalog
+            if item.get("requirementChecks")
+        ),
+        None,
+    )
     try:
         plan, examples = build_plan(task["goal"]["instructionRef"], checks)
     except (ValueError, KeyError):

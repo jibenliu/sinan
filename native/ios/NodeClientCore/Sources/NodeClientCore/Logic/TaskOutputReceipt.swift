@@ -15,6 +15,7 @@ public struct TaskOutputReceipt: Codable, Equatable, Sendable {
     let markerDigest: String?
     let fileCount: Int?
     let deletedCount: Int?
+    let appliedToSource: Bool?
 }
 
 extension TaskPresentation {
@@ -35,6 +36,7 @@ extension TaskPresentation {
         let snapshot = digest(r.manifestDigest) && digest(r.baselineDigest)
         switch (r.status, r.reasonCode) {
         case ("EXPORTED", "EXPORTED"):
+            guard r.appliedToSource != false else { return unknown }
             guard r.directoryName == task.taskId,
                   task.taskId.wholeMatch(of: /[A-Za-z0-9][A-Za-z0-9._-]{0,127}/) != nil,
                   snapshot, digest(r.markerDigest), r.manifestDigest != r.baselineDigest,
@@ -43,7 +45,9 @@ extension TaskPresentation {
                   files + deleted > 0 else { return unknown }
             return TaskGuidance(
                 tone: .success, title: "Worker exported changes",
-                message: "\(files) files exported, \(deleted) deletions recorded. Verify the output in Web. Merge status is separate."
+                message: "\(files) files exported, \(deleted) deletions recorded." +
+                    (r.appliedToSource == true ? " Accepted files were also applied to the project directory." : "") +
+                    " Verify the output in Web. Merge status is separate."
             )
         case ("SKIPPED", "NO_CHANGES"):
             guard snapshot, r.manifestDigest == r.baselineDigest,
@@ -62,7 +66,9 @@ extension TaskPresentation {
                 "PERMISSION_DENIED": "The worker lacked permission to write the output.",
                 "SNAPSHOT_MISMATCH": "The workspace no longer matched the accepted snapshot.",
                 "OUTPUT_INVALID": "The worker could not validate the output.",
-                "EXPORT_FAILED": "Check the worker log for details."
+                "EXPORT_FAILED": "Check the worker log for details.",
+                "APPLY_CONFLICT": "The project changed after the task started, so the accepted files were not applied.",
+                "APPLY_FAILED": "The worker could not apply the accepted files to the project."
             ]
             guard let reason = reasons[r.reasonCode] else { return unknown }
             return TaskGuidance(tone: .error, title: "Export failed", message: reason)

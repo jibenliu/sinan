@@ -91,6 +91,7 @@ final class AppModel: ObservableObject {
 
     @Published var controlInFlight: String?
     @Published var controlBanner: TaskControlOutcome?
+    @Published var outputApplyRetryInFlight = false
     @Published var goalRevisionInFlight = false
     @Published var goalBanner: GoalRevisionOutcome?
     @Published var steerInFlight = false

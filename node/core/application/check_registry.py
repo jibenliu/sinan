@@ -91,6 +91,7 @@ class CheckContext:
     goal_materials: tuple[str, ...] = ()
     test_runner: TestSuiteRunner | None = None
     requirement: RequirementRun | None = field(default=None, repr=False)
+    excluded_path: bool = False
 
 
 @dataclass(frozen=True)
@@ -240,6 +241,8 @@ def check_file_absent(context: CheckContext) -> CheckResult:
 def check_file_contains(context: CheckContext) -> CheckResult:
     if context.path is None:
         return "UNKNOWN", context.expected, "assertion path is missing"
+    if context.excluded_path:
+        return "FAIL", context.expected, None
     file_path = context.working_copy / context.path
     try:
         text = file_path.read_text(encoding="utf-8")
@@ -300,6 +303,8 @@ def check_workspace_rev(context: CheckContext) -> CheckResult:
 def check_json_equals(context: CheckContext) -> CheckResult:
     if context.path is None:
         return "UNKNOWN", context.expected, "assertion path is missing"
+    if context.excluded_path:
+        return "FAIL", context.expected, None
     file_path = context.working_copy / context.path
     try:
         document = json.loads(file_path.read_text(encoding="utf-8"))
@@ -325,6 +330,12 @@ def check_json_equals(context: CheckContext) -> CheckResult:
 def check_markdown_sections(context: CheckContext) -> CheckResult:
     if context.path is None:
         return "UNKNOWN", context.expected, "assertion path is missing"
+    if context.excluded_path:
+        return (
+            "FAIL",
+            context.expected,
+            {"headings": [], "missing": context.expected if isinstance(context.expected, list) else []},
+        )
     file_path = context.working_copy / context.path
     try:
         text = file_path.read_text(encoding="utf-8")
@@ -372,6 +383,12 @@ def check_material_citations(context: CheckContext) -> CheckResult:
     materials = list(context.goal_materials)
     if context.path is None:
         return "UNKNOWN", True, "assertion path is missing"
+    if context.excluded_path:
+        return (
+            "FAIL",
+            True,
+            {"materialRefs": materials, "cited": [], "missing": materials, "unknown": []},
+        )
     file_path = context.working_copy / context.path
     try:
         text = file_path.read_text(encoding="utf-8")

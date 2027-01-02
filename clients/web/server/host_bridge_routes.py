@@ -260,6 +260,40 @@ class HostBridgeMixin:
                 )
                 return
             if (
+                len(parts) == 3
+                and parts[0] == "projects"
+                and parts[2] in {"output", "test-setup", "reset-profile"}
+            ):
+                project_id = parts[1]
+                if method != "POST":
+                    self._host_bridge_reject(
+                        405,
+                        "METHOD_NOT_ALLOWED",
+                        "method not allowed",
+                        allow="POST",
+                    )
+                    return
+                if query:
+                    self._host_bridge_reject(400, "INVALID_REQUEST", "query is not supported")
+                    return
+                if not _PROJECT_ROUTE_ID_RE.fullmatch(project_id):
+                    self._host_bridge_reject(400, "INVALID_REQUEST", "projectId is invalid")
+                    return
+                if parts[2] == "output":
+                    updated = bridge.update_project_output(
+                        project_id, self._host_bridge_json_body()
+                    )
+                elif parts[2] == "test-setup":
+                    updated = bridge.update_project_test_setup(
+                        project_id, self._host_bridge_json_body()
+                    )
+                else:
+                    updated = bridge.reset_project_profile(
+                        project_id, self._host_bridge_json_body()
+                    )
+                self._send_json(200, updated, cache_control="no-store")
+                return
+            if (
                 len(parts) == 2
                 and parts[0] == "projects"
             ):

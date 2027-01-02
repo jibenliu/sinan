@@ -403,6 +403,7 @@ export function createConsoleControllers(deps) {
     onStage3bInput, reviewUiState, workbenchTask, reviewNoteApprovalState,
     applyReviewNoteControls, onStage3bChange, rerenderReviewView, applyProjectInput,
     setAutoRefresh, setApproverQueue, hasOpenStage4Overlay, cancelOpenStage3bConfirmations,
+    bridge, refreshStage3bAfterMutation,
   });
 
   const projectManager = createProjectManager({

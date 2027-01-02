@@ -24,7 +24,9 @@ export function createRootHandlers({
   onStage3bInput, reviewUiState, workbenchTask, reviewNoteApprovalState,
   applyReviewNoteControls, onStage3bChange, rerenderReviewView, applyProjectInput,
   setAutoRefresh, setApproverQueue, hasOpenStage4Overlay, cancelOpenStage3bConfirmations,
+  bridge, refreshStage3bAfterMutation,
 }) {
+  const outputRetryInFlight = new Set();
   function handleReview(button) {
     if (!button) return;
     const row = button.closest ? button.closest("[data-task-id]") : null;
@@ -165,6 +167,53 @@ export function createRootHandlers({
         const status = byId(target === "consoleOverviewTechnicalJson" ? "consoleOverviewTechnicalCopyStatus" : "consoleTechnicalCopyStatus");
         if (status) status.textContent = ok ? t("wbDefaultTechnicalCopied") : "";
       });
+      return;
+    }
+    if (action === "retry-output-apply") {
+      const task = workbenchTask();
+      if (!task || task.phase !== "DONE" || !task.taskId ||
+          !task.currentRunId || !task.currentRunNodeId || !task.currentRunEpoch) return;
+      const apply = task.outputApply;
+      if (!apply || apply.status !== "FAILED" || apply.runId !== task.currentRunId ||
+          apply.nodeId !== task.currentRunNodeId || outputRetryInFlight.has(task.taskId)) return;
+      const retry = task.latestOutputApplyRetry;
+      if (retry && retry.runId === task.currentRunId &&
+          ["PENDING", "DELIVERED", "ACCEPTED"].includes(retry.status)) return;
+      const statusEl = byId("consoleOutputApplyStatus");
+      const notice = byId("consoleOutputApplyRetryNotice");
+      actionEl.setAttribute("disabled", "disabled");
+      if (notice) notice.textContent = t("resultApplyRetryRequested");
+      outputRetryInFlight.add(task.taskId);
+      const key = `output-apply-retry:${task.taskId}:${task.currentRunId}:${retry?.commandId || "initial"}`;
+      (async () => {
+        try {
+          await bridge.api(`/v1/tasks/${encodeURIComponent(task.taskId)}/commands`, {
+            method: "POST",
+            body: {
+              expectedTaskRev: String(task.rev),
+              runId: task.currentRunId,
+              epoch: task.currentRunEpoch,
+              kind: "RETRY_OUTPUT_APPLY",
+              reason: "Retry applying the accepted result to the project.",
+            },
+            idempotencyKey: key,
+          });
+          await refreshStage3bAfterMutation({ reloadExtras: true });
+        } catch (error) {
+          const code = error && error.code ? String(error.code) : "";
+          if (notice) {
+            notice.textContent = t(code === "OUTPUT_APPLY_IN_PROGRESS"
+              ? "resultApplyRetryInFlight"
+              : code && code.includes("RETRYABLE")
+                ? "resultApplyRetryUnavailable"
+                : "resultApplyRetryFailedSubmit");
+          }
+          await refreshStage3bAfterMutation({ reloadExtras: true });
+        } finally {
+          outputRetryInFlight.delete(task.taskId);
+        }
+      })();
+      if (statusEl) statusEl.focus?.();
       return;
     }
     if (action === "review") {

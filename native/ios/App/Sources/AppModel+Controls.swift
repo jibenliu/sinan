@@ -45,6 +45,57 @@ extension AppModel {
         }
     }
 
+    /// Queue one explicit project-apply retry. The command is record-only;
+    /// the refreshed Q1 outputApply/latestOutputApplyRetry projections remain
+    /// authoritative.
+    func retryOutputApply(taskID: String) async {
+        guard let service = makeService() else {
+            actionError = ActionError(
+                title: "Sign in required",
+                message: "No active session is available.",
+                hint: "Sign in and refresh the task."
+            )
+            return
+        }
+        guard !outputApplyRetryInFlight, controlInFlight == nil, !goalRevisionInFlight,
+              !takeoverInFlight, !steerInFlight else { return }
+        guard let task = taskDetail, task.taskId == taskID else {
+            actionError = ActionError(
+                title: "Task not loaded",
+                message: "Refresh the task before retrying the project apply.",
+                hint: nil
+            )
+            return
+        }
+        outputApplyRetryInFlight = true
+        actionError = nil
+        defer { outputApplyRetryInFlight = false }
+        do {
+            _ = try await service.retryOutputApply(task: task)
+            await loadDetail(using: service, taskID: taskID, showLoading: false)
+            await loadTasks(using: service, showLoading: false)
+        } catch let error as ClientError {
+            if handleUnauthenticatedIfNeeded(error) { return }
+            actionError = ActionError(
+                title: "Apply retry not queued",
+                message: error.userFacingMessage,
+                hint: error.recoverySuggestion
+            )
+            let refreshCodes = ["OUTPUT_APPLY_NOT_RETRYABLE", "OUTPUT_APPLY_IN_PROGRESS"]
+            if error.kind == .conflict || error.kind == .preconditionFailed || error.kind == .gone ||
+                refreshCodes.contains(error.code ?? "") {
+                await loadDetail(using: service, taskID: taskID, showLoading: false)
+                await loadTasks(using: service, showLoading: false)
+            }
+        } catch {
+            actionError = ActionError(
+                title: "Apply retry not queued",
+                message: error.localizedDescription,
+                hint: nil
+            )
+        }
+    }
+
     /// Submit a P3 goal revision for the loaded task. On conflict the task and
     /// list are refreshed and the sheet receives the conflict notice; a
     /// successful revision is only shown after the server accepts and the task

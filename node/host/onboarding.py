@@ -13,8 +13,10 @@ helpers through ``self``; this module does not import the Host facade.
 
 from __future__ import annotations
 
+import json
 import logging
 import secrets
+import shlex
 import shutil
 import tempfile
 import time
@@ -22,6 +24,7 @@ from pathlib import Path
 from typing import Any
 
 from node.adapters.sync.http import CoordinatorHttpError
+from node.test_runs import TestConfigError, parse_test_runner_config
 
 from .code_draft import CodeDraft, code_drafts, probe_code, select_draft
 from .code_profile import ActiveCode, active_code, code_digest
@@ -36,7 +39,14 @@ from .discovery import (
     validate_profile_for_source,
 )
 from .errors import HostError
-from .profile_draft import build_draft, check_copy_source, stale_draft
+from .profile_draft import (
+    DRAFT_KINDS,
+    ProfileDraft,
+    build_draft,
+    build_workspace_draft,
+    check_copy_source,
+    stale_draft,
+)
 from .registry import save_state, utc_now
 from .supervision import WorkerRuntime, _terminate_process
 
@@ -226,8 +236,69 @@ class OnboardingMixin:
                     or active_code(self.data_dir, record) != prior):
                 raise stale_draft()
 
-    def _validate_code(self, source: dict[str, Any], draft: CodeDraft,
-                       prior: ActiveCode | None = None) -> dict[str, Any]:
+    def _current_test_setup(self, record: dict[str, Any]) -> dict[str, Any] | None:
+        """Uniform optional setup command from a generated code profile."""
+        try:
+            path = Path(record["profilePath"])
+            if path.name != "project.json" or path.parent.parent != self.data_dir:
+                return None
+            runner = json.loads(
+                (path.parent / "runner.json").read_text(encoding="utf-8")
+            )
+            suites = parse_test_runner_config(runner)
+        except (OSError, UnicodeDecodeError, ValueError, TestConfigError):
+            return None
+        pairs = [
+            (suite.setup_command, suite.setup_timeout_seconds)
+            for suite in suites.values()
+        ]
+        if not pairs or any(command is None for command, _timeout in pairs):
+            return None
+        if len(set(pairs)) != 1:
+            return None
+        command, timeout = pairs[0]
+        return {
+            "command": list(command),
+            "commandText": shlex.join(command),
+            "timeoutSeconds": timeout,
+        }
+
+    def _profile_reset_kind(
+        self, record: dict[str, Any], active: ActiveCode | None = None,
+    ) -> str | None:
+        """Which Host-managed profile change is meaningful for this record."""
+        active = active if active is not None else active_code(self.data_dir, record)
+        if active is None:
+            return None
+        if active.modules:
+            return "remove-tests"
+        try:
+            path = Path(record["profilePath"])
+            pack = json.loads(
+                (path.parent / "checks.json").read_text(encoding="utf-8")
+            )
+        except (OSError, UnicodeDecodeError, ValueError):
+            return None
+        if not isinstance(pack, dict):
+            return None
+        assertions = pack.get("assertions")
+        ids = (
+            [item.get("assertionId") for item in assertions if isinstance(item, dict)]
+            if isinstance(assertions, list)
+            else []
+        )
+        if pack.get("acceptanceId") == "AGENTWORK" and any(
+            isinstance(item, str) and item.startswith("ANALYSISDOC") for item in ids
+        ):
+            return None
+        return "use-workspace"
+
+    def _validate_code(
+        self, source: dict[str, Any], draft: CodeDraft,
+        prior: ActiveCode | None = None,
+        *,
+        test_setup: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
         if not self._code_probe.acquire(blocking=False):
             raise HostError("TEST_ALREADY_RUNNING", "A local test check is in progress.", status=409)
         try:
@@ -237,7 +308,16 @@ class OnboardingMixin:
                 previous = self._draft_validations.previous_code_check(draft.validation_revision, binding)
                 if previous:
                     return previous
-            summary, checked = probe_code(draft, source, self.data_dir)
+            summary, checked = probe_code(
+                draft, source, self.data_dir,
+                setup_command=(
+                    tuple(test_setup["command"]) if test_setup is not None else None
+                ),
+                setup_timeout_seconds=(
+                    int(test_setup["timeoutSeconds"])
+                    if test_setup is not None else None
+                ),
+            )
             with self._lock:
                 current = inspect_source(str(source["path"]), requested_kind=source["kind"], home=self._home)
                 self._check_code_origin(current, prior)
@@ -322,6 +402,7 @@ class OnboardingMixin:
         warnings = list(source["warnings"])
         hints = suggested_checks(source["path"]) if not valid_candidates and not blocking else []
         draft = None
+        workspace_draft = None
         if hints and not candidates:
             if self._draft_write_capable:
                 try:
@@ -330,7 +411,18 @@ class OnboardingMixin:
                     warnings.append({"code": error.code, "message": error.message})
             else:
                 warnings.append({"code": "DRAFT_READ_ONLY", "message": "No supported write mode."})
+        if not candidates and not blocking:
+            if self._draft_write_capable:
+                try:
+                    workspace_draft = build_workspace_draft(source)
+                except HostError as error:
+                    warnings.append({"code": error.code, "message": error.message})
+            elif not any(item.get("code") == "DRAFT_READ_ONLY" for item in warnings):
+                warnings.append(
+                    {"code": "DRAFT_READ_ONLY", "message": "No supported write mode."}
+                )
         draft_view = draft.preview() if draft else None
+        workspace_draft_view = workspace_draft.preview() if workspace_draft else None
         code = code_drafts(source, self._draft_write_capable, self._code_adapters) if not blocking and not candidates else []
         code_views = [item.preview() for item in code]
         if check_code:
@@ -338,11 +430,23 @@ class OnboardingMixin:
             view = next(item for item in code_views if item["revision"] == selected.revision)
             view.update(self._validate_code(source, selected))
         if "validateDraft" in body:
-            if not draft or body["validateDraft"] != draft.revision:
+            target = next(
+                (
+                    item
+                    for item in (draft, workspace_draft)
+                    if item is not None and body["validateDraft"] == item.revision
+                ),
+                None,
+            )
+            if target is None:
                 raise stale_draft()
-            draft.validate(self.data_dir, source)
+            target.validate(self.data_dir, source)
             with self._lock:
-                draft_view["validationId"] = self._draft_validations.issue(draft)
+                receipt = self._draft_validations.issue(target)
+            if target is draft:
+                draft_view["validationId"] = receipt
+            else:
+                workspace_draft_view["validationId"] = receipt
         return {
             "path": str(source["path"]),
             "displayName": source["source_label"],
@@ -362,6 +466,7 @@ class OnboardingMixin:
             "profileCandidates": candidates,
             "suggestedChecks": hints,
             "profileDraft": draft_view,
+            "workspaceDraft": workspace_draft_view,
             "codeDrafts": code_views,
             "canAdd": not blocking and bool(valid_candidates),
             "profileRequired": True,
@@ -381,6 +486,7 @@ class OnboardingMixin:
                 "kind",
                 "nodeId",
                 "confirmDraft",
+                "draftKind",
                 "confirmCodeDraft",
                 "codeRevision",
                 "relatedRevisions",
@@ -393,7 +499,12 @@ class OnboardingMixin:
             home=self._home,
         )
         code = any(key in body for key in ("confirmCodeDraft", "codeRevision", "relatedRevisions"))
-        if code or "confirmDraft" in body or "validationId" in body:
+        draft_kind = body.get("draftKind", "analysis")
+        if not isinstance(draft_kind, str) or draft_kind not in DRAFT_KINDS:
+            raise HostError("INVALID_REQUEST", "draftKind must be analysis or workspace.")
+        if code and "draftKind" in body and draft_kind != "analysis":
+            raise HostError("INVALID_REQUEST", "Code drafts do not take a workspace draftKind.")
+        if code or "confirmDraft" in body or "validationId" in body or "draftKind" in body:
             confirmed = (body.get("confirmCodeDraft") is True and "confirmDraft" not in body
                          if code else body.get("confirmDraft") is True)
             if not confirmed or "profilePath" in body:
@@ -407,12 +518,20 @@ class OnboardingMixin:
                 if code:
                     plans = code_drafts(source, True, self._code_adapters)
                     revision = self._select_code(plans, body, validate=False).validation_revision
+                elif draft_kind == "workspace":
+                    revision = build_workspace_draft(source).revision
                 else:
                     revision = build_draft(source, suggested_checks(source["path"])).revision
                 draft = self._draft_validations.consume(body.get("validationId"), revision).draft
                 if code != (draft.runner is not None):
                     raise stale_draft()
-                check_copy_source(source["path"])
+                if not code and draft.kind != draft_kind:
+                    raise stale_draft()
+                check_copy_source(
+                    source["path"],
+                    exclude=draft.workspace_exclude,
+                    symlink_policy=draft.workspace_symlink_policy,
+                )
                 # Each registration owns fresh files. Roll back only this directory.
                 directory = Path(tempfile.mkdtemp(dir=self.data_dir, prefix="profile-"))
                 try:
@@ -675,6 +794,435 @@ class OnboardingMixin:
                 "could not roll back coordinator registration for %s",
                 record["projectId"],
             )
+
+    def update_project_output(
+        self, project_id: str, payload: dict[str, Any],
+    ) -> dict[str, Any]:
+        """Change where an accepted result is written and restart its worker.
+
+        These settings are Host-local overrides for the validated profile.
+        They never go to the coordinator and never change the source content.
+        """
+        if not isinstance(project_id, str) or not PROJECT_ID_RE.fullmatch(project_id):
+            raise HostError("INVALID_PROJECT_ID", "projectId is invalid", status=422)
+        body = self._reject_unknown(
+            payload, allowed={"applyToSource", "directory"}
+        )
+        if set(body) != {"applyToSource", "directory"}:
+            raise HostError(
+                "INVALID_REQUEST",
+                "applyToSource and directory are required",
+            )
+        apply_to_source = body["applyToSource"]
+        if not isinstance(apply_to_source, bool):
+            raise HostError(
+                "INVALID_REQUEST", "applyToSource must be a boolean"
+            )
+        raw_directory = body["directory"]
+        directory: Path | None = None
+        if raw_directory is not None:
+            if (
+                not isinstance(raw_directory, str)
+                or not raw_directory.strip()
+                or len(raw_directory) > 1024
+                or "\x00" in raw_directory
+            ):
+                raise HostError(
+                    "INVALID_OUTPUT_DIRECTORY",
+                    "directory must be null or an absolute path",
+                    status=422,
+                )
+            candidate = Path(raw_directory).expanduser()
+            if not candidate.is_absolute():
+                raise HostError(
+                    "INVALID_OUTPUT_DIRECTORY",
+                    "directory must be an absolute path",
+                    status=422,
+                )
+            directory = candidate.resolve()
+        with self._lock:
+            record = self._record(project_id)
+            if record is None:
+                raise HostError("PROJECT_NOT_FOUND", "project not found", status=404)
+            if directory is not None:
+                if directory == Path(directory.anchor):
+                    raise HostError(
+                        "INVALID_OUTPUT_DIRECTORY",
+                        "the filesystem root is not an output directory",
+                        status=422,
+                    )
+                if paths_overlap(directory, self.data_dir):
+                    raise HostError(
+                        "OUTPUT_DIRECTORY_HOST_DATA",
+                        "a custom output directory must be outside Host state",
+                        status=422,
+                    )
+                if paths_overlap(directory, Path(record["sourcePath"])):
+                    raise HostError(
+                        "OUTPUT_DIRECTORY_SOURCE_OVERLAP",
+                        "the output directory must be outside the project source",
+                        status=422,
+                    )
+                for other in self._state.get("projects", []):
+                    if other["projectId"] == project_id:
+                        continue
+                    if paths_overlap(directory, Path(other["sourcePath"])):
+                        raise HostError(
+                            "OUTPUT_DIRECTORY_PROJECT_OVERLAP",
+                            "the output directory overlaps registered project "
+                            f"{other['projectId']}",
+                            status=409,
+                        )
+                    effective = self._output_configuration(other)["effectiveDirectory"]
+                    if paths_overlap(directory, Path(effective)):
+                        raise HostError(
+                            "OUTPUT_DIRECTORY_REGISTERED",
+                            "the output directory overlaps the output location of "
+                            f"{other['projectId']}",
+                            status=409,
+                        )
+            settings = {
+                "directory": str(directory) if directory is not None else None,
+                "applyToSource": apply_to_source,
+            }
+            if record.get("outputSettings") != settings:
+                runtime = self._workers.get(project_id)
+                running = (
+                    runtime is not None
+                    and runtime.process is not None
+                    and runtime.process.poll() is None
+                )
+                # Hold the worker inbox while replacing its command line. Never
+                # interrupt a running task; the user can retry once it is idle.
+                from .refresh import _idle_inbox
+
+                store = self._project_data(record) / "node.sqlite3"
+                with _idle_inbox(store, required=running and self._argv_builder is None):
+                    previous = record.get("outputSettings")
+                    previous_updated = record.get("updatedAt")
+                    record["outputSettings"] = settings
+                    record["updatedAt"] = utc_now()
+                    try:
+                        save_state(self.data_dir, self._state)
+                    except OSError as error:
+                        if previous is None:
+                            record.pop("outputSettings", None)
+                        else:
+                            record["outputSettings"] = previous
+                        if previous_updated is not None:
+                            record["updatedAt"] = previous_updated
+                        raise HostError(
+                            "HOST_STATE_WRITE_FAILED",
+                            f"cannot persist Host state: {error}",
+                            status=500,
+                        ) from error
+                    self._restart_project_worker(project_id)
+            return {"project": self._project_view(record)}
+
+    def update_project_test_setup(
+        self, project_id: str, payload: dict[str, Any],
+    ) -> dict[str, Any]:
+        """Enable or disable one explicitly trusted dependency/build setup.
+
+        Only a Host-generated reviewed code profile can be changed. The
+        command is stored in its local runner config and runs before future
+        test probes/checks with the node account's permissions. It is never
+        taken from the repository, task text, browser task form or model.
+        """
+        if not isinstance(project_id, str) or not PROJECT_ID_RE.fullmatch(project_id):
+            raise HostError("INVALID_PROJECT_ID", "projectId is invalid", status=422)
+        body = self._reject_unknown(
+            payload,
+            allowed={"enabled", "command", "timeoutSeconds", "confirmSetup"},
+        )
+        if set(body) != {"enabled", "command", "timeoutSeconds", "confirmSetup"}:
+            raise HostError(
+                "INVALID_REQUEST",
+                "enabled, command, timeoutSeconds and confirmSetup are required",
+            )
+        enabled = body.get("enabled")
+        if not isinstance(enabled, bool):
+            raise HostError("INVALID_REQUEST", "enabled must be a boolean")
+        if not isinstance(body.get("confirmSetup"), bool):
+            raise HostError("INVALID_REQUEST", "confirmSetup must be a boolean")
+        if enabled and body.get("confirmSetup") is not True:
+            raise HostError(
+                "INVALID_REQUEST",
+                "Explicit confirmation is required before enabling a trusted test setup command.",
+                status=422,
+            )
+        target: dict[str, Any] | None = None
+        if enabled:
+            raw = body.get("command")
+            if isinstance(raw, str):
+                try:
+                    command = shlex.split(raw, posix=True)
+                except ValueError as error:
+                    raise HostError(
+                        "INVALID_REQUEST", "setup command quoting is invalid"
+                    ) from error
+            elif isinstance(raw, list) and all(isinstance(item, str) for item in raw):
+                command = list(raw)
+            else:
+                raise HostError(
+                    "INVALID_REQUEST",
+                    "command must be a string or a string array",
+                )
+            if (
+                not command
+                or len(command) > 64
+                or any(
+                    not item or len(item) > 1024 or "\x00" in item
+                    for item in command
+                )
+            ):
+                raise HostError(
+                    "INVALID_REQUEST",
+                    "setup command must contain 1..64 non-empty bounded arguments",
+                )
+            timeout = body.get("timeoutSeconds")
+            if type(timeout) is not int or not 1 <= timeout <= 600:
+                raise HostError(
+                    "INVALID_REQUEST",
+                    "timeoutSeconds must be an integer in 1..600",
+                )
+            target = {"command": command, "timeoutSeconds": timeout}
+        with self._lock:
+            record = self._record(project_id)
+            if record is None:
+                raise HostError("PROJECT_NOT_FOUND", "project not found", status=404)
+            prior = active_code(self.data_dir, record)
+            if not prior or not prior.modules:
+                raise HostError(
+                    "TEST_SETUP_UNAVAILABLE",
+                    "Add reviewed code tests before configuring a test setup command.",
+                    status=409,
+                )
+            profile_path = Path(record["profilePath"])
+            directory = profile_path.parent
+            try:
+                project_doc = json.loads(
+                    (directory / "project.json").read_text(encoding="utf-8")
+                )
+                checks_doc = json.loads(
+                    (directory / "checks.json").read_text(encoding="utf-8")
+                )
+                runner_doc = json.loads(
+                    (directory / "runner.json").read_text(encoding="utf-8")
+                )
+                suites = runner_doc.get("suites") if isinstance(runner_doc, dict) else None
+                if not isinstance(suites, dict) or not suites:
+                    raise ValueError("missing suites")
+            except (OSError, UnicodeDecodeError, ValueError) as error:
+                raise HostError(
+                    "TEST_SETUP_UNAVAILABLE",
+                    "The reviewed code profile cannot be edited safely.",
+                    status=409,
+                ) from error
+            if target is None:
+                if not any("setupCommand" in suite for suite in suites.values()):
+                    return {"project": self._project_view(record)}
+            elif all(
+                suite.get("setupCommand") == target["command"]
+                and suite.get("setupTimeoutSeconds") == target["timeoutSeconds"]
+                for suite in suites.values()
+            ):
+                return {"project": self._project_view(record)}
+            for suite in suites.values():
+                if not isinstance(suite, dict):
+                    raise HostError(
+                        "TEST_SETUP_UNAVAILABLE",
+                        "The reviewed code profile cannot be edited safely.",
+                        status=409,
+                    )
+                if target is None:
+                    suite.pop("setupCommand", None)
+                    suite.pop("setupTimeoutSeconds", None)
+                else:
+                    suite["setupCommand"] = list(target["command"])
+                    suite["setupTimeoutSeconds"] = target["timeoutSeconds"]
+            try:
+                parse_test_runner_config(runner_doc)
+            except TestConfigError as error:
+                raise HostError(
+                    "INVALID_REQUEST",
+                    "The setup command is not valid for this test runner.",
+                ) from error
+            draft = ProfileDraft("", project_doc, checks_doc, runner_doc)
+            new_directory = Path(
+                tempfile.mkdtemp(dir=self.data_dir, prefix="profile-")
+            )
+            committed = False
+            try:
+                path = draft.write(new_directory)
+                source = inspect_source(
+                    record["sourcePath"],
+                    requested_kind=record["kind"],
+                    home=self._home,
+                )
+                validate_profile_for_source(path, source=source, explicit=True)
+                previous_path = record["profilePath"]
+                previous_digest = record.get("hostCodeDigest")
+                previous_updated = record.get("updatedAt")
+                record["profilePath"] = str(path)
+                record["hostCodeDigest"] = code_digest(draft)
+                record["updatedAt"] = utc_now()
+                candidate = active_code(self.data_dir, record)
+                if not candidate or candidate.modules != prior.modules:
+                    record["profilePath"] = previous_path
+                    if previous_digest is None:
+                        record.pop("hostCodeDigest", None)
+                    else:
+                        record["hostCodeDigest"] = previous_digest
+                    if previous_updated is not None:
+                        record["updatedAt"] = previous_updated
+                    raise stale_draft()
+                runtime = self._workers.get(project_id)
+                running = (
+                    runtime is not None
+                    and runtime.process is not None
+                    and runtime.process.poll() is None
+                )
+                from .refresh import _idle_inbox
+
+                store = self._project_data(record) / "node.sqlite3"
+                try:
+                    with _idle_inbox(
+                        store, required=running and self._argv_builder is None
+                    ):
+                        try:
+                            save_state(self.data_dir, self._state)
+                            committed = True
+                        except OSError as error:
+                            record["profilePath"] = previous_path
+                            if previous_digest is None:
+                                record.pop("hostCodeDigest", None)
+                            else:
+                                record["hostCodeDigest"] = previous_digest
+                            if previous_updated is not None:
+                                record["updatedAt"] = previous_updated
+                            raise HostError(
+                                "HOST_STATE_WRITE_FAILED",
+                                f"cannot persist Host state: {error}",
+                                status=500,
+                            ) from error
+                        self._restart_project_worker(project_id)
+                except Exception:
+                    if not committed:
+                        record["profilePath"] = previous_path
+                        if previous_digest is None:
+                            record.pop("hostCodeDigest", None)
+                        else:
+                            record["hostCodeDigest"] = previous_digest
+                        if previous_updated is not None:
+                            record["updatedAt"] = previous_updated
+                    raise
+                return {"project": self._project_view(record)}
+            finally:
+                if not committed:
+                    shutil.rmtree(new_directory, ignore_errors=True)
+
+    def reset_project_profile(
+        self, project_id: str, payload: dict[str, Any],
+    ) -> dict[str, Any]:
+        """Remove reviewed code tests or switch to the general workspace.
+
+        Only a Host-generated profile can be changed, including an
+        analysis-only profile. The new profile is a fresh immutable copy of
+        the current general workspace template; the replaced profile directory
+        stays on disk. Output overrides stored on the Host record are preserved,
+        while runner setup disappears with the runner config. Running or queued
+        work must finish first.
+        """
+        if not isinstance(project_id, str) or not PROJECT_ID_RE.fullmatch(project_id):
+            raise HostError("INVALID_PROJECT_ID", "projectId is invalid", status=422)
+        body = self._reject_unknown(payload, allowed={"confirmReset"})
+        if set(body) != {"confirmReset"} or body.get("confirmReset") is not True:
+            raise HostError(
+                "INVALID_REQUEST",
+                "confirmReset: true is required to reset the project profile.",
+            )
+        with self._lock:
+            record = self._record(project_id)
+            if record is None:
+                raise HostError("PROJECT_NOT_FOUND", "project not found", status=404)
+            prior = active_code(self.data_dir, record)
+            if not self._draft_write_capable or prior is None:
+                raise HostError(
+                    "PROFILE_NOT_MANAGED",
+                    "Only a Host-generated profile can be reset.",
+                    status=409,
+                )
+            if self._profile_reset_kind(record, prior) is None:
+                raise HostError(
+                    "PROFILE_ALREADY_GENERAL",
+                    "The project already uses the general workspace.",
+                    status=409,
+                )
+            source = inspect_source(
+                record["sourcePath"], requested_kind=record["kind"], home=self._home
+            )
+            self._check_code_origin(source, prior)
+            draft = build_workspace_draft(source)
+            expected_fingerprint = source["fingerprint"]
+        draft.validate(self.data_dir, source)
+        new_directory = Path(
+            tempfile.mkdtemp(dir=self.data_dir, prefix="profile-")
+        )
+        committed = False
+        try:
+            path = draft.write(new_directory)
+            profile = validate_profile_for_source(path, source=source, explicit=True)
+            update = {
+                **record,
+                "profilePath": str(path),
+                "profileSummary": profile["summary"],
+                "hostCodeDigest": None,
+                "updatedAt": utc_now(),
+            }
+            with self._lock:
+                if (
+                    self._record(project_id) is not record
+                    or active_code(self.data_dir, record) != prior
+                ):
+                    raise stale_draft()
+                candidate = active_code(self.data_dir, update)
+                if candidate is None or candidate.modules:
+                    raise stale_draft()
+
+                def verify() -> None:
+                    current = inspect_source(
+                        record["sourcePath"],
+                        requested_kind=record["kind"],
+                        home=self._home,
+                    )
+                    self._check_code_origin(current, prior)
+                    if current["fingerprint"] != expected_fingerprint:
+                        raise stale_draft()
+                    checked = active_code(self.data_dir, update)
+                    if checked is None or checked.modules:
+                        raise stale_draft()
+
+                self._install_profile_update(record, update, prior, verify)
+                committed = True
+            return {"project": self._project_view(self._record(project_id))}
+        finally:
+            if not committed:
+                shutil.rmtree(new_directory, ignore_errors=True)
+
+    def _restart_project_worker(self, project_id: str) -> None:
+        runtime = self._workers.get(project_id)
+        if runtime is None:
+            return
+        runtime.stop_requested = True
+        _terminate_process(runtime.process, self._stop_grace_seconds)
+        runtime.process = None
+        runtime.pid = None
+        runtime.state = "restarting"
+        runtime.error = ""
+        runtime.restarts = 0
+        runtime.next_attempt = 0.0
+        runtime.stop_requested = False
 
     def remove_project(self, project_id: str) -> dict[str, Any]:
         if not isinstance(project_id, str) or not PROJECT_ID_RE.fullmatch(project_id):

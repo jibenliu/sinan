@@ -443,6 +443,18 @@ class CoordinatorHttpClient:
             node_protocol=True, timeout=min(self.timeout, 3.0),
         )
 
+    def report_output_apply(
+        self, node_id: str, run_id: str, payload: dict[str, Any],
+    ) -> dict[str, Any]:
+        attempt = payload.get("attempt")
+        return self._request(
+            "PUT",
+            f"/v1/nodes/{quote(node_id, safe='')}/output-apply/{quote(run_id, safe='')}",
+            body=payload,
+            idempotency_key=f"output-apply:{run_id}:{attempt}",
+            node_protocol=True, timeout=min(self.timeout, 3.0),
+        )
+
     def read_output_task(self, task_id: str) -> dict[str, Any]:
         return self._request(
             "GET", f"/v1/tasks/{quote(task_id, safe='')}",

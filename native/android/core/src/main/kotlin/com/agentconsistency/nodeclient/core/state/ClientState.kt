@@ -76,6 +76,7 @@ data class ClientUiState(
     val decisionBanner: DecisionOutcome? = null,
     val controlInFlight: String? = null,
     val controlBanner: ControlOutcome? = null,
+    val outputApplyRetryInFlight: Boolean = false,
     val steerInFlight: Boolean = false,
     val steerBanner: SteerOutcome? = null,
     val takeoverInFlight: Boolean = false,
@@ -174,5 +175,5 @@ data class ClientUiState(
     /** True while a decision, control/steer, P3 revision or task creation is in flight. */
     val isWriteInFlight: Boolean
         get() = decisionInFlight != null || controlInFlight != null || steerInFlight || takeoverInFlight ||
-            goalRevisionInFlight || isCreating
+            outputApplyRetryInFlight || goalRevisionInFlight || isCreating
 }

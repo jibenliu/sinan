@@ -63,16 +63,58 @@ export function normalizeProjectList(raw) {
   return projects;
 }
 
-// Only attach the local capability to the matching visible registration.
-// Paths, worker logs and other Host details stay out of the project model.
+function normalizeOutputSettings(raw) {
+  if (!isObject(raw)) return null;
+  const applyToSource = raw.applyToSource === true;
+  const directory = typeof raw.directory === "string" ? boundedText(raw.directory, 1024) : "";
+  const effectiveDirectory = boundedText(raw.effectiveDirectory, 1024);
+  const defaultDirectory = boundedText(raw.defaultDirectory, 1024);
+  if (!effectiveDirectory || !defaultDirectory) return null;
+  return {
+    applyToSource,
+    directory: directory || null,
+    effectiveDirectory,
+    defaultDirectory,
+  };
+}
+
+function normalizeTestSetup(raw) {
+  if (!isObject(raw) || !Array.isArray(raw.command)) return null;
+  const command = raw.command.filter((item) => typeof item === "string" && item.trim()).slice(0, 64);
+  const commandText = boundedText(raw.commandText, 1024);
+  const timeoutSeconds = Number.isInteger(raw.timeoutSeconds) ? raw.timeoutSeconds : 300;
+  if (!command.length || !commandText || timeoutSeconds < 1 || timeoutSeconds > 600) return null;
+  return { command, commandText, timeoutSeconds };
+}
+
+// Only attach local capabilities to the matching visible registration.
+// Coordinator-facing fields never carry Host paths; the output settings are
+// included only when the local Host bridge explicitly authorizes the match.
 export function withRefreshAccess(projects, host, raw) {
   if (!host.canListProjects || !host.hostId || !Array.isArray(raw?.projects)) return projects;
   const local = new Map(raw.projects.filter(isObject).map((item) => [item.projectId, item]));
   return projects.map((project) => {
     const item = local.get(project.projectId);
+    const localMatch = project.registered && project.hostId === host.hostId &&
+      Boolean(project.workerNodeId) && item?.worker?.nodeId === project.workerNodeId;
     const canRefreshCode = project.registered && project.hostId === host.hostId && Boolean(project.workerNodeId) &&
       item?.canRefreshCode === true && item.worker?.nodeId === project.workerNodeId;
-    return { ...project, canRefreshCode };
+    const outputSettings = localMatch ? normalizeOutputSettings(item?.outputSettings) : null;
+    const testSetup = localMatch ? normalizeTestSetup(item?.testSetup) : null;
+    const resetKind = localMatch && ["remove-tests", "use-workspace"].includes(item?.profileResetKind)
+      ? item.profileResetKind
+      : null;
+    return {
+      ...project,
+      canRefreshCode,
+      hasBuiltInChecks: localMatch && item?.profileSummary?.hasTestRunnerConfig === true,
+      canConfigureOutput: Boolean(outputSettings),
+      outputSettings,
+      canConfigureTestSetup: localMatch && item?.canConfigureTestSetup === true,
+      testSetup,
+      profileResetKind: resetKind,
+      canResetProfile: localMatch && item?.canResetProfile === true && resetKind !== null,
+    };
   });
 }
 
@@ -152,6 +194,7 @@ function normalizeProfileCandidate(raw) {
 
 function normalizeDraft(raw, path, requestedRevision) {
   if (!isObject(raw) || !receipt(raw.revision) || !path || path !== boundedText(path, 1024)) return null;
+  if (raw.kind !== undefined && raw.kind !== "analysis") return null;
   const { profile, pack } = raw;
   const workspace = profile?.workspace;
   const output = "docs/analysis.md";
@@ -167,10 +210,45 @@ function normalizeDraft(raw, path, requestedRevision) {
   if (!Array.isArray(sections) || !sections.length || sections.length > 64 ||
       !sections.every((s) => s && s === boundedText(s, 120))) return null;
   return {
+    kind: "analysis",
     revision: raw.revision,
     output,
     sections,
+    appliedToSource: profile.outputPolicy?.applyToSource === true,
     // A preview alone must never enable Add, even with a stray receipt.
+    validationId: requestedRevision === raw.revision && receipt(raw.validationId) ? raw.validationId : "",
+  };
+}
+
+function normalizeWorkspaceDraft(raw, path, requestedRevision) {
+  if (!isObject(raw) || raw.kind !== "workspace" || !receipt(raw.revision) ||
+      !path || path !== boundedText(path, 1024)) return null;
+  const { profile, pack } = raw;
+  const workspace = profile?.workspace;
+  const checks = pack?.assertions;
+  const output = "docs/analysis.md";
+  if (profile?.source !== path || profile.schemaVersion !== "1" || profile.testRunnerConfig ||
+      !single(profile.assertionPacks, "checks.json") || workspace?.defaultMode !== "isolated_copy" ||
+      !single(workspace.allowedModes, "isolated_copy") ||
+      profile.outputPolicy?.applyToSource !== true || pack?.acceptanceId !== "AGENTWORK" ||
+      !Array.isArray(checks) || checks.length !== 5) return null;
+  const agent = checks.filter((item) => item?.assertionId === "AGENTWORK");
+  const analysis = checks.filter((item) => item?.assertionId === "ANALYSISDOC" ||
+    (typeof item?.assertionId === "string" && item.assertionId.startsWith("ANALYSISDOC-")));
+  if (agent.length !== 1 || analysis.length !== 4 ||
+      agent[0].kind !== "workspace_rev" || agent[0].expected !== "W1" ||
+      !["file_exists", "material_citations", "markdown_sections"].every(
+        (kind) => analysis.some((item) => item.kind === kind && item.path === output)
+      ) || !analysis.some((item) => item.kind === "path_scope" && single(item.expected, output))) return null;
+  const sections = analysis.find((item) => item.kind === "markdown_sections").expected;
+  if (!Array.isArray(sections) || !sections.length || sections.length > 64 ||
+      !sections.every((s) => s && s === boundedText(s, 120))) return null;
+  return {
+    kind: "workspace",
+    revision: raw.revision,
+    output,
+    sections,
+    appliedToSource: true,
     validationId: requestedRevision === raw.revision && receipt(raw.validationId) ? raw.validationId : "",
   };
 }
@@ -376,6 +454,7 @@ export function normalizeProjectPreview(raw, requestedRevision = "", codeRequest
     const result = source.codeDrafts.find((item) => item.revision === codeRequest.draft?.revision);
     bindResult(codeDrafts, codeRequest, result);
   }
+  const draftRevision = codeRequest ? "" : requestedRevision;
   return {
     path: boundedText(source.path, 1024),
     displayName: boundedText(source.displayName, 80),
@@ -395,7 +474,10 @@ export function normalizeProjectPreview(raw, requestedRevision = "", codeRequest
     blockingErrors: errors,
     profileCandidates: candidates,
     profileDraft: canDraft
-      ? normalizeDraft(source.profileDraft, source.path, codeRequest ? "" : requestedRevision)
+      ? normalizeDraft(source.profileDraft, source.path, draftRevision)
+      : null,
+    workspaceDraft: canDraft
+      ? normalizeWorkspaceDraft(source.workspaceDraft, source.path, draftRevision)
       : null,
     codeDrafts,
     codeDraftsInvalid: canDraft && source.codeDrafts !== undefined &&
@@ -412,9 +494,12 @@ export function normalizeProjectPreview(raw, requestedRevision = "", codeRequest
 
 export function normalizeProjectRefresh(raw, projectId, request = null) {
   if (!isObject(raw) || typeof projectId !== "string" || raw.projectId !== projectId || !PROJECT_ID_PATTERN.test(projectId) ||
-      raw.applied === true || !count(raw.previousCount) || !raw.previousCount) return null;
+      raw.applied === true || !count(raw.previousCount)) return null;
   const { activeSources, activeEngines, previousCount } = raw;
-  if (!Array.isArray(activeSources) || !activeSources.length || activeSources.length > MAX_SELECTION ||
+  const needsCode = raw.needsCode === true;
+  if (needsCode ? (previousCount !== 0 || !Array.isArray(activeSources) || activeSources.length) : !previousCount) return null;
+  if (!Array.isArray(activeSources) || activeSources.length > MAX_SELECTION ||
+      (!needsCode && !activeSources.length) ||
       !activeSources.every((path) => setupPath(path, true)) ||
       (activeEngines !== undefined && (!Array.isArray(activeEngines) || activeEngines.length !== activeSources.length))) {
     return null;
@@ -441,6 +526,7 @@ export function normalizeProjectRefresh(raw, projectId, request = null) {
   }
   return {
     activeSources: [...activeSources], previousCount, active: available ? active : [],
+    needsCode,
     changedSources: activeSources.filter((p) => Array.isArray(raw.changedSources) && raw.changedSources.includes(p)),
     codeDrafts, suggestedChecks: [],
   };

@@ -212,6 +212,75 @@ def _cmd_project_remove(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_project_test_setup(args: argparse.Namespace) -> int:
+    if args.disable:
+        if args.command:
+            raise SystemExit(
+                "error: --disable cannot be combined with --command"
+            )
+        payload: dict[str, Any] = {
+            "enabled": False,
+            "command": None,
+            "timeoutSeconds": args.timeout,
+            "confirmSetup": False,
+        }
+    else:
+        if not args.confirm:
+            raise SystemExit(
+                "error: enabling a test setup requires --confirm after you "
+                "review the command and its Host-user permissions"
+            )
+        if not isinstance(args.command, str) or not args.command.strip():
+            raise SystemExit(
+                "error: --command is required unless --disable is used"
+            )
+        if not 1 <= args.timeout <= 600:
+            raise SystemExit("error: --timeout must be an integer in 1..600")
+        payload = {
+            "enabled": True,
+            "command": args.command,
+            "timeoutSeconds": args.timeout,
+            "confirmSetup": True,
+        }
+    try:
+        _print_json(
+            _client(args).update_project_test_setup(args.project_id, payload)
+        )
+    except HostError as error:
+        print(f"error: {error.code}: {error.message}", file=sys.stderr)
+        if error.details:
+            print(
+                json.dumps(error.details, ensure_ascii=False, indent=2),
+                file=sys.stderr,
+            )
+        return 1
+    return 0
+
+
+def _cmd_project_reset_profile(args: argparse.Namespace) -> int:
+    if not args.confirm:
+        raise SystemExit(
+            "error: resetting a project profile requires --confirm; this "
+            "removes reviewed code tests and test setup while keeping Output "
+            "settings"
+        )
+    try:
+        _print_json(
+            _client(args).reset_project_profile(
+                args.project_id, {"confirmReset": True}
+            )
+        )
+    except HostError as error:
+        print(f"error: {error.code}: {error.message}", file=sys.stderr)
+        if error.details:
+            print(
+                json.dumps(error.details, ensure_ascii=False, indent=2),
+                file=sys.stderr,
+            )
+        return 1
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python -m node.host",
@@ -278,6 +347,46 @@ def build_parser() -> argparse.ArgumentParser:
     remove.add_argument("project_id")
     _add_common_client_flags(remove)
     remove.set_defaults(handler=_cmd_project_remove)
+    setup = project_sub.add_parser(
+        "test-setup",
+        help="configure the reviewed dependency/build setup command",
+    )
+    setup.add_argument("project_id")
+    setup.add_argument(
+        "--command",
+        default=None,
+        help="trusted setup command; parsed locally by the Host without a shell",
+    )
+    setup.add_argument(
+        "--timeout",
+        type=int,
+        default=300,
+        help="setup timeout in seconds, 1..600 (default: 300)",
+    )
+    setup.add_argument(
+        "--disable",
+        action="store_true",
+        help="remove the configured setup command",
+    )
+    setup.add_argument(
+        "--confirm",
+        action="store_true",
+        help="confirm you reviewed the command and trust its Host-user permissions",
+    )
+    _add_common_client_flags(setup)
+    setup.set_defaults(handler=_cmd_project_test_setup)
+    reset = project_sub.add_parser(
+        "reset-profile",
+        help="remove reviewed tests or switch to the general workspace",
+    )
+    reset.add_argument("project_id")
+    reset.add_argument(
+        "--confirm",
+        action="store_true",
+        help="confirm removing reviewed tests and test setup; Output settings stay",
+    )
+    _add_common_client_flags(reset)
+    reset.set_defaults(handler=_cmd_project_reset_profile)
     return parser
 
 

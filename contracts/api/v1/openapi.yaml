@@ -2220,8 +2220,9 @@ paths:
       summary: Request a task-level command
       description: |
         Queue a control command for the node that owns the current run.
-        P4 accepts `REQUEST_STOP`, `CANCEL_RUN`, `REQUEST_REPLAN` and the soft
-        active-turn `STEER_RUN`; other kinds (including `HOLD_WORKFLOW` and
+        P4 accepts `REQUEST_STOP`, `CANCEL_RUN`, `REQUEST_REPLAN`, the soft
+        active-turn `STEER_RUN`, and the `DONE`-only project-apply retry
+        `RETRY_OUTPUT_APPLY`; other kinds (including `HOLD_WORKFLOW` and
         approval-bound correction commands) are rejected with 422.
         `REQUEST_STOP`/`CANCEL_RUN` move the task to `STOPPING`;
         `REQUEST_REPLAN` moves `HOLDING` or `WAITING_DECISION` to
@@ -2262,6 +2263,13 @@ paths:
         STOP retry eligibility ignores `STEER_RUN`: only
         `REQUEST_STOP`/`CANCEL_RUN`/`REQUEST_REPLAN` count as in-flight or
         latest controls for retry.
+
+        `RETRY_OUTPUT_APPLY` queues one lease-less retry only when the current
+        `DONE` run has `outputApply.status == FAILED`; otherwise it returns
+        409 `OUTPUT_APPLY_NOT_RETRYABLE`. An in-flight retry returns 409
+        `OUTPUT_APPLY_IN_PROGRESS`. It changes no task phase, `taskRev`, run
+        state, lease, approvals or output receipt and is visible in Q1
+        `latestOutputApplyRetry`.
 
         `STEER_RUN` is advisory guidance only: it never expands permissions,
         task scope, allow/deny policy or P0 boundaries, and hard guards/P0
@@ -2881,6 +2889,47 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+  /nodes/{nodeId}/output-apply/{runId}:
+    put:
+      operationId: D7_reportOutputApply
+      summary: Report the bounded project-apply outcome for the accepted run
+      description: |
+        The owning node reports whether the accepted files were applied to the
+        project after the output mirror was preserved. Use Idempotency-Key
+        `output-apply:{runId}:{attempt}`. The first report uses attempt 0; an
+        explicit `RETRY_OUTPUT_APPLY` may advance one failed attempt. The
+        immutable mirror receipt is required and remains unchanged. Only fixed
+        statuses/reasons, counts and at most 20 relative conflict paths are
+        shared. Task phase, revision, run state and approvals are unchanged.
+      parameters:
+        - {name: nodeId, in: path, required: true, schema: {type: string}}
+        - {name: runId, in: path, required: true, schema: {type: string}}
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/NodeToken'
+        - $ref: '#/components/parameters/NodeId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OutputApplyFields'
+      responses:
+        '200':
+          description: Recorded project-apply state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OutputApply'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
   /nodes/{nodeId}/commands:
     get:
       operationId: D2_pullCommands
@@ -2897,6 +2946,8 @@ paths:
         cross-node takeover `START_RUN`; `null` otherwise). An
         `EXPORT_WORKSPACE` command has `runId`/`epoch` equal to the closed
         prior run and is claimable by the source node without a lease; a
+        `RETRY_OUTPUT_APPLY` command has `runId`/`epoch` equal to the accepted
+        `DONE` run and is claimable by its owning node without a lease.
         cross-node takeover `START_RUN` is targeted at the target node with
         `takeoverFromRunId` + `takeoverId` and null runId/epoch until claimed.
         Existing fields are unchanged.
@@ -2947,6 +2998,8 @@ paths:
         an export command does not change task phase; its D4 receipt is
         record-only (`APPLIED` leaves the takeover `EXPORT_PENDING`; any other
         status fails the takeover closed).
+        A `RETRY_OUTPUT_APPLY` command is likewise claimable without a lease;
+        it must still target the current `DONE` run and owning node.
       parameters:
         - name: commandId
           in: path
@@ -3015,6 +3068,11 @@ paths:
         any stored bundle and blocks the task (`BLOCKED`, rev+1) fail-closed
         so no target run can start; a subsequent upload fails with 409
         `TAKEOVER_STATE`.
+
+        `RETRY_OUTPUT_APPLY` receipts are record-only for every accepted
+        status and never move task phase/rev, run state, lease, approvals or
+        the immutable output receipt. The bounded project-apply outcome is
+        reported separately through D7.
 
         Cross-node takeover `START_RUN` receipts behave as normal START_RUN
         receipts (`APPLIED` -> RUNNING, `REJECTED` -> BLOCKED, `UNKNOWN`/
@@ -4322,7 +4380,12 @@ components:
             `STEER_RUN` is a soft active-turn steer allowed only in
             PREPARING/CORRECTING/RUNNING; it changes no task phase/rev, run
             state, lease or approval and never expands permissions.
-          enum: [REQUEST_STOP, CANCEL_RUN, REQUEST_REPLAN, STEER_RUN]
+            `RETRY_OUTPUT_APPLY` is available only for a `DONE` task whose
+            current run reported `outputApply.status == FAILED`. It queues one
+            lease-less record-only retry without changing task phase/rev, the
+            immutable mirror receipt, or approvals. Only one retry may be in
+            flight. `instruction` is invalid for this kind.
+          enum: [REQUEST_STOP, CANCEL_RUN, REQUEST_REPLAN, STEER_RUN, RETRY_OUTPUT_APPLY]
         instruction:
           type: string
           maxLength: 4000
@@ -4365,11 +4428,13 @@ components:
           description: |
             Task phase immediately after queueing. For STEER_RUN this is the
             unchanged current active phase (PREPARING, CORRECTING or RUNNING).
+            For RETRY_OUTPUT_APPLY this is the unchanged `DONE`.
         taskRev:
           type: string
           description: |
             Task revision immediately after queueing. For STEER_RUN this is
-            the unchanged current revision.
+            the unchanged current revision. For RETRY_OUTPUT_APPLY this is
+            also the unchanged current revision.
         commandUrl:
           type: string
     TaskSummary:
@@ -4571,6 +4636,9 @@ components:
           type: boolean
         outputSessionIndex:
           type: boolean
+        applyToSource:
+          type: boolean
+          description: Whether the profile writes accepted files back to the project.
         assertionPackCount:
           type: integer
           minimum: 0
@@ -6585,6 +6653,9 @@ components:
         projectId: {type: string, minLength: 1, maxLength: 200}
         status: {enum: [EXPORTED, SKIPPED, FAILED]}
         reasonCode: {type: string}
+        appliedToSource:
+          type: boolean
+          description: True when the accepted files were also applied to the project directory.
       oneOf:
         - properties:
             status: {const: EXPORTED}
@@ -6608,7 +6679,7 @@ components:
             reasonCode: {enum: [NOT_CONFIGURED, WORKSPACE_MISSING, QUARANTINED]}
         - properties:
             status: {const: FAILED}
-            reasonCode: {enum: [PERMISSION_DENIED, SNAPSHOT_MISMATCH, OUTPUT_INVALID, EXPORT_FAILED]}
+            reasonCode: {enum: [PERMISSION_DENIED, SNAPSHOT_MISMATCH, OUTPUT_INVALID, EXPORT_FAILED, APPLY_CONFLICT, APPLY_FAILED]}
     OutputSnapshot:
       type: object
       required: [manifestDigest, baselineDigest, fileCount, deletedCount]
@@ -6632,6 +6703,48 @@ components:
         required: [directoryName]
         properties:
           directoryName: {type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$'}
+      unevaluatedProperties: false
+    OutputApplyFields:
+      type: object
+      required:
+        - taskId
+        - projectId
+        - status
+        - reasonCode
+        - attempt
+        - conflictCount
+        - conflictPaths
+      additionalProperties: false
+      properties:
+        taskId: {type: string, minLength: 1, maxLength: 200}
+        projectId: {type: string, minLength: 1, maxLength: 200}
+        status: {enum: [APPLIED, SKIPPED, FAILED]}
+        reasonCode: {enum: [APPLIED, NO_CHANGES, APPLY_CONFLICT, APPLY_FAILED]}
+        attempt:
+          type: integer
+          minimum: 0
+          maximum: 10000
+          description: Monotonic apply attempt for this accepted run (initial report is 0).
+        conflictCount:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+          description: Total conflicting project paths; may exceed the listed paths.
+        conflictPaths:
+          type: array
+          maxItems: 20
+          uniqueItems: true
+          items: {type: string, minLength: 1, maxLength: 200}
+          description: Bounded relative project paths only; no worker paths or raw errors.
+    OutputApply:
+      type: object
+      allOf:
+        - $ref: '#/components/schemas/OutputApplyFields'
+      required: [runId, nodeId, recordedAt]
+      properties:
+        runId: {type: string}
+        nodeId: {type: string}
+        recordedAt: {type: string, format: date-time}
       unevaluatedProperties: false
     ReviewedModule:
       type: object
@@ -6737,6 +6850,12 @@ components:
         outputReceipt:
           description: Optional worker report on accepted tasks. Absence means unknown.
           $ref: '#/components/schemas/OutputReceipt'
+        outputApply:
+          description: |
+            Optional node report for applying the accepted result to the project.
+            Separate from the write-once mirror receipt; a later explicit retry
+            can advance it without altering `outputReceipt`.
+          $ref: '#/components/schemas/OutputApply'
         reportRef: {type: [string, 'null']}
         taskId:
           type: string
@@ -6798,6 +6917,14 @@ components:
             `UNSUPPORTED`/`REJECTED`/`UNKNOWN` receipt is visible here with
             `nativeReceipt.reason`. A record-only steer receipt updates only
             the steer command's own entry. P4 stop retry ignores `STEER_RUN`.
+        latestOutputApplyRetry:
+          oneOf:
+            - $ref: '#/components/schemas/OutputApplyRetryProjection'
+            - type: 'null'
+          description: |
+            Newest `RETRY_OUTPUT_APPLY` command for the task, or `null`.
+            These commands are lease-less and record-only; `APPLIED`/`REJECTED`
+            never changes task phase, revision, run state or approvals.
         latestHandoff:
           oneOf:
             - $ref: '#/components/schemas/RunHandoff'
@@ -7007,6 +7134,53 @@ components:
           description: |
             Trimmed `STEER_RUN` instruction; `null` for stop/cancel/replan
             commands. Present on Q1 `latestControlCommand` for F10/UI display.
+        targetNodeId:
+          type: [string, 'null']
+        claimedBy:
+          type: [string, 'null']
+        nativeReceipt:
+          oneOf:
+            - $ref: '#/components/schemas/ControlNativeReceipt'
+            - type: 'null'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    OutputApplyRetryProjection:
+      type: object
+      required:
+        - commandId
+        - kind
+        - status
+        - runId
+        - epoch
+        - expectedPhase
+        - instruction
+        - targetNodeId
+        - claimedBy
+        - nativeReceipt
+        - createdAt
+        - updatedAt
+      properties:
+        commandId:
+          type: string
+        kind:
+          type: string
+          enum: [RETRY_OUTPUT_APPLY]
+        status:
+          type: string
+          enum: [PENDING, DELIVERED, ACCEPTED, APPLIED, REJECTED, EXPIRED, UNKNOWN, UNSUPPORTED]
+        runId:
+          type: [string, 'null']
+        epoch:
+          type: [string, 'null']
+        expectedPhase:
+          type: string
+          enum: [DONE]
+        instruction:
+          type: [string, 'null']
         targetNodeId:
           type: [string, 'null']
         claimedBy:

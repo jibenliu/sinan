@@ -35,6 +35,7 @@ import com.agentconsistency.nodeclient.core.logic.ControlKind
 import com.agentconsistency.nodeclient.core.logic.ControlOption
 import com.agentconsistency.nodeclient.core.logic.ControlPlanner
 import com.agentconsistency.nodeclient.core.logic.GoalRevisionPlanner
+import com.agentconsistency.nodeclient.core.logic.OutputApplyPresentation
 import com.agentconsistency.nodeclient.core.logic.OutputReceiptPresentation
 import com.agentconsistency.nodeclient.core.logic.PresentationTone
 import com.agentconsistency.nodeclient.core.logic.SafeText
@@ -55,6 +56,7 @@ fun TaskDetailScreen(
     onRefresh: () -> Unit,
     onDecide: (Approval, String, String?) -> Unit,
     onControl: (TaskDetail, ControlKind, String?, Boolean) -> Unit,
+    onRetryOutputApply: (TaskDetail) -> Unit,
     onDismissDecision: () -> Unit,
     onDismissControl: () -> Unit,
     onReviseGoal: () -> Unit,
@@ -227,6 +229,23 @@ fun TaskDetailScreen(
             }
         }
 
+        OutputApplyPresentation.guidance(task)?.let { apply ->
+            item(key = "output-apply") {
+                val canRetry = apply.retryAvailable && !state.outputApplyRetryInFlight
+                ToneBanner(
+                    tone = apply.tone,
+                    title = apply.title,
+                    message = apply.message,
+                    actionLabel = if (canRetry) "Retry apply" else null,
+                    onAction = if (canRetry) {
+                        { onRetryOutputApply(task) }
+                    } else {
+                        null
+                    },
+                )
+            }
+        }
+
         item(key = "header") {
             SectionCard(title = "Task") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -374,7 +393,7 @@ private fun WebEvidenceCard(
 ) {
     SectionCard(title = "Evidence & outputs (Web console)") {
         Text(
-            text = "Full evidence bundles (Q10), evidence artifacts (Q13), SOP/evidence and output views, outputs/landing and the scenario-pack wizard remain Web-only. " +
+            text = "Project write-back status, conflict paths and explicit retry are shown above. Full evidence bundles (Q10), evidence artifacts (Q13), SOP/evidence and output views, outputs/landing and the scenario-pack wizard remain Web-only. " +
                 "The Android app shows only Q6 summary metadata; open this task's Evidence & SOP tab in the Web console to review evidence and outputs.",
             fontSize = 12.sp,
             color = AppOnSurfaceVariant,

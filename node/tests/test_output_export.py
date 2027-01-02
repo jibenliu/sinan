@@ -81,6 +81,36 @@ class OutputExportTests(unittest.TestCase):
             )
         self.assertFalse((self.out / "docs" / "keep.md").exists())
 
+    def test_generated_excluded_directories_are_never_exported(self):
+        repo = self.root / "excluded-repo"
+        (repo / "src").mkdir(parents=True)
+        (repo / "src" / "keep.txt").write_text("old\n", encoding="utf-8")
+        manager = LocalWorkspaceManager(
+            self.root / "excluded-workspaces",
+            default_exclude=(".git", "node_modules", "build", "cache"),
+        )
+        handle = manager.prepare(str(repo))
+        work = Path(handle.working_copy)
+        (work / "src" / "keep.txt").write_text("new\n", encoding="utf-8")
+        (work / "node_modules" / "dep").mkdir(parents=True)
+        (work / "node_modules" / "dep" / "index.js").write_text("generated", encoding="utf-8")
+        (work / "build").mkdir()
+        (work / "build" / "compiled.bin").write_bytes(b"binary")
+        result = export_accepted_outputs(
+            workspace_manager=manager,
+            workspace=handle,
+            output_dir=self.root / "excluded-out",
+            task={"taskId": "task-excluded", "phase": "DONE"},
+            run_id="run-excluded",
+        )
+        self.assertEqual(result["reasonCode"], "EXPORTED")
+        self.assertEqual(result["files"], ["src/keep.txt"])
+        self.assertEqual(result["deleted"], [])
+        target = self.root / "excluded-out" / "task-excluded"
+        self.assertEqual((target / "src" / "keep.txt").read_text(), "new\n")
+        self.assertFalse((target / "node_modules").exists())
+        self.assertFalse((target / "build").exists())
+
     def test_export_is_idempotent(self):
         (self.work / "docs" / "analysis.md").write_text("# A\n", encoding="utf-8")
         first = self._export()

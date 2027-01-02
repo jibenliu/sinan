@@ -56,6 +56,10 @@ class OutputReceiptTests {
         assertEquals("Worker reported a local export", summary.title)
         assertTrue(summary.message.contains("3"))
         assertTrue(summary.message.contains("Merge status is unknown"))
+        val applied = JsonObject(exported + ("appliedToSource" to JsonPrimitive(true)))
+        val appliedSummary = guidance(applied)
+        assertEquals("Worker reported a local export", appliedSummary.title)
+        assertTrue(appliedSummary.message.contains("applied to the project directory"))
         val deletion = JsonObject(exported + mapOf("fileCount" to JsonPrimitive(0), "deletedCount" to JsonPrimitive(1)))
         assertEquals(summary.title, guidance(deletion).title)
     }
@@ -93,7 +97,10 @@ class OutputReceiptTests {
             assertEquals("Export skipped", guidance(receipt("SKIPPED", reason)).title)
             assertEquals("Export unconfirmed", guidance(receipt("FAILED", reason)).title)
         }
-        for (reason in listOf("PERMISSION_DENIED", "SNAPSHOT_MISMATCH", "OUTPUT_INVALID", "EXPORT_FAILED")) {
+        for (reason in listOf(
+            "PERMISSION_DENIED", "SNAPSHOT_MISMATCH", "OUTPUT_INVALID", "EXPORT_FAILED",
+            "APPLY_CONFLICT", "APPLY_FAILED",
+        )) {
             assertEquals("Export failed", guidance(receipt("FAILED", reason)).title)
             assertEquals("Export unconfirmed", guidance(receipt("SKIPPED", reason)).title)
         }

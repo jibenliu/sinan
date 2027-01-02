@@ -55,6 +55,11 @@ Check `unresolved` for the source paragraph and the missing evidence or question
 
 When a node runner accepts a task, it also mirrors the changed files into its output directory (`--output-dir`, default `.artifacts/output`, demo default `<repo>/.artifacts/output`) under `<task-id>/`, with `latest`/`latest.json` pointing at the last accepted task. This is a convenience view of changed files, not a merge or release; see [accepted task outputs](outputs.md).
 
+Profiles with `outputPolicy.applyToSource: true` additionally apply the accepted
+files to the project working tree. The current Host sets this for the analysis,
+code and general-workspace profiles it generates. Apply is fail-closed when a
+target changed after the task started; it still does not commit, push or merge.
+
 Open a completed task and use its delivery guidance on the node host. Check the task, selected run and approved workspace against the [export instructions](../node/README.md#accepted-result-export-v0-stage-14b). Choose a new output directory. Review the manifest, changed files and their checksums before transferring an export. A snapshot can contain customer source code and data. Keep it out of the product distribution.
 
 A task in `DONE` has passed its acceptance process. Merging, publishing or deploying the accepted change requires a separate decision.

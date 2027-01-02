@@ -122,7 +122,7 @@ class JointProbeTests(unittest.TestCase):
         self.assertEqual([row["source"] for row in summary["modules"]], roots)
         self.assertNotIn("caseTopics", json.dumps(summary))
         self.assertEqual(profile.revision, draft.validation_revision)
-        scope, cases, protected = profile.pack["assertions"]
+        scope, cases, protected, *_workspace_checks = profile.pack["assertions"]
         self.assertEqual(scope["expected"], [draft.write])
         self.assertEqual(cases["parameters"]["scopePaths"], [draft.write])
         self.assertEqual(cases["expected"], ["a"])
@@ -237,7 +237,7 @@ class Local(unittest.TestCase):
         self.assertNotEqual(suites["peer-1"]["pinnedTestSourceDigest"], suites["peer-2"]["pinnedTestSourceDigest"])
         self.assertEqual(profile.pack["assertions"][1]["expected"], ["billing"])
 
-    @unittest.skipUnless(sys.platform == "darwin" and any(Path(p).is_file() for p in starter_tests._NODE),
+    @unittest.skipUnless(sys.platform == "darwin" and starter_tests._node_executable() is not None,
                          "requires macOS sandbox-exec and Node")
     def test_real_python_and_node_read_selected_sources_but_no_peer_tests_or_unselected_modules(self):
         self.write("api/tests/test_core.py", """import unittest

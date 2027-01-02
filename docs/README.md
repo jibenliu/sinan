@@ -5,6 +5,7 @@ Sinan lets you review a plan, run a tool in an isolated workspace and verify the
 ## Start here
 
 - [个人使用指南](personal-guide.md) covers a first task, results and changing tools.
+- [General AI workspace](projects.md#starting-with-a-general-ai-workspace) covers adding any directory, including an empty folder, without choosing a language or test layout. Reviewed code tests can be added later; accepted results are mirrored first and can write back (with conflict paths and explicit retry). General code tasks also have a local, non-AI path planner.
 - [接入代码项目](personal-guide.md#接入代码项目) walks through trusted Python and JavaScript projects on macOS. See the [Host protocol](projects.md#starting-with-code-checks) and [restricted tests](test-runners.md#restricted-starter-tests-on-macos).
 - [个人工作台改进计划](personal-workbench.md) tracks usability, checks and CLI integration.
 

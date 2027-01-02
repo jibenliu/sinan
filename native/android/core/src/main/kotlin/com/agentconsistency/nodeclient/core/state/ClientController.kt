@@ -143,6 +143,15 @@ class ClientController(
         taskActions.requestControl(task, kind, reason, retry)
     }
 
+    /**
+     * Queue one explicit project-apply retry for an accepted DONE snapshot.
+     * The command is record-only; the refreshed Q1 outputApply/latestOutputApplyRetry
+     * projections remain authoritative.
+     */
+    suspend fun retryOutputApply(task: TaskDetail) {
+        taskActions.retryOutputApply(task)
+    }
+
     // MARK: - P4 STEER_RUN (soft active-turn steer)
 
     /**

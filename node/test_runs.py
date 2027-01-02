@@ -154,6 +154,8 @@ class Suite:
     joint_suites: tuple[JointSuite, ...] = ()
     read_sources: tuple[str, ...] = ()
     module_dependencies: tuple[tuple[int, ...], ...] = ()
+    setup_command: tuple[str, ...] | None = None
+    setup_timeout_seconds: int = DEFAULT_TIMEOUT_SECONDS
 
 
 def _valid_topics(value: Any) -> bool:
@@ -168,10 +170,33 @@ def _parse_suite(name: Any, raw: Any) -> Suite:
         raise TestConfigError(f"suite {name!r} must be an object")
     allowed = {"command", "cwd", "timeoutSeconds", "report", "testPaths", "testSourceDir",
                "pinnedTestSourceDigest", "pinnedAdapterDigest", "caseTopics", "exampleFunction",
-               "exampleIntegerRange", "jointSuites", "moduleDependencies", "readSources"}
+               "exampleIntegerRange", "jointSuites", "moduleDependencies", "readSources",
+               "setupCommand", "setupTimeoutSeconds"}
     unknown = sorted(set(raw) - allowed)
     if unknown:
         raise TestConfigError(f"suite {name!r} has unknown field(s): {', '.join(unknown)}")
+    setup_command = raw.get("setupCommand")
+    if "setupCommand" in raw and (
+        not isinstance(setup_command, list)
+        or not 1 <= len(setup_command) <= MAX_COMMAND_ITEMS
+        or any(
+            not isinstance(item, str)
+            or not item
+            or len(item) > MAX_COMMAND_CHARS
+            or "\x00" in item
+            for item in setup_command
+        )
+    ):
+        raise TestConfigError("suite setupCommand must be a non-empty string array")
+    setup_timeout = raw.get("setupTimeoutSeconds", DEFAULT_TIMEOUT_SECONDS)
+    if "setupTimeoutSeconds" in raw and (
+        not isinstance(setup_command, list)
+        or type(setup_timeout) is not int
+        or not 1 <= setup_timeout <= MAX_TIMEOUT_SECONDS
+    ):
+        raise TestConfigError(
+            f"suite setupTimeoutSeconds requires setupCommand and must be an integer in 1..{MAX_TIMEOUT_SECONDS}"
+        )
     command = raw.get("command")
     if (
         not isinstance(command, list)
@@ -274,6 +299,8 @@ def _parse_suite(name: Any, raw: Any) -> Suite:
         case_topics=labels,
         example_function=function,
         integer_range=tuple(limits) if limits else None,
+        setup_command=tuple(setup_command) if setup_command is not None else None,
+        setup_timeout_seconds=setup_timeout,
     )
 
 
@@ -881,6 +908,9 @@ class TestSuiteRunner:
             evidence["pinnedTestSourceDigest"] = suite.pinned_test_source_digest
         else:
             evidence["command"] = list(suite.command)
+        if suite.setup_command is not None:
+            evidence["setupConfigured"] = True
+            evidence["setupTimeoutSeconds"] = suite.setup_timeout_seconds
         if baseline is not None:
             actual["baseline"] = project(baseline)
             evidence["observedCases"]["baseline"] = dict(
@@ -966,6 +996,9 @@ class TestSuiteRunner:
             "LC_ALL": os.environ.get("LC_ALL", "C.UTF-8"),
             "PYTHONIOENCODING": "utf-8",
         }
+        node_executable = os.environ.get("AC_NODE_EXECUTABLE", "").strip()
+        if node_executable:
+            env["AC_NODE_EXECUTABLE"] = node_executable
         if suite.read_sources:
             # Send only private snapshot roots, never host project paths.
             if any(_linked_parent(snapshot, p + ".probe") or not (snapshot / p).is_dir()
@@ -978,6 +1011,59 @@ class TestSuiteRunner:
                 env.update(prepare_examples(run_root, examples))
             except ValueError:
                 result["reasonCode"] = "EXAMPLE_INPUT_INVALID"
+                return result
+        if suite.setup_command is not None:
+            setup_stdout = run_root / "setup-stdout.bin"
+            setup_stderr = run_root / "setup-stderr.bin"
+            setup_command = [
+                item.replace("{report}", str(report_path)) for item in suite.setup_command
+            ]
+            try:
+                with setup_stdout.open("wb") as out, setup_stderr.open("wb") as err:
+                    setup = subprocess.Popen(
+                        setup_command,
+                        cwd=str(cwd),
+                        env=env,
+                        stdin=subprocess.DEVNULL,
+                        stdout=out,
+                        stderr=err,
+                        start_new_session=True,
+                    )
+                    try:
+                        setup_exit = setup.wait(timeout=suite.setup_timeout_seconds)
+                    except subprocess.TimeoutExpired:
+                        self._kill(setup)
+                        setup.wait(timeout=5)
+                        result["reasonCode"] = "TEST_SETUP_TIMEOUT"
+                        return result
+            except FileNotFoundError:
+                result["reasonCode"] = "TEST_SETUP_COMMAND_MISSING"
+                return result
+            except OSError:
+                result["reasonCode"] = "TEST_SETUP_COMMAND_FAILED"
+                return result
+            if setup_exit != 0:
+                result["exitCode"] = setup_exit
+                result["reasonCode"] = "TEST_SETUP_FAILED"
+                return result
+            # A dependency/build step may create files in the disposable
+            # snapshot; the candidate digest was already captured from the
+            # frozen workspace, so this cannot alter the accepted candidate
+            # manifest. Restore trusted test paths after setup so a setup
+            # command cannot change the tests used for the verdict.
+            try:
+                result["testSourceDigest"] = _overlay_tests(
+                    test_source, snapshot, suite.test_paths
+                )
+            except ValueError as error:
+                result["reasonCode"] = str(error)
+                return result
+            except OSError:
+                result["reasonCode"] = "SNAPSHOT_COPY_FAILED"
+                return result
+            if (suite.pinned_test_source_digest
+                    and result["testSourceDigest"] != suite.pinned_test_source_digest):
+                result["reasonCode"] = "TEST_SOURCE_CHANGED"
                 return result
         started = time.monotonic()
         try:

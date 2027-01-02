@@ -187,7 +187,8 @@ func makeTaskDetail(
     goal: Goal? = nil,
     goalVersion: String = "1",
     currentRunId: String? = "run-1",
-    currentRunEpoch: String? = "1"
+    currentRunEpoch: String? = "1",
+    currentRunNodeId: String? = nil
 ) -> TaskDetail {
     let effectiveApprovals = approvals ?? [makeApproval(taskID: taskID, taskRev: rev)]
     return TaskDetail(
@@ -200,6 +201,7 @@ func makeTaskDetail(
         rev: rev,
         currentRunId: currentRunId,
         currentRunEpoch: currentRunEpoch,
+        currentRunNodeId: currentRunNodeId,
         latestControlCommand: control,
         goal: goal ?? GoalText.sample(),
         approvals: effectiveApprovals

@@ -10,6 +10,7 @@ import unittest
 from unittest.mock import patch
 
 from node.core.application.verifier import AssertionSpec, DeterministicVerifier
+from node.core.domain.code_starter import code_roots
 from node.core.domain.module_impact import impact_reasons, scan_dependencies
 from node.core.domain.requirement_plan import build_plan, requirements_met, valid_checks
 from node.runner.acceptance import acceptance_catalog_for_specs, bind_requirements
@@ -71,6 +72,18 @@ class JointTests(unittest.TestCase):
             (work / extra).write_text("extra")
         bound = bind_requirements(self.task, self.specs, self.runner)
         return DeterministicVerifier(self.manager, test_runner=self.runner).verify(workspace, bound).assertion_results
+
+    def test_extra_general_checks_keep_code_requirement_metadata(self):
+        mixed = [
+            *self.specs,
+            AssertionSpec("AGENTWORK", "workspace_rev", expected="W1"),
+            AssertionSpec("ANALYSISDOC", "file_exists", path="docs/analysis.md"),
+        ]
+        code_only = acceptance_catalog_for_specs(self.specs, self.runner)
+        catalog = acceptance_catalog_for_specs(mixed, self.runner)
+        code_entry = next(item for item in catalog if item["acceptanceId"] == "CODEUNIT")
+        self.assertEqual(code_entry["requirementChecks"], code_only[0]["requirementChecks"])
+        self.assertEqual(code_roots(catalog), ("base/src/", "base/tests/"))
 
     def test_consumer_can_reject_same_case_id_and_is_never_writable(self):
         self.assertEqual(self.plan["impact"], ["primary", "consumer"])

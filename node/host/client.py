@@ -143,6 +143,33 @@ class HostAdminClient:
     def add_project(self, payload: dict[str, Any]) -> dict[str, Any]:
         return self._request("POST", "/v1/projects", body=payload)
 
+    def update_project_output(
+        self, project_id: str, payload: dict[str, Any]
+    ) -> dict[str, Any]:
+        return self._request(
+            "POST",
+            f"/v1/projects/{quote(project_id, safe='')}/output",
+            body=payload,
+        )
+
+    def update_project_test_setup(
+        self, project_id: str, payload: dict[str, Any]
+    ) -> dict[str, Any]:
+        return self._request(
+            "POST",
+            f"/v1/projects/{quote(project_id, safe='')}/test-setup",
+            body=payload,
+        )
+
+    def reset_project_profile(
+        self, project_id: str, payload: dict[str, Any]
+    ) -> dict[str, Any]:
+        return self._request(
+            "POST",
+            f"/v1/projects/{quote(project_id, safe='')}/reset-profile",
+            body=payload,
+        )
+
     def remove_project(self, project_id: str) -> dict[str, Any]:
         return self._request(
             "DELETE",

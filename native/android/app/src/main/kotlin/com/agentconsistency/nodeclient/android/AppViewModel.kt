@@ -112,6 +112,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { controller.requestControl(task, kind, reason, retry) }
     }
 
+    fun retryOutputApply(task: TaskDetail) {
+        viewModelScope.launch { controller.retryOutputApply(task) }
+    }
+
     fun reviseGoal(draft: GoalRevisionDraft, onResult: (GoalRevisionResult) -> Unit = {}) {
         viewModelScope.launch { onResult(controller.reviseGoal(draft)) }
     }

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -130,6 +131,80 @@ printf '%s' '<testsuite tests="1"><testcase name="zero"/></testsuite>' > "$SINAN
             result = runner.probe("local-example", self.project)
             self.assertEqual(result["reasonCode"], "ADAPTER_CHANGED")
             launch.assert_not_called()
+
+    def test_reviewed_setup_runs_before_a_real_local_adapter_probe(self):
+        self.exe.write_text("""#!/bin/sh
+if test -f billing/lib/dependency.txt; then
+printf '%s' '<testsuite tests="2"><testcase name="zero"/><testcase name="dependency-ready"/></testsuite>' > "$SINAN_TEST_REPORT"
+else
+printf '%s' '<testsuite tests="1"><testcase name="zero"/></testsuite>' > "$SINAN_TEST_REPORT"
+fi
+""")
+        host = self.manager(self.config)
+        args = dict(path=str(self.project))
+        [draft] = host.preview_project(args)["codeDrafts"]
+        [checked] = host.preview_project(dict(
+            args, validateCodeDraft=draft["revision"],
+            confirmTestRun=True, confirmOperatorRun=True,
+        ))["codeDrafts"]
+        self.assertEqual(checked["validation"]["passed"], 1)
+        registered = host.add_project(dict(
+            args, confirmCodeDraft=True, codeRevision=draft["revision"],
+            validationId=checked["validationId"],
+        ))["project"]
+        project_id = registered["projectId"]
+        self.assertIsNone(registered["testSetup"])
+        self.assertFalse((self.project / "billing/lib/dependency.txt").exists())
+        configured = host.update_project_test_setup(
+            project_id,
+            {
+                "enabled": True,
+                "command": [
+                    sys.executable,
+                    "-c",
+                    "from pathlib import Path; "
+                    "Path('billing/lib/dependency.txt').write_text('installed')",
+                ],
+                "timeoutSeconds": 60,
+                "confirmSetup": True,
+            },
+        )["project"]
+        self.assertEqual(configured["testSetup"]["command"][0], sys.executable)
+        scan = host.refresh_project({"projectId": project_id})
+        plan = next(
+            item for item in scan["codeDrafts"]
+            if item["engine"] == "local-example"
+        )
+        reviewed = host.refresh_project(
+            {
+                "projectId": project_id,
+                "validateCodeDraft": plan["revision"],
+                "confirmTestRun": True,
+                "confirmOperatorRun": True,
+            }
+        )
+        self.assertEqual(reviewed["validation"]["status"], "passed")
+        self.assertEqual(reviewed["validation"]["passed"], 2)
+        self.assertEqual(
+            reviewed["validation"]["changes"],
+            {"added": 1, "removed": 0, "changedModules": 0},
+        )
+        self.assertFalse((self.project / "billing/lib/dependency.txt").exists())
+        applied = host.refresh_project(
+            {
+                "projectId": project_id,
+                "codeRevision": plan["revision"],
+                "confirmCodeDraft": True,
+                "validationId": reviewed["validationId"],
+            }
+        )
+        self.assertTrue(applied["applied"])
+        self.assertEqual(applied["activeSources"], ["billing/lib/"])
+        self.assertEqual(
+            host.get_project(project_id)["project"]["testSetup"]["timeoutSeconds"],
+            60,
+        )
+        self.assertFalse((self.project / "billing/lib/dependency.txt").exists())
 
     def test_ambiguous_reports_are_not_accepted(self):
         self.assertIsNone(_parse_json_report(b'{"cases":[{"id":"A","status":"FAIL","status":"PASS"}]}'))

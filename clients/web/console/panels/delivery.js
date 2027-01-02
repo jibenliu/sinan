@@ -7,16 +7,123 @@ import { SELECTORS } from "../core/selectors.js";
 import { takeoverBlockedGuidance } from "../core/stage3b.js";
 import { t } from "../shell/language.js";
 
+function safeRelativePath(value) {
+  return typeof value === "string" && value.length > 0 && value.length <= 200 &&
+    value === value.trim() && !value.startsWith("/") && !value.includes("\\") &&
+    !/[\u0000-\u001f\u007f]/.test(value) &&
+    value.split("/").every((part) => part && part !== "." && part !== "..");
+}
+
+function outputApplyDetails(task) {
+  const a = task.outputApply;
+  if (!a || typeof a !== "object" || Array.isArray(a)) return null;
+  if (a.taskId !== task.taskId || a.projectId !== task.projectId ||
+      a.runId !== task.currentRunId || a.nodeId !== task.currentRunNodeId ||
+      !Number.isFinite(Date.parse(a.recordedAt)) ||
+      !Number.isInteger(a.attempt) || a.attempt < 0 || a.attempt > 10000 ||
+      !Number.isInteger(a.conflictCount) || a.conflictCount < 0 ||
+      a.conflictCount > 1000000 || !Array.isArray(a.conflictPaths) ||
+      a.conflictPaths.length > 20 || !a.conflictPaths.every(safeRelativePath)) return null;
+  const paths = a.conflictPaths;
+  if (new Set(paths).size !== paths.length) return null;
+  const failed = a.status === "FAILED";
+  const applied = (a.status === "APPLIED" && a.reasonCode === "APPLIED") ||
+    (a.status === "SKIPPED" && a.reasonCode === "NO_CHANGES");
+  const conflict = failed && a.reasonCode === "APPLY_CONFLICT";
+  const otherFailure = failed && a.reasonCode === "APPLY_FAILED";
+  if (!applied && !conflict && !otherFailure) return null;
+  if (conflict) {
+    if (a.conflictCount < 1 || paths.length < 1 || paths.length > a.conflictCount) return null;
+  } else if (a.conflictCount !== 0 || paths.length !== 0) return null;
+  return a;
+}
+
+function outputApplyRetry(task) {
+  const command = task.latestOutputApplyRetry;
+  if (!command || typeof command !== "object" || Array.isArray(command)) return null;
+  if (command.kind !== "RETRY_OUTPUT_APPLY" || typeof command.commandId !== "string" ||
+      !command.commandId || command.runId !== task.currentRunId ||
+      command.targetNodeId !== task.currentRunNodeId || command.expectedPhase !== "DONE") return null;
+  const status = typeof command.status === "string" ? command.status : "";
+  if (!["PENDING", "DELIVERED", "ACCEPTED", "APPLIED", "REJECTED", "UNKNOWN", "UNSUPPORTED"].includes(status)) return null;
+  return { ...command, busy: ["PENDING", "DELIVERED", "ACCEPTED"].includes(status) };
+}
+
+function renderOutputApply(output) {
+  const apply = output.apply;
+  if (!apply || apply.status !== "FAILED") return [];
+  const nodes = [
+    el("p", {
+      id: "consoleOutputApplyStatus",
+      attrs: { role: "status", "data-apply-status": apply.reasonCode },
+      text: t(apply.reasonCode === "APPLY_CONFLICT" ? "resultApplyConflict" : "resultApplyFailed"),
+    }),
+  ];
+  if (apply.reasonCode === "APPLY_CONFLICT" && apply.conflictPaths.length) {
+    nodes.push(el("p", {
+      className: "ac-hint",
+      id: "consoleOutputApplyConflictPaths",
+      text: t("resultApplyConflictPaths", { paths: apply.conflictPaths.join(", ") }),
+    }));
+    if (apply.conflictCount > apply.conflictPaths.length) {
+      nodes.push(el("p", {
+        className: "ac-hint",
+        text: t("resultApplyConflictMore", { count: apply.conflictCount - apply.conflictPaths.length }),
+      }));
+    }
+  }
+  const retry = output.retry;
+  if (retry && retry.busy) {
+    nodes.push(el("p", {
+      className: "ac-hint",
+      id: "consoleOutputApplyRetryState",
+      text: t("resultApplyRetryInFlight"),
+    }));
+  } else if (retry && retry.status === "APPLIED") {
+    nodes.push(el("p", {
+      className: "ac-hint",
+      id: "consoleOutputApplyRetryState",
+      text: t("resultApplyRetryApplied"),
+    }));
+  } else if (retry && retry.status === "REJECTED") {
+    nodes.push(el("p", {
+      className: "ac-hint",
+      id: "consoleOutputApplyRetryState",
+      text: t("resultApplyRetryRejected"),
+    }));
+  }
+  nodes.push(el("button", {
+    className: "ac-btn ac-btn-secondary",
+    id: "consoleRetryOutputApply",
+    text: t(retry && retry.busy ? "resultApplyRetryBusy" : "resultApplyRetry"),
+    attrs: {
+      type: "button",
+      "data-action": "retry-output-apply",
+      "data-task-id": apply.taskId,
+      "data-attempt": apply.attempt,
+      disabled: retry && retry.busy ? "disabled" : undefined,
+    },
+  }));
+  nodes.push(el("span", {
+    id: "consoleOutputApplyRetryNotice",
+    attrs: { role: "status" },
+  }));
+  return nodes;
+}
+
 // An approval alone says nothing about the local mirror or a later merge.
 function outputDetails(task) {
   const r = task.outputReceipt;
   const unknown = { text: t("resultDelivery"), status: "unknown" };
+  const apply = outputApplyDetails(task);
+  const retry = apply && apply.status === "FAILED" ? outputApplyRetry(task) : null;
   if (!r || !task.currentRunId || !task.currentRunNodeId ||
       r.taskId !== task.taskId || r.runId !== task.currentRunId ||
       r.projectId !== task.projectId || r.nodeId !== task.currentRunNodeId ||
       !Number.isFinite(Date.parse(r.recordedAt))) return unknown;
   const hash = (s) => typeof s === "string" && /^sha256:[a-f0-9]{64}$/.test(s);
   const snapshot = hash(r.manifestDigest) && hash(r.baselineDigest);
+  if (r.appliedToSource !== undefined && r.appliedToSource !== true) return unknown;
   if (r.status === "EXPORTED") {
     if (r.reasonCode !== "EXPORTED" || r.directoryName !== task.taskId ||
         !/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(r.directoryName) ||
@@ -24,10 +131,12 @@ function outputDetails(task) {
         !Number.isInteger(r.fileCount) || r.fileCount < 0 || r.fileCount > 2048 ||
         !Number.isInteger(r.deletedCount) || r.deletedCount < 0 || r.deletedCount > 1000000 ||
         r.fileCount + r.deletedCount === 0) return unknown;
-    const text = t("resultExported", { files: r.fileCount, deleted: r.deletedCount });
+    const applied = apply ? apply.status === "APPLIED" : r.appliedToSource === true;
+    const text = t(applied ? "resultExportedApplied" : "resultExported",
+      { files: r.fileCount, deleted: r.deletedCount });
     const command = `python -m node.verify_output "<OUTPUT_ROOT>/${r.directoryName}" --marker-digest ${r.markerDigest}`;
     return {
-      text, status: "exported",
+      text, status: "exported", apply, retry, taskId: task.taskId,
       details: el("details", { className: "ac-disclosure", id: "consoleOutputProof" }, [
         el("summary", { text: t("resultVerify") }),
         el("p", { text: t("resultLocation", { machine: r.nodeId, at: formatTime(r.recordedAt) }) }),
@@ -39,7 +148,8 @@ function outputDetails(task) {
   }
   const messages = {
     FAILED: { PERMISSION_DENIED: "resultDenied", SNAPSHOT_MISMATCH: "resultMismatch",
-      OUTPUT_INVALID: "resultInvalid", EXPORT_FAILED: "resultFailed" },
+      OUTPUT_INVALID: "resultInvalid", EXPORT_FAILED: "resultFailed",
+      APPLY_CONFLICT: "resultApplyConflict", APPLY_FAILED: "resultApplyFailed" },
     SKIPPED: { WORKSPACE_MISSING: "resultMissing", NOT_CONFIGURED: "resultDisabled",
       QUARANTINED: "resultIsolated", NO_CHANGES: "resultUnchanged" },
   };
@@ -47,7 +157,7 @@ function outputDetails(task) {
   if (!reasons || !Object.hasOwn(reasons, r.reasonCode)) return unknown;
   if (r.reasonCode === "NO_CHANGES" && (!snapshot || r.manifestDigest !== r.baselineDigest ||
       r.fileCount !== 0 || r.deletedCount !== 0)) return unknown;
-  return { text: t(reasons[r.reasonCode]), status: r.status.toLowerCase() };
+  return { text: t(reasons[r.reasonCode]), status: r.status.toLowerCase(), apply, retry, taskId: task.taskId };
 }
 
 function renderAcceptedResult(task, insight) {
@@ -76,6 +186,7 @@ function renderAcceptedResult(task, insight) {
     ...(scope ? [el("p", { text: scope })] : []),
     el("p", { text: output.text, id: "consoleOutputStatus", attrs: { "data-result": output.status } }),
     output.details,
+    ...renderOutputApply(output),
     el("button", { className: "ac-btn ac-btn-secondary",
       attrs: { type: "button", "data-action": "result-export" }, text: t("resultHow") }),
     el("details", { className: "ac-disclosure" }, [

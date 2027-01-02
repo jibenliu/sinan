@@ -15,7 +15,7 @@ import threading
 from pathlib import Path
 from typing import Any
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import quote, urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
@@ -305,6 +305,34 @@ class HostBridge:
 
     def add_project(self, payload: dict[str, Any]) -> dict[str, Any]:
         return self._request("POST", "/v1/projects", body=payload)
+
+    def update_project_output(
+        self, project_id: str, payload: dict[str, Any]
+    ) -> dict[str, Any]:
+        return self._request(
+            "POST",
+            f"/v1/projects/{quote(project_id, safe='')}/output",
+            body=payload,
+        )
+
+    def update_project_test_setup(
+        self, project_id: str, payload: dict[str, Any]
+    ) -> dict[str, Any]:
+        return self._request(
+            "POST",
+            f"/v1/projects/{quote(project_id, safe='')}/test-setup",
+            body=payload,
+        )
+
+    def reset_project_profile(
+        self, project_id: str, payload: dict[str, Any]
+    ) -> dict[str, Any]:
+        return self._request(
+            "POST",
+            f"/v1/projects/{quote(project_id, safe='')}/reset-profile",
+            body=payload,
+            timeout=140,
+        )
 
     def remove_project(self, project_id: str) -> dict[str, Any]:
         return self._request("DELETE", f"/v1/projects/{project_id}")

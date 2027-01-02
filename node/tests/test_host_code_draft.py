@@ -1,6 +1,7 @@
 """Code onboarding requires an explicit local test and a separate, current receipt."""
 
 import json
+import sqlite3
 import sys
 import tempfile
 import unittest
@@ -169,12 +170,20 @@ class CodeDraftTests(unittest.TestCase):
         self.assertEqual(registered["worker"]["state"], "running")
         profile = load_project_profile(registered["profilePath"])
         self.assertEqual(profile.allowed_workspace_modes, ("isolated_copy",))
+        self.assertTrue(profile.apply_to_source)
         self.assertTrue(profile.test_runner_config.is_relative_to(self.data))
         suite = json.loads(profile.test_runner_config.read_text())["suites"]["unittest"]
         self.assertEqual(suite["pinnedTestSourceDigest"], "sha256:" + "a" * 64)
         self.assertEqual(suite["testPaths"], ["tests/"])
         pack = json.loads(profile.assertion_packs[0].read_text())
         self.assertEqual(pack["assertions"][1]["expected"], ["test_number.example"])
+        self.assertEqual(
+            {
+                str(item["assertionId"]).split("-", 1)[0]
+                for item in pack["assertions"]
+            },
+            {"CODEUNIT", "AGENTWORK", "ANALYSISDOC"},
+        )
         self.assertEqual(before, {p: p.read_bytes() for p in self.source.rglob("*") if p.is_file()})
         self.assertNotIn(str(self.data), json.dumps(self.fake.calls))
         self.assertFalse(self.preview())
@@ -295,6 +304,201 @@ class CodeDraftTests(unittest.TestCase):
         self.assertEqual(len(self.fake.calls), 1)
         self.no_project()
 
+    def test_reviewed_test_setup_requires_explicit_confirmation_and_roundtrips(self):
+        added = self.host.add_project(self.request())["project"]
+        project_id = added["projectId"]
+        self.assertTrue(added["canConfigureTestSetup"])
+        self.assertIsNone(added["testSetup"])
+        with self.assertRaises(HostError) as unconfirmed:
+            self.host.update_project_test_setup(
+                project_id,
+                {
+                    "enabled": True,
+                    "command": ["python", "-c", "pass"],
+                    "timeoutSeconds": 240,
+                    "confirmSetup": False,
+                },
+            )
+        self.assertEqual(unconfirmed.exception.code, "INVALID_REQUEST")
+        updated = self.host.update_project_test_setup(
+            project_id,
+            {
+                "enabled": True,
+                "command": "python -c 'pass'",
+                "timeoutSeconds": 240,
+                "confirmSetup": True,
+            },
+        )["project"]
+        self.assertEqual(updated["testSetup"]["command"], ["python", "-c", "pass"])
+        self.assertEqual(updated["testSetup"]["timeoutSeconds"], 240)
+        runner = json.loads(
+            (Path(updated["profilePath"]).parent / "runner.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        for suite in runner["suites"].values():
+            self.assertEqual(suite["setupCommand"], ["python", "-c", "pass"])
+            self.assertEqual(suite["setupTimeoutSeconds"], 240)
+        disabled = self.host.update_project_test_setup(
+            project_id,
+            {
+                "enabled": False,
+                "command": None,
+                "timeoutSeconds": 300,
+                "confirmSetup": False,
+            },
+        )["project"]
+        self.assertIsNone(disabled["testSetup"])
+        runner = json.loads(
+            (Path(disabled["profilePath"]).parent / "runner.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        for suite in runner["suites"].values():
+            self.assertNotIn("setupCommand", suite)
+
+    def test_reset_removes_reviewed_tests_setup_and_keeps_output_settings(self):
+        added = self.host.add_project(self.request())["project"]
+        project_id = added["projectId"]
+        self.assertEqual(added["profileResetKind"], "remove-tests")
+        self.assertTrue(added["canResetProfile"])
+        published = self.data.parent / "published-after-reset"
+        updated = self.host.update_project_output(
+            project_id,
+            {"applyToSource": False, "directory": str(published)},
+        )["project"]
+        self.assertEqual(updated["outputSettings"]["directory"], str(published.resolve()))
+        configured = self.host.update_project_test_setup(
+            project_id,
+            {
+                "enabled": True,
+                "command": ["python", "-c", "pass"],
+                "timeoutSeconds": 120,
+                "confirmSetup": True,
+            },
+        )["project"]
+        old_profile = Path(configured["profilePath"])
+        self.assertTrue((old_profile.parent / "runner.json").is_file())
+        with self.assertRaises(HostError) as unconfirmed:
+            self.host.reset_project_profile(project_id, {"confirmReset": False})
+        self.assertEqual(unconfirmed.exception.code, "INVALID_REQUEST")
+        record = self.host._record(project_id)
+        store = self.host._project_data(record) / "node.sqlite3"
+        with sqlite3.connect(store) as conn:
+            conn.executescript(
+                """
+                CREATE TABLE node_meta(key TEXT PRIMARY KEY, value TEXT);
+                CREATE TABLE node_inbox(
+                    command_id TEXT PRIMARY KEY, status TEXT
+                );
+                CREATE TABLE node_code_rechecks(
+                    state TEXT
+                );
+                """
+            )
+            conn.execute(
+                "INSERT INTO node_meta(key, value) VALUES ('current_lease', ?)",
+                (json.dumps({"taskId": "task-1", "runId": "run-1"}),),
+            )
+        with self.assertRaises(HostError) as busy:
+            self.host.reset_project_profile(project_id, {"confirmReset": True})
+        self.assertEqual(busy.exception.code, "PROJECT_HAS_ACTIVE_TASKS")
+        self.assertEqual(self.host.get_project(project_id)["project"]["profilePath"], str(old_profile))
+        self.assertEqual(self.host.get_project(project_id)["project"]["testSetup"]["command"], ["python", "-c", "pass"])
+        with sqlite3.connect(store) as conn:
+            conn.execute("DELETE FROM node_meta WHERE key='current_lease'")
+        reset = self.host.reset_project_profile(project_id, {"confirmReset": True})["project"]
+        self.assertIsNone(reset["profileResetKind"])
+        self.assertFalse(reset["canResetProfile"])
+        self.assertFalse(reset["canConfigureTestSetup"])
+        self.assertIsNone(reset["testSetup"])
+        self.assertTrue(reset["canRefreshCode"])
+        self.assertFalse(reset["outputSettings"]["applyToSource"])
+        self.assertEqual(
+            reset["outputSettings"]["directory"], str(published.resolve())
+        )
+        self.assertNotEqual(reset["profilePath"], str(old_profile))
+        self.assertTrue(old_profile.is_file())
+        self.assertTrue((old_profile.parent / "runner.json").is_file())
+        self.assertFalse((Path(reset["profilePath"]).parent / "runner.json").exists())
+        pack = json.loads(
+            (Path(reset["profilePath"]).parent / "checks.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        self.assertEqual(pack["acceptanceId"], "AGENTWORK")
+        self.assertEqual(
+            {item["assertionId"] for item in pack["assertions"]},
+            {"AGENTWORK", "ANALYSISDOC", "ANALYSISDOC-SCOPE",
+             "ANALYSISDOC-CITATIONS", "ANALYSISDOC-SECTIONS"},
+        )
+        self.assertTrue(any(
+            action == "register" and payload.get("requireIdle") is True
+            and payload["profileSummary"]["hasTestRunnerConfig"] is False
+            for _node, action, payload in self.fake.calls
+        ))
+        with self.assertRaises(HostError) as repeated:
+            self.host.reset_project_profile(project_id, {"confirmReset": True})
+        self.assertEqual(repeated.exception.code, "PROFILE_ALREADY_GENERAL")
+
+    def test_refresh_probe_uses_saved_setup_and_keeps_it_after_activation(self):
+        added = self.host.add_project(self.request())["project"]
+        project_id = added["projectId"]
+        self.host.update_project_test_setup(
+            project_id,
+            {
+                "enabled": True,
+                "command": ["python", "-c", "pass"],
+                "timeoutSeconds": 90,
+                "confirmSetup": True,
+            },
+        )
+        configs = []
+        original = TestSuiteRunner.from_config
+
+        def capture(cls, document):
+            configs.append(document)
+            return original(document)
+
+        with patch.object(TestSuiteRunner, "from_config", classmethod(capture)):
+            scan = self.host.refresh_project({"projectId": project_id})
+            plan = next(
+                item for item in scan["codeDrafts"]
+                if item["status"] == "ready"
+                and item["engine"] == scan["activeEngines"][0]
+            )
+            checked = self.host.refresh_project(
+                {
+                    "projectId": project_id,
+                    "validateCodeDraft": plan["revision"],
+                    "confirmTestRun": True,
+                }
+            )
+            self.assertEqual(checked["validation"]["status"], "passed")
+            suite = configs[-1]["suites"][plan["engine"]]
+            self.assertEqual(suite["setupCommand"], ["python", "-c", "pass"])
+            self.assertEqual(suite["setupTimeoutSeconds"], 90)
+            applied = self.host.refresh_project(
+                {
+                    "projectId": project_id,
+                    "codeRevision": plan["revision"],
+                    "confirmCodeDraft": True,
+                    "validationId": checked["validationId"],
+                }
+            )
+            self.assertTrue(applied["applied"])
+        record = self.host.get_project(project_id)["project"]
+        self.assertEqual(record["testSetup"]["command"], ["python", "-c", "pass"])
+        self.assertEqual(record["testSetup"]["timeoutSeconds"], 90)
+        runner = json.loads(
+            (Path(record["profilePath"]).parent / "runner.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        for suite in runner["suites"].values():
+            self.assertEqual(suite["setupCommand"], ["python", "-c", "pass"])
+            self.assertEqual(suite["setupTimeoutSeconds"], 90)
+
 
 @unittest.skipUnless(sys.platform == "darwin", "requires macOS sandbox-exec")
 class ModuleActivationTests(unittest.TestCase):
@@ -330,6 +534,15 @@ class ModuleActivationTests(unittest.TestCase):
         self.assertEqual((suite.cwd, suite.test_paths), ("apps/api", ("apps/api/tests/",)))
         self.assertTrue(suite.pinned_test_source_digest)
         specs = load_assertion_pack(profile.assertion_packs[0])
+        self.assertEqual(
+            {spec.assertion_id.split("-", 1)[0] for spec in specs},
+            {"CODEUNIT", "AGENTWORK", "ANALYSISDOC"},
+        )
+        code_specs = [
+            spec for spec in specs
+            if spec.assertion_id == "CODEUNIT"
+            or spec.assertion_id.startswith("CODEUNIT-")
+        ]
         self.assertEqual(specs[0].expected, ["apps/api/src/"])
         self.assertEqual(specs[1].parameters["scopePaths"], ["apps/api/src/"])
         self.assertEqual(specs[2].expected, ["apps/api/tests/"])
@@ -338,15 +551,15 @@ class ModuleActivationTests(unittest.TestCase):
         verifier = DeterministicVerifier(manager, test_runner=runner)
         work = Path(workspace.working_copy)
         (work / "apps/api/src/fixture.py").write_text("value = 1 + 2")
-        good = verifier.verify(workspace, specs)
+        good = verifier.verify(workspace, code_specs)
         self.assertTrue(good.all_pass, good.to_dict())
         peer = work / "apps/peer/src/fixture.py"
         peer.write_text("value = 4")
-        outside = verifier.verify(workspace, specs)
+        outside = verifier.verify(workspace, code_specs)
         self.assertEqual(outside.failing_assertion_ids, ["CODEUNIT"])
         self.assertFalse(outside.has_unknown)
         peer.write_text("value = 3")
         (work / "apps/api/tests/test_local.py").write_text("raise AssertionError")
-        bad = verifier.verify(workspace, specs)
+        bad = verifier.verify(workspace, code_specs)
         self.assertEqual(set(bad.failing_assertion_ids), {"CODEUNIT", "CODEUNIT-PROTECTED"})
         self.assertFalse(bad.has_unknown)

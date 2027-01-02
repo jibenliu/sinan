@@ -59,7 +59,7 @@ load one versioned local JSON profile with `--project-profile PATH`:
     "worktreeRoot": "../worktrees"
   },
   "outputDir": "../out",
-  "outputPolicy": {"sessionIndex": true},
+  "outputPolicy": {"sessionIndex": true, "applyToSource": false},
   "assertionPacks": ["packs/ac.json"],
   "assertionMapping": "packs/mapping.json",
   "testRunnerConfig": "tests/runners.json",
@@ -72,9 +72,11 @@ load one versioned local JSON profile with `--project-profile PATH`:
 - Precedence is **CLI flag > project profile > built-in default**. The
   profile supplies `source`, `projectId` (default `P9`), `baseRef` (default
   `HEAD`), `workspace.defaultMode` (default `auto`), `workspace.allowedModes`,
-  `workspace.worktreeRoot`, `outputDir` (default `.artifacts/output`),
+  `workspace.worktreeRoot`, `workspace.exclude`, `workspace.symlinkPolicy`,
+  `outputDir` (default `.artifacts/output`),
   `outputPolicy.sessionIndex` (default `true`; set `false` to skip the
-  per-session output index),
+  per-session output index), `outputPolicy.applyToSource` (default `false`;
+  apply accepted isolated-copy changes to the project source),
   `assertionPacks` (at least one pack unless supplied on CLI),
   `assertionMapping` and `testRunnerConfig`.
 - `workspace.allowedModes` is a non-empty subset of
@@ -84,10 +86,51 @@ load one versioned local JSON profile with `--project-profile PATH`:
 - `workspace.defaultMode: isolated_copy` forces the node to copies and makes it
   reject worktree/session requests; `git_worktree` forces worktrees for code
   delivery and requires a Git project root.
+- `workspace.exclude` is an optional list of plain directory/file **names**
+  (no paths, at most 64 names). A name is skipped at any depth, both during
+  copyability preflight and when an isolated copy is prepared; `.git` is
+  always excluded. Source content at those names is not copied, so the agent
+  cannot read it from the isolated copy. The same names are omitted from the
+  workspace manifest and candidate snapshots, so files created later under an
+  excluded name do not change `workspaceRev`, satisfy `AGENTWORK`, enter
+  acceptance diffs, appear in the output mirror or get applied back to the
+  project. Forking a workspace also drops excluded content. Git worktree
+  sessions apply the same names to baseline copies, manifests/snapshots and
+  accepted session commits, so generated dependency/build files created by a
+  task are not committed to the session branch. A takeover bundle records the
+  source workspace's exclude list in its metadata and omits excluded paths from
+  the archive and manifests; the importer validates that list, applies it to
+  the imported workspace, and fails closed if a bundle still contains an
+  excluded path (including older bundles created before the metadata field).
+  Analysis and general-workspace
+  drafts use a default list for common dependency/build/cache directories
+  (`node_modules`, `target`, `dist`, `build`, `cache`, virtual environments,
+  Python caches and similar).
+- `workspace.symlinkPolicy` is `reject` (default) or `skip`. `reject` refuses a
+  source containing any symlink. `skip` omits symlinks instead of following
+  them; generated analysis and general-workspace drafts use `skip` so historical repositories with
+  local links can be onboarded. Skipped links are not copied and are not in the
+  workspace manifest. Code profiles keep the default `reject`.
+- `outputPolicy.applyToSource: true` requires
+  `workspace.allowedModes: ["isolated_copy"]`. After final acceptance the node
+  first writes the normal Host output mirror and then applies accepted added,
+  modified and deleted files to the project directory. A failed apply leaves
+  the mirror in place and is reported separately as `outputApply` with bounded
+  conflict paths; an explicit `RETRY_OUTPUT_APPLY` command can retry it after
+  the local conflict is resolved. The CLI can override the profile with
+  `--apply-to-source` or `--no-apply-to-source`, and the Host project
+  **Output** settings can change both the apply choice and the output
+  directory. A target that changed after
+  the task started, a symlink, an excluded name or a different existing file is
+  not overwritten; the state reports `APPLY_CONFLICT` or `APPLY_FAILED`.
+  The current Host enables this for profiles it generates, including the
+  general AI workspace. It writes project working-tree files only and does not
+  commit, push or merge.
 - Unknown fields, duplicate JSON keys, wrong `schemaVersion` and invalid paths
   are rejected at startup. Paths and profile contents are never sent to the
   coordinator; the node advertises only a bounded, path-free summary
-  (`projectId`, modes, profile ids, boolean `has*` flags, pack count).
+  (`projectId`, modes, profile ids, boolean `has*` flags,
+  `outputSessionIndex`/`applyToSource`, pack count).
 
 ## ExecutionPlan preflight
 
@@ -195,12 +238,14 @@ For each task in the session:
    recorded session head. Otherwise the task cannot start (`session busy` or
    `review worktree has uncommitted changes`).
 2. Create `<workspace-root>/<workspace-id>/work` as a detached Git worktree at
-   the session head. `baseline_source` is a copy of that tree without `.git`;
+   the session head. `baseline_source` is a copy of that tree without `.git` or
+   any `workspace.exclude` names;
    `baseline.json`/`meta.json` follow the normal workspace format.
 3. Run the managed turn, guard, verification, evidence and output mirror
-   exactly as for an isolated copy. `.git` inside the task worktree is excluded
-   from workspace manifests.
-4. On `DONE`, commit non-ignored changes in the task worktree
+   exactly as for an isolated copy. `.git` and `workspace.exclude` names inside
+   the task worktree are excluded from workspace manifests, candidate snapshots
+   and the output mirror.
+4. On `DONE`, commit non-ignored, non-excluded changes in the task worktree
    (`sinan: accept <task-id>`), then `git merge --ff-only` that commit into the
    review worktree. The session head advances; `active_run_id` is cleared.
 5. On `CANCELLED`, mark the task session `ABANDONED`, clear the active lock and

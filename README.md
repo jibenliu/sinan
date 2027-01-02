@@ -6,6 +6,13 @@ and checks, then decide whether to keep the result. Workers support Codex
 and Claude Code, with optional [OpenCode and DeepSeek Harness adapters](docs/adapters.md).
 See [how to verify the exported files](docs/outputs.md).
 
+Any unconfigured directory, including an empty folder or a multi-language
+repository, can start with a language-neutral general AI workspace. Profiles
+created by the Host for that workspace, analysis drafts and code starters apply
+accepted changes to the project directory and keep a copy under the Host output
+directory. A local change made after the task started stops the apply instead
+of overwriting it.
+
 新用户可以先看[个人使用指南](docs/personal-guide.md)。已有 Python 或 JavaScript 项目时，按[接入代码项目](docs/personal-guide.md#接入代码项目)检查目录和测试。其他框架可以注册本机测试工具，见 [Go 和 Ruby 示例](examples/code-adapters/README.md)。也可以用[双语言示例](examples/code-project/README.md)试跑。
 
 多模块仓库可以选一个模块改代码，另选最多三个模块一起测试。测试有更新时，在项目列表点「重查测试」，详见[重查与联合验收](docs/personal-guide.md#重查测试与联合验收)。写明预期行为后，按[需求核对结果](docs/personal-guide.md#按需求核对结果)查看测试线索、未覆盖的场景和示例实测结果。

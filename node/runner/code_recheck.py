@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 
+from node.acceptance_mapping import parent_id
 from node.core.domain.code_starter import code_roots
 from node.runner.acceptance import acceptance_catalog_for_specs, suite_identity
 from node.runner.common import logger
@@ -21,6 +22,13 @@ def _fingerprint(runner, task):
                        for a in task.get("approvals", []))):
         return None
     specs = runner.assertion_specs
+    specs = [
+        spec for spec in specs
+        if (
+            parent_id(spec)
+            or str(getattr(spec, "assertion_id", "") or "").split("-", 1)[0].strip().upper()
+        ) == "CODEUNIT"
+    ]
     if len(specs) != 3 or not code_roots(acceptance_catalog_for_specs(specs)):
         return None
     verifier = runner.runtime.verifier

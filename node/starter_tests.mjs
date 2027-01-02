@@ -8,6 +8,9 @@ if (!Number.isInteger(fd) || fd < 3) throw new Error('missing launcher');
 delete process.env.RESULT_FD;
 const files = JSON.parse(readFileSync(0, 'utf8'));
 const root = process.cwd();
+for (const file of files) {
+  if (!readFileSync(file, 'utf8').trim()) throw new Error('empty test file');
+}
 const pending = new Set(files);
 const rows = [];
 let summary;

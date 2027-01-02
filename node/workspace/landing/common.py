@@ -31,9 +31,8 @@ MAX_TEXT = 300
 MAX_WARNINGS = 20
 MAX_GIT_ERRORS = 10
 GIT_TIMEOUT_SECONDS = 30
-# Current provider namespace first; the legacy prefix is kept for compatibility
-# and for repositories that already contain rescue branches under it.
-RESCUE_BRANCH_PREFIXES = ("sinan-rescue", "sinan")
+# The provider creates rescue branches under its dedicated top-level namespace.
+RESCUE_BRANCH_PREFIXES = ("sinan-rescue",)
 
 _SESSION_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 _REF_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/@-]{0,199}$")

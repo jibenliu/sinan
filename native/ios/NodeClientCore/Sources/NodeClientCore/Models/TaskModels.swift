@@ -371,6 +371,10 @@ public struct TaskDetail: Codable, Equatable, Sendable, Identifiable {
     /// nil on older/peer builds.
     public let currentRunNodeId: String?
     public let outputReceipt: TaskOutputReceipt?
+    /// Raw Q1 project-apply projection; parsed defensively for presentation/retry.
+    public let outputApply: JSONValue?
+    /// Newest RETRY_OUTPUT_APPLY command projection.
+    public let latestOutputApplyRetry: JSONValue?
     /// Optional execution intent recorded at creation (`code` or `analysis`);
     /// absent/null for legacy tasks and older coordinator payloads.
     public let deliveryType: String?
@@ -407,6 +411,8 @@ public struct TaskDetail: Codable, Equatable, Sendable, Identifiable {
         currentRunEpoch: String? = nil,
         currentRunNodeId: String? = nil,
         outputReceipt: TaskOutputReceipt? = nil,
+        outputApply: JSONValue? = nil,
+        latestOutputApplyRetry: JSONValue? = nil,
         deliveryType: String? = nil,
         workspaceMode: String? = nil,
         developmentSession: String? = nil,
@@ -427,6 +433,8 @@ public struct TaskDetail: Codable, Equatable, Sendable, Identifiable {
         self.currentRunEpoch = currentRunEpoch
         self.currentRunNodeId = currentRunNodeId
         self.outputReceipt = outputReceipt
+        self.outputApply = outputApply
+        self.latestOutputApplyRetry = latestOutputApplyRetry
         self.deliveryType = deliveryType
         self.workspaceMode = workspaceMode
         self.developmentSession = developmentSession
@@ -449,6 +457,8 @@ public struct TaskDetail: Codable, Equatable, Sendable, Identifiable {
         case currentRunEpoch
         case currentRunNodeId
         case outputReceipt
+        case outputApply
+        case latestOutputApplyRetry
         case deliveryType
         case workspaceMode
         case developmentSession
@@ -472,6 +482,8 @@ public struct TaskDetail: Codable, Equatable, Sendable, Identifiable {
         self.currentRunEpoch = FlexibleDecoding.string(from: container, forKey: .currentRunEpoch)
         self.currentRunNodeId = FlexibleDecoding.string(from: container, forKey: .currentRunNodeId)
         self.outputReceipt = try? container.decodeIfPresent(TaskOutputReceipt.self, forKey: .outputReceipt)
+        self.outputApply = (try? container.decodeIfPresent(JSONValue.self, forKey: .outputApply)) ?? nil
+        self.latestOutputApplyRetry = (try? container.decodeIfPresent(JSONValue.self, forKey: .latestOutputApplyRetry)) ?? nil
         self.deliveryType = FlexibleDecoding.string(from: container, forKey: .deliveryType)
         self.workspaceMode = FlexibleDecoding.string(from: container, forKey: .workspaceMode)
         self.developmentSession = FlexibleDecoding.string(from: container, forKey: .developmentSession)

@@ -101,6 +101,7 @@ async function run() {
       return;
     }
   } else {
+    await page.locator("#projectDraftChoice-document").check();
     await page.locator("#projectValidateDraft").click();
     await page.locator("#projectDraftValidated").waitFor();
   }
@@ -134,8 +135,9 @@ async function run() {
   }
   await page.goto(url({ view: "create", project }));
   await page.locator("#wizardTool-opencode").waitFor();
-  if (code) assert.equal(await page.locator("#wizardSimpleDelivery").count(), 0);
-  else assert.equal(await page.locator("#wizardSimpleDelivery").inputValue(), "analysis");
+  assert.equal(await page.locator("#wizardSimpleDelivery").inputValue(), code ? "code" : "analysis");
+  if (code) assert.equal(await page.locator("#wizardSimpleCodeMode").inputValue(), "tests");
+  else assert.equal(await page.locator("#wizardSimpleCodeMode").count(), 0);
   const request = page.locator("#wizardRequirement");
   if (code) {
     const input = page.locator("#wizardSimpleCodePath");

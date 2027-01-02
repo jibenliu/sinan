@@ -491,6 +491,8 @@ class NodeClientApi(
 
         /** P4 command kinds accepted by the coordinator (incl. soft STEER_RUN). */
         val CONTROL_KINDS: Set<String> = setOf("REQUEST_STOP", "CANCEL_RUN", "REQUEST_REPLAN", "STEER_RUN")
+        /** P4 also accepts the DONE-only, lease-less RETRY_OUTPUT_APPLY command. */
+        val COMMAND_KINDS: Set<String> = CONTROL_KINDS + "RETRY_OUTPUT_APPLY"
 
         fun validateCreateRequest(
             request: TaskCreateRequest, tools: ProjectTaskTools = ProjectTaskTools(),
@@ -605,8 +607,8 @@ class NodeClientApi(
             check(request.epoch, "epoch")
             check(request.kind, "kind")
             check(request.reason, "reason")
-            if (request.kind.isNotBlank() && request.kind !in CONTROL_KINDS) {
-                issues += "kind must be one of ${CONTROL_KINDS.sorted().joinToString(", ")}."
+            if (request.kind.isNotBlank() && request.kind !in COMMAND_KINDS) {
+                issues += "kind must be one of ${COMMAND_KINDS.sorted().joinToString(", ")}."
             }
             if (request.expectedTaskRev.isNotBlank()) {
                 val rev = request.expectedTaskRev.trim().toIntOrNull()

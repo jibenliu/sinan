@@ -151,6 +151,18 @@ public struct TaskQueryService: Sendable {
         )
     }
 
+    /// Queue one explicit retry of the project apply for an accepted DONE run.
+    /// The command is lease-less and record-only; HTTP 202 only queues it.
+    /// Reload task detail and read the separate outputApply projection.
+    public func retryOutputApply(task: TaskDetail) async throws -> TaskCommandAccepted {
+        let plan = try OutputApplyRetryPlanner.prepare(task: task)
+        return try await api.requestCommand(
+            taskID: task.taskId,
+            request: plan.request,
+            idempotencyKey: plan.idempotencyKey
+        )
+    }
+
     /// Submit a soft active-turn `STEER_RUN` for the loaded task snapshot.
     /// Server-confirmed 202 only (queued, not delivered); the caller must
     /// reload task detail/list before showing the node receipt or steering

@@ -93,6 +93,21 @@ struct TaskDetailView: View {
                 .buttonStyle(.bordered)
             }
         }
+        if let apply = OutputApplyPresentation.guidance(for: detail) {
+            Card {
+                SectionTitle(title: apply.title, systemImage: apply.tone.systemImage)
+                Text(apply.message)
+                    .font(.callout)
+                    .fixedSize(horizontal: false, vertical: true)
+                if apply.retryAvailable {
+                    Button("Retry apply") {
+                        Task { await model.retryOutputApply(taskID: taskID) }
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(model.outputApplyRetryInFlight)
+                }
+            }
+        }
 
         if let outcome = model.decisionBanner {
             decisionBanner(outcome)
@@ -416,7 +431,7 @@ struct TaskDetailView: View {
         Card {
             VStack(alignment: .leading, spacing: 8) {
                 SectionTitle(title: "Still web-only", systemImage: "safari")
-                Text("Full Q9/Q10/Q13 evidence views (Evidence & SOP), outputs/landing, the scenario-pack wizard, Hold (P5), pairing/device management, task/run event timelines, raw evidence inspection and raw context-manifest contents remain in the web client. The button below opens this task directly on the Evidence & SOP tab (?project=…&task=…&tab=evidence) at \(model.baseURLString); Open Web Client opens the web client root. Approval workspace previews, run handoff summaries (Q1 latestHandoff), same-node AND cross-node takeover (P6: online target-node picker, workspace bundle relay progress via Q1 latestTakeover), P3 goal revision, P4 stop/cancel/replan (including STOPPING retry), active-turn steer (STEER_RUN), Q6 context audit summaries and delivery/workspace/session metadata are available here. Cross-node takeover never displays bundle/archive bytes or workspace contents; handoff context appears after the target node claims the new run.")
+                Text("Full Q9/Q10/Q13 evidence views (Evidence & SOP), outputs/landing, the scenario-pack wizard, Hold (P5), pairing/device management, task/run event timelines, raw evidence inspection and raw context-manifest contents remain in the web client. Project write-back status, bounded conflict paths and explicit Retry apply are shown above. The button below opens this task directly on the Evidence & SOP tab (?project=…&task=…&tab=evidence) at \(model.baseURLString); Open Web Client opens the web client root. Approval workspace previews, run handoff summaries (Q1 latestHandoff), same-node AND cross-node takeover (P6: online target-node picker, workspace bundle relay progress via Q1 latestTakeover), P3 goal revision, P4 stop/cancel/replan (including STOPPING retry), active-turn steer (STEER_RUN), Q6 context audit summaries and delivery/workspace/session metadata are available here. Cross-node takeover never displays bundle/archive bytes or workspace contents; handoff context appears after the target node claims the new run.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

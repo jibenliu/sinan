@@ -93,6 +93,43 @@ class ProjectProfileTests(unittest.TestCase):
         self.assertNotIn(str(self.root), serialized)
         self.assertNotIn("packs/ac.json", serialized)
 
+    def test_workspace_exclusion_policy_is_loaded(self):
+        profile = load_project_profile(
+            _write_profile(
+                self.root,
+                workspace={
+                    "defaultMode": "isolated_copy",
+                    "allowedModes": ["isolated_copy"],
+                    "exclude": ["node_modules", "target"],
+                    "symlinkPolicy": "skip",
+                },
+            )
+        )
+        self.assertEqual(profile.default_workspace_mode, "isolated_copy")
+        self.assertEqual(profile.workspace_exclude, ("node_modules", "target"))
+        self.assertEqual(profile.workspace_symlink_policy, "skip")
+
+    def test_apply_to_source_is_explicit_and_isolated_only(self):
+        profile = load_project_profile(
+            _write_profile(
+                self.root,
+                workspace={
+                    "defaultMode": "isolated_copy",
+                    "allowedModes": ["isolated_copy"],
+                },
+                outputPolicy={"sessionIndex": True, "applyToSource": True},
+            )
+        )
+        self.assertTrue(profile.output_session_index)
+        self.assertTrue(profile.apply_to_source)
+        with self.assertRaises(ProjectProfileError):
+            load_project_profile(
+                _write_profile(
+                    self.root,
+                    outputPolicy={"applyToSource": True},
+                )
+            )
+
     def test_invalid_profiles_are_rejected(self):
         bad_profiles = {
             "wrong schema": {"schemaVersion": "2"},
@@ -109,10 +146,15 @@ class ProjectProfileTests(unittest.TestCase):
             "duplicate allowed modes": {
                 "workspace": {"allowedModes": ["isolated_copy", "isolated_copy"]}
             },
+            "exclude not list": {"workspace": {"exclude": "node_modules"}},
+            "exclude path": {"workspace": {"exclude": ["../node_modules"]}},
+            "duplicate exclude": {"workspace": {"exclude": ["cache", "cache"]}},
+            "bad symlink policy": {"workspace": {"symlinkPolicy": "follow"}},
             "empty assertion packs": {"assertionPacks": []},
             "output policy not object": {"outputPolicy": []},
             "unknown output policy field": {"outputPolicy": {"layout": "x"}},
             "non-bool session index": {"outputPolicy": {"sessionIndex": "yes"}},
+            "non-bool apply to source": {"outputPolicy": {"applyToSource": "yes"}},
             "bad projectId": {"projectId": "../escape"},
             "bad delivery profile id": {"deliveryProfiles": {"bad id": {}}},
             "non-object delivery profile": {"deliveryProfiles": {"x": "y"}},
@@ -177,6 +219,67 @@ class ProjectProfileCliTests(unittest.TestCase):
         self.assertEqual(
             options["project_profile"]["projectId"], "P7"
         )
+        self.assertEqual(options["workspace_exclude"], ())
+        self.assertEqual(options["workspace_symlink_policy"], "reject")
+
+    def test_workspace_exclusion_policy_reaches_runner_options(self):
+        profile = load_project_profile(
+            _write_profile(
+                self.root,
+                workspace={
+                    "defaultMode": "isolated_copy",
+                    "allowedModes": ["isolated_copy"],
+                    "exclude": ["node_modules", "target"],
+                    "symlinkPolicy": "skip",
+                },
+            )
+        )
+        options = _resolve_runner_options(self._parse(), profile)
+        self.assertEqual(options["workspace_exclude"], ("node_modules", "target"))
+        self.assertEqual(options["workspace_symlink_policy"], "skip")
+
+    def test_apply_policy_reaches_runner_options(self):
+        profile = load_project_profile(
+            _write_profile(
+                self.root,
+                workspace={
+                    "defaultMode": "isolated_copy",
+                    "allowedModes": ["isolated_copy"],
+                },
+                outputPolicy={"applyToSource": True},
+            )
+        )
+        options = _resolve_runner_options(self._parse(), profile)
+        self.assertIs(options["apply_to_source"], True)
+
+    def test_cli_apply_override_wins_over_profile(self):
+        profile = load_project_profile(
+            _write_profile(
+                self.root,
+                workspace={
+                    "defaultMode": "isolated_copy",
+                    "allowedModes": ["isolated_copy"],
+                },
+                outputPolicy={"applyToSource": True},
+            )
+        )
+        disabled = _resolve_runner_options(
+            self._parse("--no-apply-to-source"), profile
+        )
+        self.assertIs(disabled["apply_to_source"], False)
+        enabled = _resolve_runner_options(
+            self._parse("--apply-to-source"),
+            load_project_profile(
+                _write_profile(
+                    self.root,
+                    workspace={
+                        "defaultMode": "isolated_copy",
+                        "allowedModes": ["isolated_copy"],
+                    },
+                )
+            ),
+        )
+        self.assertIs(enabled["apply_to_source"], True)
 
     def test_cli_flags_override_profile(self):
         args = self._parse(

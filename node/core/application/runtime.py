@@ -37,6 +37,7 @@ from .command_policy import (
     NATIVE_CANCEL_UNSUPPORTED_REASON,
     NATIVE_STEER_UNSUPPORTED_REASON,
     REPLAN_APPLIED_REASON,
+    RETRY_OUTPUT_APPLY_KIND,
     STEER_CLOCK_TOLERANCE_SECONDS,
     STEER_INVALID_INSTRUCTION_REASON,
     STEER_NOT_DELIVERED_REASON,
@@ -491,6 +492,11 @@ class NodeRuntime:
             return handle_reverification(self, command, now_text)
         if kind == EXPORT_WORKSPACE_KIND:
             return handle_export_workspace(self, command, now_text)
+        if kind == RETRY_OUTPUT_APPLY_KIND:
+            handler = getattr(self, "output_retry_handler", None)
+            if callable(handler):
+                return handler(command, now_text)
+            return None
         if kind == STEER_RUN_KIND:
             return handle_steer_run(self, command, now_text)
         if kind in CONTROL_COMMAND_KINDS:

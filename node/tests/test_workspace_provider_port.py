@@ -238,6 +238,78 @@ class GitProviderPortTests(unittest.TestCase):
         self.assertEqual(snapshot["manifestDigest"], handle.baseline_digest)
         self.assertEqual(snapshot["workspaceRev"], "W0")
 
+    def test_git_worktree_manifest_uses_configured_exclusions(self):
+        repo = make_git_repo(self.root / "excluded-repo")
+        (repo / "src").mkdir()
+        (repo / "src" / "keep.txt").write_text("keep\n", encoding="utf-8")
+        _git(repo, "add", "-A")
+        _git(repo, "commit", "-q", "-m", "source")
+        manager = LocalWorkspaceManager(
+            self.root / "excluded-workspaces",
+            default_exclude=(".git", "node_modules", "target"),
+        )
+        store = LocalNodeStore(":memory:")
+        self.addCleanup(store.close)
+        provider = GitWorktreeProvider(
+            store=store,
+            workspace_manager=manager,
+            project_id="P9",
+            repo_root=repo,
+            workspace_root=manager.root,
+            worktree_root=self.root / "excluded-worktrees",
+            base_ref="HEAD",
+        )
+        handle = provider.prepare_task(
+            task={
+                "taskId": "task-excluded-worktree",
+                "projectId": "P9",
+                "deliveryType": "code",
+                "developmentSession": "iter-excl",
+            },
+            task_id="task-excluded-worktree",
+            run_id="run-excluded-worktree",
+            session_id="iter-excl",
+            branch="sinan/iter-excl",
+            base_ref="HEAD",
+            now_text="2026-12-22T09:00:00Z",
+        )
+        meta = json.loads(
+            (Path(handle.working_copy).parent / "meta.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(meta["exclude"], [".git", "node_modules", "target"])
+        work = Path(handle.working_copy)
+        (work / "node_modules" / "dep").mkdir(parents=True)
+        (work / "node_modules" / "dep" / "index.js").write_text("generated", encoding="utf-8")
+        (work / "target").mkdir()
+        (work / "target" / "compiled.bin").write_bytes(b"binary")
+        snapshot = manager.snapshot(handle)
+        self.assertEqual(snapshot["workspaceRev"], "W0")
+        self.assertEqual(
+            [entry["path"] for entry in snapshot["files"]],
+            ["README.md", "protected.txt", "src/keep.txt"],
+        )
+        (work / "README.md").write_text("changed\n", encoding="utf-8")
+        snapshot = manager.snapshot(handle)
+        self.assertEqual(snapshot["workspaceRev"], "W1")
+        self.assertEqual(
+            [entry["path"] for entry in snapshot["files"]],
+            ["README.md", "protected.txt", "src/keep.txt"],
+        )
+        final = provider.finalize_task(
+            task={"taskId": "task-excluded-worktree"},
+            run_id="run-excluded-worktree",
+            phase="DONE",
+            now_text="2026-12-22T09:10:00Z",
+        )
+        self.assertEqual(final["state"], "ACCEPTED")
+        self.assertTrue(final["commit"])
+        committed = _git(
+            repo, "ls-tree", "-r", "--name-only", final["commit"]
+        ).splitlines()
+        self.assertIn("README.md", committed)
+        self.assertNotIn("node_modules/dep/index.js", committed)
+        self.assertNotIn("target/compiled.bin", committed)
+
     def test_source_no_longer_calls_local_manager_private_helpers(self):
         import node.workspace.git_worktree as git_module
 

@@ -21,7 +21,7 @@ from node.workspace import LocalWorkspaceManager, WorkspaceError
 
 from .code_adapters import CodeAdapter
 from .discovery import validate_profile_for_source
-from .profile_draft import ProfileDraft, stale_draft
+from .profile_draft import ProfileDraft, stale_draft, workspace_extra_assertions
 
 # Labels describe built-in discovery. Registered adapters supply one fixed
 # path. Nothing from a repository is interpolated into launcher argv.
@@ -309,11 +309,14 @@ def select_draft(drafts: list[CodeDraft], revision: Any, related: Any = None) ->
 
 
 def _profile(draft: CodeDraft, source: dict[str, Any], results: list[dict],
-             dependencies: list[list[int]]) -> ProfileDraft:
+             dependencies: list[list[int]],
+             setup_command: tuple[str, ...] | None = None,
+             setup_timeout_seconds: int | None = None) -> ProfileDraft:
     result, *peer_results = results
     profile = {
         "schemaVersion": "1", "source": str(source["path"]),
         "workspace": {"defaultMode": "isolated_copy", "allowedModes": ["isolated_copy"]},
+        "outputPolicy": {"applyToSource": True},
         "assertionPacks": ["checks.json"], "testRunnerConfig": "runner.json",
     }
     pack = {
@@ -325,6 +328,7 @@ def _profile(draft: CodeDraft, source: dict[str, Any], results: list[dict],
              "expected": sorted(result["cases"]),
              "parameters": {"suite": draft.engine, "scopePaths": [draft.write]}},
             {"assertionId": "CODEUNIT-PROTECTED", "kind": "no_path_changes", "expected": [draft.tests]},
+            *workspace_extra_assertions(),
         ],
     }
     sources = [module.write for module in draft.modules]
@@ -339,6 +343,11 @@ def _profile(draft: CodeDraft, source: dict[str, Any], results: list[dict],
             name = f"peer-{index}"
             primary["jointSuites"].append({"suite": name, "source": peer.write, "cases": sorted(probe["cases"])})
             config["suites"][name] = peer.config(probe["testSourceDigest"], sources=sources)["suites"][peer.engine]
+    if setup_command is not None:
+        for suite in config["suites"].values():
+            suite["setupCommand"] = list(setup_command)
+            if setup_timeout_seconds is not None:
+                suite["setupTimeoutSeconds"] = setup_timeout_seconds
     return ProfileDraft(draft.validation_revision, profile, pack, config)
 
 
@@ -371,7 +380,14 @@ def _summary(sources: list[str], results: list[dict]) -> dict[str, Any]:
     return {**totals, "status": worst["status"], "reasonCode": worst["reasonCode"], "modules": modules}
 
 
-def probe_code(draft: CodeDraft, source: dict[str, Any], data_dir: Path) -> tuple[dict, ProfileDraft | None]:
+def probe_code(
+    draft: CodeDraft,
+    source: dict[str, Any],
+    data_dir: Path,
+    *,
+    setup_command: tuple[str, ...] | None = None,
+    setup_timeout_seconds: int | None = None,
+) -> tuple[dict, ProfileDraft | None]:
     """Probe one sealed input. Only return counts and bounded reasons to the caller."""
     if not draft.revision or not draft.command:
         raise stale_draft()
@@ -390,12 +406,21 @@ def probe_code(draft: CodeDraft, source: dict[str, Any], data_dir: Path) -> tupl
             dependencies = scan_dependencies(working, sources) if draft.related else []
             results = []
             for module in draft.modules:
-                runner = TestSuiteRunner.from_config(module.config(sources=sources))
+                module_config = module.config(sources=sources)
+                if setup_command is not None:
+                    suite = module_config["suites"][module.engine]
+                    suite["setupCommand"] = list(setup_command)
+                    if setup_timeout_seconds is not None:
+                        suite["setupTimeoutSeconds"] = setup_timeout_seconds
+                runner = TestSuiteRunner.from_config(module_config)
                 results.append(runner.probe(module.engine, working))
             summary = _summary(sources, results)
             if summary["status"] != "passed":
                 return summary, None
-            profile = _profile(draft, source, results, dependencies)
+            profile = _profile(
+                draft, source, results, dependencies,
+                setup_command, setup_timeout_seconds,
+            )
             path = profile.write(directory)
             if not validate_pack(directory / "checks.json").ok:
                 raise ValueError("invalid checks")

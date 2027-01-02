@@ -185,6 +185,27 @@ class TestRunnerConfigTests(unittest.TestCase):
         )
         self.assertEqual(args.test_runners, "runners.json")
 
+    def test_setup_command_and_timeout_are_explicit_optional_fields(self):
+        config = _suite()
+        config["suites"]["unit"]["setupCommand"] = [sys.executable, "-c", "pass"]
+        config["suites"]["unit"]["setupTimeoutSeconds"] = 5
+        parsed = parse_test_runner_config(config)["unit"]
+        self.assertEqual(parsed.setup_command, tuple(config["suites"]["unit"]["setupCommand"]))
+        self.assertEqual(parsed.setup_timeout_seconds, 5)
+        for setup, timeout in (
+            ([], 5),
+            ([""], 5),
+            ([sys.executable], 0),
+            (None, 5),
+        ):
+            bad = _suite()
+            if setup is not None:
+                bad["suites"]["unit"]["setupCommand"] = setup
+            bad["suites"]["unit"]["setupTimeoutSeconds"] = timeout
+            with self.subTest(setup=setup, timeout=timeout):
+                with self.assertRaises(TestConfigError):
+                    parse_test_runner_config(bad)
+
 
 class TestSuiteRunnerTests(unittest.TestCase):
     def setUp(self):
@@ -228,6 +249,44 @@ sys.exit(int(len(cases) > 1))
         self.assertEqual(result["cases"], {"first": "PASS"})
         config["suites"]["unit"]["pinnedTestSourceDigest"] = result["testSourceDigest"]
         return config
+
+    def test_setup_command_runs_before_tests_in_the_disposable_snapshot(self):
+        setup = [
+            sys.executable, "-c",
+            "from pathlib import Path; Path('dependency.txt').write_text('built'); "
+            "Path('tests/cases.py').write_text('raise RuntimeError(\"changed by setup\")')",
+        ]
+        test = [
+            sys.executable, "-c",
+            "import json,sys; from pathlib import Path; "
+            "ok=Path('dependency.txt').read_text()=='built' and "
+            "'CASES =' in Path('tests/cases.py').read_text(); "
+            "print(json.dumps({'cases':[{'id':'setup','status':'PASS' if ok else 'FAIL'}]})); "
+            "sys.exit(0 if ok else 1)",
+        ]
+        config = _suite(command=test)
+        config["suites"]["unit"]["setupCommand"] = setup
+        result = TestSuiteRunner.from_config(config).probe("unit", self.repo)
+        self.assertEqual(result["state"], "OK")
+        self.assertEqual(result["cases"], {"setup": "PASS"})
+        self.assertEqual(result["counts"]["pass"], 1)
+        self.assertFalse((self.repo / "dependency.txt").exists())
+
+    def test_failed_setup_never_starts_the_test_command(self):
+        test = [
+            sys.executable, "-c",
+            "import json; print(json.dumps({'cases':[{'id':'should-not-run',"
+            "'status':'PASS'}]}))",
+        ]
+        config = _suite(command=test)
+        config["suites"]["unit"]["setupCommand"] = [
+            sys.executable, "-c", "raise SystemExit(3)",
+        ]
+        result = TestSuiteRunner.from_config(config).probe("unit", self.repo)
+        self.assertEqual(result["state"], "UNKNOWN")
+        self.assertEqual(result["reasonCode"], "TEST_SETUP_FAILED")
+        self.assertEqual(result["cases"], {})
+        self.assertEqual(result["exitCode"], 3)
 
     def test_pinned_runner_uses_the_same_cases_and_keeps_host_paths_local(self):
         config = self._pinned_config()

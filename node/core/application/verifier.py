@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import shutil
 import tempfile
 from dataclasses import dataclass, field
@@ -103,20 +104,40 @@ def _sha256_file(path: Path) -> str:
     return "sha256:" + digest.hexdigest()
 
 
-def _manifest(root: Path) -> list[dict[str, Any]]:
+def _manifest(
+    root: Path,
+    exclude_names: Sequence[str] = (),
+) -> list[dict[str, Any]]:
+    excluded = set(exclude_names) | {".git"}
     entries = []
-    for path in sorted(root.rglob("*")):
-        if path.is_symlink():
-            raise ValueError(f"verifier input contains a symlink: {path}")
-        if not path.is_file():
-            continue
-        entries.append(
-            {
-                "path": path.relative_to(root).as_posix(),
-                "size": path.stat().st_size,
-                "sha256": _sha256_file(path),
-            }
-        )
+    for directory, dirnames, filenames in os.walk(root, followlinks=False):
+        dirnames.sort()
+        filenames.sort()
+        kept_dirs = []
+        for name in dirnames:
+            candidate = Path(directory) / name
+            if name in excluded:
+                continue
+            if candidate.is_symlink():
+                raise ValueError(f"verifier input contains a symlink: {candidate}")
+            kept_dirs.append(name)
+        dirnames[:] = kept_dirs
+        for name in filenames:
+            if name in excluded:
+                continue
+            path = Path(directory) / name
+            if path.is_symlink():
+                raise ValueError(f"verifier input contains a symlink: {path}")
+            if not path.is_file():
+                continue
+            entries.append(
+                {
+                    "path": path.relative_to(root).as_posix(),
+                    "size": path.stat().st_size,
+                    "sha256": _sha256_file(path),
+                }
+            )
+    entries.sort(key=lambda entry: entry["path"])
     return entries
 
 
@@ -174,12 +195,21 @@ class DeterministicVerifier:
         specs = self._normalize(assertions)
         baseline = self.workspace_manager.baseline_snapshot(workspace)
         baseline_map = {entry["path"]: entry for entry in baseline}
+        get_excludes = getattr(self.workspace_manager, "manifest_excludes", None)
+        excludes = tuple(get_excludes(workspace)) if callable(get_excludes) else ()
         with tempfile.TemporaryDirectory() as temporary:
             copy = Path(temporary) / "work"
-            shutil.copytree(workspace.working_copy, copy)
+            excluded = set(excludes) | {".git"}
+            shutil.copytree(
+                workspace.working_copy,
+                copy,
+                ignore=lambda _directory, names: {
+                    name for name in names if name in excluded
+                },
+            )
             self._make_writable(copy)
             mutate(copy)
-            current = _manifest(copy)
+            current = _manifest(copy, excludes)
             current_map = {entry["path"]: entry for entry in current}
             manifest_digest = _digest(current)
             workspace_rev = (
@@ -300,6 +330,14 @@ class DeterministicVerifier:
         registering an evaluator (see ``node.core.application.check_registry``).
         """
 
+        exclude_names: set[str] = set()
+        getter = getattr(self.workspace_manager, "manifest_excludes", None)
+        if workspace is not None and callable(getter):
+            exclude_names = set(getter(workspace))
+        excluded_path = bool(
+            isinstance(spec.path, str)
+            and any(part in exclude_names for part in spec.path.split("/"))
+        )
         context = CheckContext(
             kind=spec.kind,
             working_copy=working_copy,
@@ -316,6 +354,7 @@ class DeterministicVerifier:
             workspace=workspace,
             goal_materials=tuple(goal_materials),
             test_runner=self.test_runner,
+            excluded_path=excluded_path,
         )
         return self.check_registry.evaluate(context)
 

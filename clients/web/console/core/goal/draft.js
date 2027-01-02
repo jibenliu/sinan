@@ -267,6 +267,8 @@ function deliveryPreferences(value) {
   if (!isPlainObject(value)) return null;
   return {
     type: value.type === "analysis" ? "analysis" : "code",
+    codeMode: value.codeMode === "agent" ? "agent" : value.codeMode === "tests" ? "tests" : "",
+    codeScope: typeof value.codeScope === "string" ? value.codeScope.slice(0, 512) : "",
     path: typeof value.path === "string" ? value.path.slice(0, 512) : "",
     session: typeof value.session === "string" ? value.session.slice(0, 64) : "",
     needsMaterials: value.needsMaterials === true,

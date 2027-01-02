@@ -37,6 +37,18 @@ CREATE TABLE IF NOT EXISTS node_output_receipts (
 );
 CREATE INDEX IF NOT EXISTS idx_output_due ON node_output_receipts(node_id, next_attempt);
 
+CREATE TABLE IF NOT EXISTS node_source_apply_reports (
+    run_id TEXT NOT NULL,
+    attempt INTEGER NOT NULL,
+    node_id TEXT NOT NULL,
+    payload_json TEXT NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    next_attempt REAL DEFAULT 0,
+    PRIMARY KEY (run_id, attempt)
+);
+CREATE INDEX IF NOT EXISTS idx_source_apply_due
+    ON node_source_apply_reports(node_id, next_attempt);
+
 CREATE TABLE IF NOT EXISTS node_inbox (
     command_id TEXT PRIMARY KEY,
     payload_json TEXT NOT NULL,
@@ -266,6 +278,7 @@ class LocalNodeStore:
     def set_current_lease_if_matches(
         self, expected: dict[str, Any], lease: dict[str, Any],
         *, output_receipt: tuple[str, dict[str, Any]] | None = None,
+        source_apply_report: tuple[str, str, int, dict[str, Any]] | None = None,
     ) -> bool:
         """A delayed heartbeat must not revive or replace a new activation."""
         with self.transaction() as conn:
@@ -285,6 +298,21 @@ class LocalNodeStore:
                     """INSERT INTO node_output_receipts(run_id, node_id, payload_json)
                        VALUES (?, ?, ?)""",
                     (current["runId"], node_id, json.dumps(payload, sort_keys=True)),
+                )
+            if source_apply_report is not None:
+                node_id, run_id, attempt, payload = source_apply_report
+                if lease or payload["taskId"] != current["taskId"]:
+                    raise ValueError("source apply report requires the completed lease")
+                conn.execute(
+                    """INSERT INTO node_source_apply_reports(
+                           run_id, attempt, node_id, payload_json
+                       ) VALUES (?, ?, ?, ?)""",
+                    (
+                        run_id,
+                        attempt,
+                        node_id,
+                        json.dumps(payload, sort_keys=True),
+                    ),
                 )
             self._set_meta(conn, "current_lease", json.dumps(lease, sort_keys=True))
             return True
@@ -314,6 +342,66 @@ class LocalNodeStore:
             conn.execute(
                 change + " WHERE run_id = ? AND node_id = ? AND attempts = ?",
                 (row["run_id"], row["node_id"], row["attempts"] + 1),
+            )
+
+    def queue_source_apply_report(
+        self,
+        node_id: str,
+        run_id: str,
+        attempt: int,
+        payload: dict[str, Any],
+    ) -> None:
+        with self.transaction() as conn:
+            conn.execute(
+                """INSERT OR IGNORE INTO node_source_apply_reports(
+                       run_id, attempt, node_id, payload_json
+                   ) VALUES (?, ?, ?, ?)""",
+                (
+                    run_id,
+                    attempt,
+                    node_id,
+                    json.dumps(payload, sort_keys=True),
+                ),
+            )
+
+    def claim_source_apply_report(
+        self, node_id: str, now: float,
+    ) -> dict[str, Any] | None:
+        with self.transaction() as conn:
+            row = conn.execute(
+                """SELECT * FROM node_source_apply_reports
+                   WHERE node_id = ? AND next_attempt <= ?
+                   ORDER BY next_attempt, rowid LIMIT 1""",
+                (node_id, now),
+            ).fetchone()
+            if row is None:
+                return None
+            delay = min(300, 10 * 2 ** min(5, row["attempts"]))
+            conn.execute(
+                """UPDATE node_source_apply_reports
+                   SET attempts = attempts + 1, next_attempt = ?
+                   WHERE run_id = ? AND attempt = ?""",
+                (now + delay, row["run_id"], row["attempt"]),
+            )
+            return dict(row)
+
+    def finish_source_apply_report(
+        self, row: dict[str, Any], *, acknowledged: bool,
+    ) -> None:
+        with self.transaction() as conn:
+            change = (
+                "DELETE FROM node_source_apply_reports"
+                if acknowledged
+                else "UPDATE node_source_apply_reports SET next_attempt = NULL"
+            )
+            conn.execute(
+                change + " WHERE run_id = ? AND attempt = ? AND node_id = ? AND attempts = ?",
+                (
+                    row["run_id"],
+                    row["attempt"],
+                    row["node_id"],
+                    row["attempts"] + 1,
+                ),
             )
 
     def persist_command_page(

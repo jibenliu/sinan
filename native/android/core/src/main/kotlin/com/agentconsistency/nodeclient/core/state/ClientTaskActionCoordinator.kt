@@ -206,6 +206,63 @@ internal class ClientTaskActionCoordinator(
         }
     }
 
+    /** Implementation of [ClientController.retryOutputApply]. */
+    suspend fun retryOutputApply(task: TaskDetail) {
+        val service = context.makeService()
+        if (service == null) {
+            _state.update {
+                it.copy(
+                    actionError = ActionError(
+                        title = "Sign in required",
+                        message = "No active session is available.",
+                        hint = "Sign in and refresh the task.",
+                    ),
+                )
+            }
+            return
+        }
+        if (_state.value.isWriteInFlight) return
+        _state.update {
+            it.copy(
+                outputApplyRetryInFlight = true,
+                actionError = null,
+            )
+        }
+        try {
+            service.retryOutputApply(task)
+            refresh.refreshTaskAndList(service, task.taskId)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: ClientError) {
+            if (context.handleUnauthenticatedIfNeeded(error)) return
+            _state.update {
+                it.copy(
+                    actionError = ActionError(
+                        title = "Apply retry not queued",
+                        message = error.userFacingMessage,
+                        hint = error.recoverySuggestion,
+                    ),
+                )
+            }
+            val refreshCodes = setOf("OUTPUT_APPLY_NOT_RETRYABLE", "OUTPUT_APPLY_IN_PROGRESS")
+            if (error.isStaleConflict || error.code in refreshCodes) {
+                refresh.refreshTaskAndList(service, task.taskId)
+            }
+        } catch (error: Exception) {
+            _state.update {
+                it.copy(
+                    actionError = ActionError(
+                        title = "Apply retry not queued",
+                        message = error.message ?: "Unexpected error while requesting the apply retry.",
+                        hint = null,
+                    ),
+                )
+            }
+        } finally {
+            _state.update { it.copy(outputApplyRetryInFlight = false) }
+        }
+    }
+
     /** Implementation of [ClientController.reviseGoal]. */
     suspend fun reviseGoal(draft: GoalRevisionDraft): GoalRevisionResult {
         val service = context.makeService()

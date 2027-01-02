@@ -332,6 +332,11 @@ class DispatchMixin:
             ):
                 return self._record_output_receipt(parts[1], parts[3], normalized_headers, body)
             if (
+                method == "PUT" and len(parts) == 4
+                and parts[0] == "nodes" and parts[2] == "output-apply"
+            ):
+                return self._record_output_apply(parts[1], parts[3], normalized_headers, body)
+            if (
                 method == "PUT"
                 and len(parts) == 3
                 and parts[0] == "nodes"

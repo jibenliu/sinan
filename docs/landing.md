@@ -241,7 +241,6 @@ recognizes:
 
 - branches under `refs/heads/sinan-rescue/<session_id>/` (current provider
   naming);
-- the legacy `refs/heads/sinan/<session_id>/` prefix for compatibility;
 - any local branch pointing exactly at a recorded task commit that is not the
   session head and whose name is tied to the session or task (detected with
   read-only `for-each-ref --points-at <commit>`).

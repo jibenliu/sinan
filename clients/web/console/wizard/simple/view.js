@@ -43,35 +43,81 @@ export function createSimpleView({
 
   function simpleDeliveryFields() {
     const {
-      simpleDelivery, codeStarter, codeScope,
+      simpleDelivery, codeMode, codeScope, codeStarterOnly, codeTestsAvailable,
+      generalCodeAvailable, codeScopeText,
       simpleAnalysisPath, simpleMaterialText, simpleMaterialErrors, simpleMaterialStatus,
     } = state;
     const fields = [];
-    if (codeStarter && simpleDelivery === "code") {
+    if (codeStarterOnly && simpleDelivery === "code") {
       fields.push(el("p", { className: "ac-hint", text: T("wizardCodeStarter", codeScope) }));
     } else {
       const select = el("select", {
         className: "ac-wizard-select", id: "wizardSimpleDelivery",
         attrs: { "data-wizard-field": "delivery" },
       }, [
-        el("option", { text: T("wizardSimpleDeliveryCode"), attrs: { value: "code", disabled: state.documentStarter } }),
-        el("option", { text: T("wizardSimpleDeliveryAnalysis"), attrs: { value: "analysis", disabled: codeStarter } }),
+        el("option", {
+          text: T("wizardSimpleDeliveryCode"),
+          attrs: {
+            value: "code",
+            disabled: state.documentStarter ? "disabled" : undefined,
+          },
+        }),
+        el("option", {
+          text: T("wizardSimpleDeliveryAnalysis"),
+          attrs: { value: "analysis", disabled: codeStarterOnly ? "disabled" : undefined },
+        }),
       ]);
       select.value = simpleDelivery;
       fields.push(el("label", { className: "ac-wizard-label", attrs: { for: "wizardSimpleDelivery" } }, [
         el("span", { text: T("wizardSimpleDelivery") }),
         select,
         el("span", { className: "ac-hint",
-          text: codeStarter ? T("wizardCodeStarter", codeScope) : T(state.documentStarter ? "wizardDocumentStarter" : "wizardSimpleDeliveryHint") }),
+          text: simpleDelivery === "analysis"
+            ? T(state.documentStarter ? "wizardDocumentStarter" : "wizardSimpleDeliveryHint")
+            : T(codeMode === "tests" ? "wizardCodeStarter" : "wizardSimpleDeliveryHint", codeScope) }),
+      ]));
+    }
+    if (simpleDelivery === "code" && codeTestsAvailable && generalCodeAvailable) {
+      const codeModeSelect = el("select", {
+        className: "ac-wizard-select", id: "wizardSimpleCodeMode",
+        attrs: { "data-wizard-field": "codeMode" },
+      }, [
+        el("option", { text: T("wizardCodeModeTests"), attrs: { value: "tests" } }),
+        el("option", { text: T("wizardCodeModeAgent"), attrs: { value: "agent" } }),
+      ]);
+      codeModeSelect.value = codeMode;
+      fields.push(el("label", { className: "ac-wizard-label", attrs: { for: "wizardSimpleCodeMode" } }, [
+        el("span", { text: T("wizardCodeMode") }),
+        codeModeSelect,
+        el("span", { className: "ac-hint", text: T("wizardCodeModeHint") }),
+      ]));
+    }
+    if (simpleDelivery === "code" && codeMode === "agent") {
+      const scopeInput = el("input", {
+        className: "ac-wizard-input",
+        id: "wizardSimpleCodeScope",
+        value: codeScopeText,
+        attrs: {
+          type: "text",
+          autocomplete: "off",
+          spellcheck: "false",
+          placeholder: T("wizardLocalPlanPathsPlaceholder"),
+        },
+      });
+      scopeInput.value = codeScopeText;
+      fields.push(el("label", { className: "ac-wizard-label", attrs: { for: "wizardSimpleCodeScope" } }, [
+        el("span", { text: T("wizardLocalPlanPaths") }),
+        scopeInput,
+        el("span", { className: "ac-hint", text: T("wizardLocalPlanPathsHint") }),
       ]));
     }
     if (simpleDelivery === "code" && state.sessions.id) {
       fields.push(el("p", { className: "ac-hint",
-        text: T(codeStarter ? "wizardCodeSession" : "wizardSessionPending") }),
+        text: T(codeMode === "tests" ? "wizardCodeSession" : "wizardSessionPending") }),
         el("button", { className: "ac-button", text: T("wizardSimpleDevelopmentSessionNew"),
           attrs: { type: "button", "data-action": "wizard-reset-session" } }));
     }
-    if (codeStarter && simpleDelivery === "code") {
+    if (simpleDelivery === "code" && codeMode === "tests") {
       fields.push(el("label", { className: "ac-wizard-label", attrs: { for: "wizardSimpleCodePath" } }, [
         el("span", { text: T("wizardCodePath") }),
         el("input", {
@@ -85,7 +131,7 @@ export function createSimpleView({
         className: "ac-button", id: "wizardUseCodeFile", text: path ? T("wizardUseCodeFile", { path }) : "",
         attrs: { type: "button", "data-action": "wizard-use-code-file", hidden: !path },
       }));
-    } else if (!codeStarter && simpleDelivery === "analysis") {
+    } else if (simpleDelivery === "analysis") {
       const analysisInput = el("input", {
         className: "ac-wizard-input",
         id: "wizardSimpleAnalysisPath",
@@ -204,7 +250,7 @@ export function createSimpleView({
 
   function renderSimple() {
     const {
-      simpleAuto, simpleAutoAcceptFinal, simpleDelivery, sessions, codeStarter, codePlan,
+      simpleAuto, simpleAutoAcceptFinal, simpleDelivery, sessions, codeMode, codeTestsMode, codePlan,
       simpleMaterialText, simpleMaterials, simpleMaterialErrors, simpleMaterialStatus,
       simpleAcceptanceAutoNote, deliveryProfileState,
     } = state;
@@ -234,7 +280,7 @@ export function createSimpleView({
     const panel = el("section", {
       className: "ac-wizard-panel",
       id: "wizardSimplePanel",
-      attrs: { "data-wizard-panel": "simple", "data-code-starter": codeStarter || reviewingCode, tabindex: "-1" },
+      attrs: { "data-wizard-panel": "simple", "data-code-starter": codeTestsMode || reviewingCode, tabindex: "-1" },
     });
     panel.append(
       el("div", { className: "ac-wizard-row" }, [
@@ -274,16 +320,19 @@ export function createSimpleView({
           "aria-label": T("wizardSimpleRequirementLabel"),
           placeholder: T("wizardSimplePlaceholder"),
           maxlength: String(REQUIREMENT_MAX_CHARS),
-          rows: codeStarter ? "4" : "7",
+          rows: codeTestsMode ? "4" : "7",
         },
         text: displayInstruction(store.draft.requirement),
       });
       textarea.value = displayInstruction(store.draft.requirement);
       const agentDraftState = readAgentDraft();
       const busy = agentDraftState.inFlight;
-      const documentPlan = !codeStarter && !store.draft.scenarioPackId && simpleDelivery === "analysis";
+      const localPlannerTool = nodes.projectTools.find((tool) =>
+        tool.canWrite && tool.value === agentDraftState.harness
+      ) || nodes.projectTools.find((tool) => tool.canWrite);
+      const documentPlan = !codeTestsMode && !store.draft.scenarioPackId && simpleDelivery === "analysis";
       const preparingDocument = documentPlan && (state.documentStarter || !["codex", "claude"].includes(agentDraftState.harness));
-      const progressKey = codeStarter ? "wizardCodePreparing" : preparingDocument ? "wizardDocumentPreparing" : "wizardAgentDraftBusy";
+      const progressKey = codeTestsMode ? "wizardCodePreparing" : preparingDocument ? "wizardDocumentPreparing" : "wizardAgentDraftBusy";
       const statusText = busy ? T(progressKey, { harness: agentDraftState.harness === "claude" ? "Claude" : "Codex" })
         : agentDraftState.error || agentDraftState.message || "";
       panel.append(
@@ -291,17 +340,17 @@ export function createSimpleView({
           el("span", { text: T("wizardSimpleRequirementLabel") }),
           textarea,
           el("span", { className: "ac-hint", text: T("wizardSimpleRequirementHint") }),
-          codeStarter && state.codeScope?.requirementChecks?.exampleIntegerRange &&
+          codeTestsMode && state.codeScope?.requirementChecks?.exampleIntegerRange &&
             el("span", { className: "ac-hint", text: T("reviewRange", {
               low: state.codeScope.requirementChecks.exampleIntegerRange[0],
               high: state.codeScope.requirementChecks.exampleIntegerRange[1],
             }) }),
-          codeStarter && state.codeScope?.requirementChecks?.exampleFunction &&
+          codeTestsMode && state.codeScope?.requirementChecks?.exampleFunction &&
             el("span", { className: "ac-hint", text: T("reviewExampleHint", { name: state.codeScope.requirementChecks.exampleFunction }) }),
         ]),
         ...simpleDeliveryFields(),
         el("p", { className: "ac-hint", attrs: { "data-simple-agent-hint": "true" },
-          text: T(codeStarter ? "wizardCodeAgentHint" : "wizardSimpleAgentHint") }),
+          text: T(codeTestsMode ? "wizardCodeAgentHint" : "wizardSimpleAgentHint") }),
         el("div", { className: "ac-wizard-row" }, [
           ...nodes.projectTools.map((tool, index) => {
             const useDocument = documentPlan && !tool.readOnly && (state.documentStarter || !tool.canDraft);
@@ -310,7 +359,7 @@ export function createSimpleView({
             let label = tool.canDraft ? (tool.value === "claude" ? "wizardSimpleDraftClaude" : "wizardSimpleDraftCodex")
               : tool.readOnly ? "wizardToolAnalyze" : "wizardToolPlan";
             let blocked = state.documentStarter && !useDocument;
-            if (codeStarter) {
+            if (codeTestsMode) {
               action = "wizard-code-plan";
               label = tool.canWrite ? "wizardCodePlan" : "wizardCodeReadOnly";
               blocked = !tool.canWrite || simpleDelivery !== "code" || Boolean(sessions.id);
@@ -330,9 +379,13 @@ export function createSimpleView({
             el("button", { className: "ac-button", text: T("wizardRefreshTools"),
               attrs: { type: "button", "data-action": "wizard-discover-tools", disabled: busy } }),
           ] : []),
-          ...(!state.documentStarter && !codeStarter && agentDraftState.error && nodes.projectTools.some((tool) => tool.value === agentDraftState.harness) ?
+          ...(!state.documentStarter && !codeTestsMode && agentDraftState.error && nodes.projectTools.some((tool) => tool.value === agentDraftState.harness) ?
             [el("button", { className: "ac-button", text: T("wizardRulePlan"),
               attrs: { type: "button", "data-action": "wizard-tool-plan", "data-harness": agentDraftState.harness } })] : []),
+          ...(simpleDelivery === "code" && codeMode === "agent" && localPlannerTool ?
+            [el("button", { className: "ac-button", id: "wizardLocalPlan", text: T("wizardLocalPlan"),
+              attrs: { type: "button", "data-action": "wizard-local-plan",
+                "data-harness": localPlannerTool.value, disabled: busy } })] : []),
         ]),
         el("span", {
           className: "ac-wizard-status",

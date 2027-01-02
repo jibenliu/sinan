@@ -7,6 +7,7 @@ import sqlite3
 import subprocess
 import tempfile
 import time
+from collections.abc import Callable
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
@@ -72,7 +73,8 @@ class RefreshMixin:
             self._check_code_origin(source, prior)
             plans = code_drafts(source, True, self._code_adapters)
             view = {"projectId": project_id, "codeDrafts": [plan.preview() for plan in plans],
-                    "previousCount": sum(len(m.cases) for m in prior.modules), **prior.view()}
+                    "previousCount": sum(len(m.cases) for m in prior.modules),
+                    "needsCode": not prior.modules, **prior.view()}
             if scan:
                 view["changedSources"] = prior.changed_sources(source["path"], plans)
                 return view
@@ -86,16 +88,27 @@ class RefreshMixin:
                         body["validationId"], selected.validation_revision, binding=prior.binding,
                     )
                     current = self._activate_code(record, source, prior, selected, entry)
-                    return {**view, **current.view(), "validation": entry.summary, "applied": True}
+                    return {**view, "needsCode": False, **current.view(),
+                            "validation": entry.summary, "applied": True}
                 finally:
                     self._code_probe.release()
         # The slow probe never holds the project lock. A removal or external
         # profile change during this interval invalidates the review.
-        return {**view, **self._validate_code(source, selected, prior)}
+        return {
+            **view,
+            **self._validate_code(
+                source, selected, prior,
+                test_setup=self._current_test_setup(record),
+            ),
+        }
 
     def _activate_code(self, record: dict[str, Any], source: dict[str, Any], prior: ActiveCode,
                        selected: CodeDraft, entry: Validation) -> ActiveCode:
-        check_copy_source(source["path"])
+        check_copy_source(
+            source["path"],
+            exclude=entry.draft.workspace_exclude,
+            symlink_policy=entry.draft.workspace_symlink_policy,
+        )
         directory = Path(tempfile.mkdtemp(dir=self.data_dir, prefix="profile-"))
         try:
             path = entry.draft.write(directory)
@@ -105,7 +118,7 @@ class RefreshMixin:
                       "hostCodeDigest": code_digest(entry.draft), "updatedAt": utc_now()}
             candidate = active_code(self.data_dir, update)
             if (not candidate or len(candidate.modules) != len(selected.modules)
-                    or update["profileSummary"] != record["profileSummary"]):
+                    or (prior.modules and update["profileSummary"] != record["profileSummary"])):
                 raise stale_draft()
             candidate.check_selection(selected)
             self._switch_profile(record, update, prior, selected, entry)
@@ -118,6 +131,24 @@ class RefreshMixin:
 
     def _switch_profile(self, record: dict[str, Any], update: dict[str, Any], prior: ActiveCode,
                         selected: CodeDraft, entry: Validation) -> None:
+        def verify() -> None:
+            current = inspect_source(
+                record["sourcePath"], requested_kind=record["kind"], home=self._home
+            )
+            self._check_code_origin(current, prior)
+            select_draft(
+                code_drafts(current, self._draft_write_capable, self._code_adapters),
+                selected.revision,
+                [peer.revision for peer in selected.related] or None,
+            )
+            if entry.expires <= time.monotonic() or not active_code(self.data_dir, update):
+                raise stale_draft()
+
+        self._install_profile_update(record, update, prior, verify)
+
+    def _install_profile_update(self, record: dict[str, Any], update: dict[str, Any],
+                                prior: ActiveCode, verify: Callable[[], None]) -> None:
+        """Install one reviewed profile behind the idle guard with rollback."""
         project_id = record["projectId"]
         old = self._workers[project_id]
         running = old.process is not None and old.process.poll() is None
@@ -132,12 +163,7 @@ class RefreshMixin:
                 # The old worker must not advertise stale capabilities after
                 # the coordinator verifies idleness and clears its directory entry.
                 self._register_with_coordinator(update, require_idle=True)
-                current = inspect_source(record["sourcePath"], requested_kind=record["kind"], home=self._home)
-                self._check_code_origin(current, prior)
-                select_draft(code_drafts(current, self._draft_write_capable, self._code_adapters),
-                             selected.revision, [peer.revision for peer in selected.related] or None)
-                if entry.expires <= time.monotonic() or not active_code(self.data_dir, update):
-                    raise stale_draft()
+                verify()
                 if running:
                     self._spawn_worker(update, replacement)
                     try:
@@ -146,8 +172,7 @@ class RefreshMixin:
                         pass
                     else:
                         raise HostError("WORKER_START_FAILED", "Replacement worker exited.", status=500)
-                    if entry.expires <= time.monotonic() or not active_code(self.data_dir, update):
-                        raise stale_draft()
+                    verify()
                 state = {**self._state, "projects": [
                     update if item is record else item for item in self._state["projects"]
                 ]}

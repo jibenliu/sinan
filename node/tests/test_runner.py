@@ -16,7 +16,7 @@ from node.core.application.verifier import AssertionSpec
 from node.core.ports.harness import HarnessGuardProfile, HarnessResult
 from node.output_export import verify_output_directory
 from node.runner.acceptance import acceptance_catalog_for_specs
-from node.runner.outputs import flush_one
+from node.runner.outputs import flush_one, flush_source_apply
 from node.runner import (
     NodeRunner,
     _build_harness,
@@ -304,6 +304,7 @@ class NodeRunnerTests(unittest.TestCase):
             AssertionSpec("CODEUNIT", "path_scope", expected=["src/"]),
             AssertionSpec("CODEUNIT-TESTS", "tests_preserve", expected=["case"],
                           parameters={"suite": "unittest", "scopePaths": ["src/"]}),
+            AssertionSpec("CODEUNIT-PROTECTED", "no_path_changes", expected=["tests/"]),
         ]
         runtime.capabilities = [
             {"type": "acceptanceCatalog", "checks": acceptance_catalog_for_specs(runtime.assertion_specs)}
@@ -400,6 +401,146 @@ class NodeRunnerTests(unittest.TestCase):
                          {"fileCount": 1, "deletedCount": 0})
         self.assertEqual((path / "web/index.html").read_text(), "updated")
         self.assertEqual((self.repo / "web/index.html").read_text(), "baseline")
+
+    def test_opt_in_source_apply_updates_project_and_reports_it(self):
+        self.runner.output_dir = self.root / "out"
+        self.runner.apply_to_source = True
+        self._accept(change=True)
+        self.runner.step()
+        receipt = self.node_http.get_task("task-1")["outputReceipt"]
+        self.assertEqual(receipt["status"], "EXPORTED")
+        self.assertIs(receipt["appliedToSource"], True)
+        applied = self.node_http.get_task("task-1")["outputApply"]
+        self.assertEqual(applied["status"], "APPLIED")
+        self.assertEqual(applied["reasonCode"], "APPLIED")
+        self.assertEqual(applied["attempt"], 0)
+        self.assertEqual(applied["conflictPaths"], [])
+        self.assertEqual((self.repo / "web/index.html").read_text(), "updated")
+        self.assertEqual(
+            (self.runner.output_dir / "task-1" / "web/index.html").read_text(),
+            "updated",
+        )
+
+    def test_output_apply_conflict_can_be_retried_after_the_mirror_is_safe(self):
+        self.runner.output_dir = self.root / "out"
+        self.runner.apply_to_source = True
+        self._accept(change=True)
+        (self.repo / "web/index.html").write_text("local edit", encoding="utf-8")
+        self.runner.step()
+        task = self.service.get_task("task-1")
+        self.assertEqual(task["outputReceipt"]["status"], "EXPORTED")
+        self.assertEqual(task["outputApply"]["status"], "FAILED")
+        self.assertEqual(task["outputApply"]["conflictPaths"], ["web/index.html"])
+        self.assertEqual(
+            (self.runner.output_dir / "task-1" / "web/index.html").read_text(),
+            "updated",
+        )
+        # The operator resolves the local change and explicitly retries.
+        (self.repo / "web/index.html").write_text("baseline", encoding="utf-8")
+        command = self.service.request_command(
+            "task-1",
+            expected_task_rev=int(task["rev"]),
+            run_id=task["currentRunId"],
+            epoch=int(task["currentRunEpoch"]),
+            kind="RETRY_OUTPUT_APPLY",
+            reason="retry the accepted result",
+            actor="actor:U7",
+            idempotency_key="retry-apply-1",
+        )
+        self.assertEqual(command["kind"], "RETRY_OUTPUT_APPLY")
+        self.assertEqual(command["status"], "PENDING")
+        self.assertEqual(self.service.get_task("task-1")["rev"], task["rev"])
+        self.runner.step()
+        task = self.service.get_task("task-1")
+        self.assertEqual(task["phase"], "DONE")
+        self.assertEqual(task["outputReceipt"]["status"], "EXPORTED")
+        self.assertEqual(task["outputApply"]["status"], "APPLIED")
+        self.assertEqual(task["outputApply"]["attempt"], 1)
+        self.assertEqual(task["outputApply"]["conflictPaths"], [])
+        self.assertEqual(task["latestOutputApplyRetry"]["status"], "APPLIED")
+        self.assertEqual((self.repo / "web/index.html").read_text(), "updated")
+        self.assertEqual(
+            (self.runner.output_dir / "task-1" / "web/index.html").read_text(),
+            "updated",
+        )
+
+    def test_failed_output_apply_retry_keeps_the_mirror_and_can_retry_again(self):
+        self.runner.output_dir = self.root / "out"
+        self.runner.apply_to_source = True
+        self._accept(change=True)
+        (self.repo / "web/index.html").write_text("local edit", encoding="utf-8")
+        self.runner.step()
+        task = self.service.get_task("task-1")
+        self.service.request_command(
+            "task-1",
+            expected_task_rev=int(task["rev"]),
+            run_id=task["currentRunId"],
+            epoch=int(task["currentRunEpoch"]),
+            kind="RETRY_OUTPUT_APPLY",
+            reason="retry without resolving the conflict",
+            actor="actor:U7",
+            idempotency_key="retry-apply-failed",
+        )
+        self.runner.step()
+        task = self.service.get_task("task-1")
+        self.assertEqual(task["outputApply"]["status"], "FAILED")
+        self.assertEqual(task["outputApply"]["attempt"], 1)
+        self.assertEqual(task["outputApply"]["conflictPaths"], ["web/index.html"])
+        self.assertEqual(task["outputReceipt"]["status"], "EXPORTED")
+        self.assertEqual(task["latestOutputApplyRetry"]["status"], "REJECTED")
+        self.assertEqual((self.repo / "web/index.html").read_text(), "local edit")
+        self.assertEqual(
+            (self.runner.output_dir / "task-1" / "web/index.html").read_text(),
+            "updated",
+        )
+
+    def test_offline_output_apply_report_recovers_without_reapplying(self):
+        self.runner.output_dir = self.root / "out"
+        self.runner.apply_to_source = True
+        self._accept(change=True)
+        with mock.patch.object(
+            self.node_http, "report_output_apply", side_effect=CoordinatorHttpError(0)
+        ):
+            self.runner.step()
+        task = self.node_http.get_task("task-1")
+        self.assertEqual(task["outputReceipt"]["status"], "EXPORTED")
+        self.assertNotIn("outputApply", task)
+        self.assertEqual((self.repo / "web/index.html").read_text(), "updated")
+        self.assertEqual(self.local_store.get_current_lease(), {})
+        self.clock.advance(11)
+        worker = SimpleNamespace(
+            store=self.local_store,
+            clock=self.clock.now,
+            coordinator=self.node_http,
+            node_id="N3",
+        )
+        flush_source_apply(worker)
+        self.assertEqual(
+            self.node_http.get_task("task-1")["outputApply"]["status"], "APPLIED"
+        )
+        self.assertEqual((self.repo / "web/index.html").read_text(), "updated")
+
+    def test_source_apply_refuses_to_overwrite_a_later_local_change(self):
+        self.runner.output_dir = self.root / "out"
+        self.runner.apply_to_source = True
+        self._accept(change=True)
+        (self.repo / "web/index.html").write_text("local edit", encoding="utf-8")
+        self.runner.step()
+        task = self.node_http.get_task("task-1")
+        receipt = task["outputReceipt"]
+        self.assertEqual(receipt["status"], "EXPORTED")
+        self.assertNotIn("appliedToSource", receipt)
+        applied = task["outputApply"]
+        self.assertEqual(applied["status"], "FAILED")
+        self.assertEqual(applied["reasonCode"], "APPLY_CONFLICT")
+        self.assertEqual(applied["attempt"], 0)
+        self.assertEqual(applied["conflictCount"], 1)
+        self.assertEqual(applied["conflictPaths"], ["web/index.html"])
+        self.assertEqual((self.repo / "web/index.html").read_text(), "local edit")
+        self.assertEqual(
+            (self.runner.output_dir / "task-1" / "web/index.html").read_text(),
+            "updated",
+        )
 
     def test_node_receipt_authorization_validation_and_immutable_replay(self):
         task = self._accept()
@@ -587,6 +728,35 @@ class NodeRunnerTests(unittest.TestCase):
             "AC01",
         )
         self.assertIsNotNone(runner.runtime.execution_guard)
+
+    def test_runner_applies_workspace_copy_policy(self):
+        local = LocalNodeStore(":memory:")
+        self.addCleanup(local.close)
+        runner = NodeRunner(
+            coordinator=CoordinatorHttpClient(self.base_url, node_id="N3"),
+            node_id="N3",
+            capability_ref="K1",
+            workspace_source=str(self.repo),
+            workspace_root=str(self.root / "policy-workspaces"),
+            store=local,
+            harness=FakeHarness(),
+            assertion_specs=[
+                AssertionSpec("AC01", "file_exists", path="web/index.html")
+            ],
+            workspace_exclude=("node_modules", "target"),
+            workspace_symlink_policy="skip",
+            apply_to_source=True,
+            clock=self.clock.now,
+            poll_seconds=0,
+        )
+        self.addCleanup(runner.close)
+        self.assertEqual(runner.workspace_manager.symlink_policy, "skip")
+        self.assertTrue(runner.apply_to_source)
+        self.assertTrue(
+            {"node_modules", "target", ".git"}.issubset(
+                runner.workspace_manager.default_exclude
+            )
+        )
 
     def test_runner_self_registers_node_before_task_creation(self):
         local = LocalNodeStore(":memory:")

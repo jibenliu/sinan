@@ -5,6 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from node.core.application.verifier import AssertionSpec, DeterministicVerifier
 from node.workspace import (
     LocalWorkspaceManager,
     WorkspaceError,
@@ -123,6 +124,105 @@ class WorkspaceManagerTests(unittest.TestCase):
         os.symlink(self.repo / "a.txt", self.repo / "link.txt")
         with self.assertRaises(WorkspaceError):
             self.manager.prepare(str(self.repo))
+        os.unlink(self.repo / "link.txt")
+        os.symlink(self.repo / "sub", self.repo / "link-dir")
+        with self.assertRaises(WorkspaceError):
+            self.manager.prepare(str(self.repo))
+
+    def test_prepare_can_exclude_generated_names_and_skip_symlinks(self):
+        repo = self.boundary / "large-repo"
+        (repo / "src").mkdir(parents=True)
+        (repo / "src" / "keep.py").write_text("kept", encoding="utf-8")
+        (repo / "node_modules" / ".bin").mkdir(parents=True)
+        (repo / "node_modules" / "big.js").write_text("dependency", encoding="utf-8")
+        os.symlink(
+            repo / "node_modules" / "big.js",
+            repo / "node_modules" / ".bin" / "tool",
+        )
+        (repo / "backend" / "target").mkdir(parents=True)
+        (repo / "backend" / "target" / "artifact.bin").write_bytes(b"x" * 1024)
+        (repo / "cache").mkdir()
+        (repo / "cache" / "state.json").write_text("{}", encoding="utf-8")
+        os.symlink(repo / "src" / "keep.py", repo / "linked.py")
+        os.symlink(repo / "src", repo / "linked-dir")
+
+        manager = LocalWorkspaceManager(
+            self.boundary / "excluded-workspaces",
+            default_exclude=(".git", "node_modules", "target", "cache"),
+            symlink_policy="skip",
+        )
+        handle = manager.prepare(str(repo))
+        work = Path(handle.working_copy)
+        self.assertTrue((work / "src" / "keep.py").is_file())
+        self.assertFalse((work / "node_modules").exists())
+        self.assertFalse((work / "backend" / "target").exists())
+        self.assertFalse((work / "cache").exists())
+        self.assertFalse((work / "linked.py").exists())
+        self.assertFalse((work / "linked-dir").exists())
+        paths = [entry["path"] for entry in manager.snapshot(handle)["files"]]
+        self.assertEqual(paths, ["src/keep.py"])
+
+    def test_symlink_policy_is_validated(self):
+        with self.assertRaises(WorkspaceError):
+            LocalWorkspaceManager(self.boundary / "bad-symlink", symlink_policy="follow")
+
+    def test_generated_excluded_paths_do_not_change_snapshot_verdict_or_fork(self):
+        repo = self.boundary / "excluded-after-start"
+        (repo / "src").mkdir(parents=True)
+        (repo / "src" / "keep.txt").write_text("keep\n", encoding="utf-8")
+        manager = LocalWorkspaceManager(
+            self.boundary / "excluded-after-workspaces",
+            default_exclude=(".git", "node_modules", "build", "cache"),
+        )
+        handle = manager.prepare(str(repo))
+        work = Path(handle.working_copy)
+        (work / "node_modules" / "dep").mkdir(parents=True)
+        (work / "node_modules" / "dep" / "index.js").write_text("generated", encoding="utf-8")
+        (work / "build").mkdir()
+        (work / "build" / "compiled.bin").write_bytes(b"binary")
+        (work / "src" / "cache").mkdir()
+        (work / "src" / "cache" / "state.json").write_text("{}", encoding="utf-8")
+        snapshot = manager.snapshot(handle)
+        self.assertEqual(snapshot["workspaceRev"], "W0")
+        self.assertEqual(snapshot["manifestDigest"], handle.baseline_digest)
+        self.assertEqual(
+            [entry["path"] for entry in snapshot["files"]],
+            ["src/keep.txt"],
+        )
+        verifier = DeterministicVerifier(manager)
+        report = verifier.verify(
+            handle,
+            [
+                AssertionSpec("AGENTWORK", "workspace_rev", expected="W1"),
+                AssertionSpec(
+                    "EXCLUDED", "file_contains",
+                    path="node_modules/dep/index.js", expected="generated",
+                ),
+                AssertionSpec(
+                    "EXCLUDED-EXISTS", "file_exists",
+                    path="node_modules/dep/index.js",
+                ),
+            ],
+        )
+        self.assertEqual(
+            set(report.failing_assertion_ids),
+            {"AGENTWORK", "EXCLUDED", "EXCLUDED-EXISTS"},
+        )
+        self.assertFalse(report.has_unknown)
+
+        (work / "src" / "keep.txt").write_text("changed\n", encoding="utf-8")
+        snapshot = manager.snapshot(handle)
+        self.assertEqual(snapshot["workspaceRev"], "W1")
+        self.assertEqual(
+            [entry["path"] for entry in snapshot["files"]],
+            ["src/keep.txt"],
+        )
+        forked = manager.fork(handle)
+        forked_work = Path(forked.working_copy)
+        self.assertFalse((forked_work / "node_modules").exists())
+        self.assertFalse((forked_work / "build").exists())
+        self.assertFalse((forked_work / "src" / "cache").exists())
+        self.assertEqual((forked_work / "src" / "keep.txt").read_text(), "changed\n")
 
     def test_source_and_workspace_root_overlap_is_rejected(self):
         nested_manager = LocalWorkspaceManager(self.repo / "workspaces")
@@ -135,4 +235,3 @@ class WorkspaceManagerTests(unittest.TestCase):
         (nested_repo / "x.txt").write_text("x", encoding="utf-8")
         with self.assertRaises(WorkspaceError):
             container_manager.prepare(str(nested_repo))
-

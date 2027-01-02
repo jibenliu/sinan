@@ -1,9 +1,10 @@
 # Sinan for Android
 
 Use the Android client to create tasks, review approvals, revise goals, send
-run controls and follow handoffs or takeovers. The Kotlin `:core` module
-contains the API client, validation rules and state management. The `:app`
-module contains the Compose UI, settings and WebView login.
+run controls and follow handoffs or takeovers, including output receipts and
+project write-back conflict/retry status. The Kotlin `:core` module contains
+the API client, validation rules and state management. The `:app` module
+contains the Compose UI, settings and WebView login.
 
 ## Build and run
 
@@ -366,7 +367,9 @@ separately. The development smoke test bypasses WebView login.
   unchanged.
 - **Web-only evidence and outputs deep link**: full Q10 evidence bundles, Q13
   evidence artifacts, SOP/evidence and output views, outputs/landing and the
-  scenario-pack wizard remain **Web-only**. The core `TaskWebLinks` helper
+  scenario-pack wizard remain **Web-only**. Project write-back status,
+  bounded conflict paths and explicit **Retry apply** are shown natively on
+  task detail. The core `TaskWebLinks` helper
   builds the task-specific Web URL
   `<origin>/?project=<projectId>&task=<taskId>&tab=evidence` with UTF-8
   percent-encoded query components (spaces as `%20`, e.g. `/` → `%2F`) from a
@@ -402,6 +405,15 @@ separately. The development smoke test bypasses WebView login.
   console** opens the task overview for verification. Acceptance and local
   export leave the merge status unknown. The Android app does not export,
   download or merge files.
+- **Project write-back is separate from the output receipt.** Q1
+  `outputApply` reports whether accepted changes were applied to the project
+  independently of the immutable output mirror receipt. A failed or
+  conflicting apply displays its bounded relative conflict paths (at most 20)
+  and, when eligible, an explicit **Retry apply** button. The button queues a
+  lease-less, record-only `RETRY_OUTPUT_APPLY` command with a deterministic
+  idempotency key; HTTP 202 only queues it, so the app reloads Q1 and reads the
+  refreshed `outputApply` / `latestOutputApplyRetry` projections. The app never
+  retries automatically and never writes files to the project itself.
 - **Errors**: normalized `ClientError` maps transport/timeout/401/403/404/409/
   410/412/422/5xx/redirect/HTML/malformed JSON into actionable messages with
   recovery hints; `COORDINATOR_UNAVAILABLE`, control/approval and
@@ -839,7 +851,9 @@ separately. The development smoke test bypasses WebView login.
   inspection and node administration are outside the Android app. Full Q10
   evidence-bundle and Q13 evidence-artifact views, SOP/evidence tabs,
   outputs/landing and the scenario-pack wizard remain Web-only; open a task's
-  Evidence & SOP tab from task detail via the Web console deep link.
+  Evidence & SOP tab from task detail via the Web console deep link. Project
+  write-back status, conflict paths and explicit retry stay available in the
+  native task detail.
 - The client shows the current goal, latest control and latest run handoff.
   It has no goal or steer history. Resolve a goal conflict by refreshing the
   revision and parent version, then reviewing the draft before resubmitting.

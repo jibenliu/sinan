@@ -52,7 +52,6 @@ from node.workspace.local.archive import (
     _BUNDLE_BASELINE_NAME,
     _BUNDLE_DIRECTORY_MULTIPLIER,
     _BUNDLE_METADATA_NAME,
-    _BUNDLE_METADATA_NAMES,
     _BUNDLE_WORK_PREFIX,
     _MAX_BUNDLE_METADATA_BYTES,
 )
@@ -92,7 +91,8 @@ class LocalWorkspaceManager(LocalWorkspaceLifecycleMixin, LocalWorkspaceBundleMi
     Phase-1 guarantees:
       * the source repository is only read;
       * the working copy is a separate directory;
-      * symlinks in the source are rejected rather than followed;
+      * symlinks in the source are rejected rather than followed by default;
+        an explicitly configured ``symlink_policy="skip"`` omits them instead;
       * workspace revisions separate baseline W0 from a candidate W1;
       * sealed candidates are detected if their content changes;
       * quarantine is recorded without deleting evidence.

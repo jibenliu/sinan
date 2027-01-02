@@ -17,7 +17,7 @@ from node.core.application.guard import (
     derive_write_policy,
     harness_guard_profile,
 )
-from node.core.domain.code_starter import code_goal_allowed, code_roots
+from node.core.domain.code_starter import code_goal_allowed_for_catalog
 from node.core.ports.harness import HarnessResult
 
 from .acceptance import REWORK, check_rework, prepare_write
@@ -109,8 +109,7 @@ def run_managed_turn(
         # and the worker catalog that was available when the task was created.
         for item in runtime.capabilities:
             if isinstance(item, dict) and item.get("type") == "acceptanceCatalog":
-                roots = code_roots(item.get("checks", []))
-                if roots and not code_goal_allowed(goal, roots[0]):
+                if not code_goal_allowed_for_catalog(goal, item.get("checks", [])):
                     raise ValueError("the code starter requires one reviewed source path and its original checks")
         write_policy = derive_write_policy(goal)
     except Exception as error:

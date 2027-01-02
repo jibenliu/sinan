@@ -6,6 +6,7 @@ import com.agentconsistency.nodeclient.core.models.Approval
 import com.agentconsistency.nodeclient.core.models.ContextManifestSummary
 import com.agentconsistency.nodeclient.core.models.NodeInfo
 import com.agentconsistency.nodeclient.core.models.TakeoverOutcome
+import com.agentconsistency.nodeclient.core.models.TaskCommandAccepted
 import com.agentconsistency.nodeclient.core.models.TaskDetail
 import com.agentconsistency.nodeclient.core.models.TaskListItem
 
@@ -136,6 +137,21 @@ class TaskQueryService(
             idempotencyKey = plan.idempotencyKey,
         )
         return ControlPlanner.outcome(response = response, kind = kind, task = task)
+    }
+
+    /**
+     * Queue one explicit retry of the project apply for an accepted DONE run.
+     * The command is lease-less and record-only; HTTP 202 only queues it. The
+     * caller refreshes the task and reads the separate outputApply projection
+     * for the final result.
+     */
+    suspend fun retryOutputApply(task: TaskDetail): TaskCommandAccepted {
+        val plan = OutputApplyRetryPlanner.prepare(task)
+        return api.requestCommand(
+            taskID = task.taskId,
+            request = plan.request,
+            idempotencyKey = plan.idempotencyKey,
+        )
     }
 
     /**

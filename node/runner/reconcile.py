@@ -9,7 +9,7 @@ from node.acceptance_mapping import parent_id, select_mapped_assertions
 from node.adapters.sync.http import CoordinatorHttpError
 from node.core.application.acceptance import MODE, register_write, resume_active
 from node.runner import code_recheck
-from node.runner.outputs import mirror
+from node.runner.outputs import flush_source_apply, mirror, retry_output_apply
 from node.runner.acceptance import bind_requirements, goal_material_refs
 from node.runner.common import _iso, logger
 
@@ -59,10 +59,21 @@ class RunnerReconcileMixin:
             if getattr(self, "workspace_provider", None) is not None:
                 actions.extend(self._finalize_workspace(task, lease, phase))
             if phase == "DONE" and not task.get("outputReceipt"):
-                action, receipt = mirror(self, task, lease["runId"])
+                action, receipt, source_apply = mirror(self, task, lease["runId"])
                 actions.append(action)
                 cleared = self.store.set_current_lease_if_matches(
-                    lease, {}, output_receipt=(self.node_id, receipt),
+                    lease, {},
+                    output_receipt=(self.node_id, receipt),
+                    source_apply_report=(
+                        (
+                            self.node_id,
+                            lease["runId"],
+                            source_apply["attempt"],
+                            source_apply,
+                        )
+                        if source_apply is not None
+                        else None
+                    ),
                 )
             else:
                 cleared = self.store.set_current_lease_if_matches(lease, {})
@@ -190,6 +201,100 @@ class RunnerReconcileMixin:
                 )
                 actions.append("lease-cleared")
         return actions
+
+    def _handle_output_retry(
+        self, command: dict[str, Any], now_text: str,
+    ) -> dict[str, Any] | None:
+        """Lease-less, record-only retry of the project apply after a conflict."""
+        raw_epoch = command.get("epoch")
+        expected_epoch = (
+            int(raw_epoch)
+            if isinstance(raw_epoch, int)
+            or isinstance(raw_epoch, str) and raw_epoch.strip().isdigit()
+            else None
+        )
+        claim = self.runtime._claim(
+            command,
+            now_text,
+            event_type="CommandClaimed",
+            update_lease=False,
+            expected_epoch=expected_epoch,
+        )
+        if claim is None:
+            return None
+        command_id = command["commandId"]
+        task_id = claim["taskId"]
+        run_id = claim["runId"]
+        epoch = int(claim["epoch"])
+
+        def finish(status: str, reason: str, report: dict[str, Any] | None) -> dict[str, Any]:
+            if report is not None:
+                attempt = int(report["attempt"])
+                self.store.queue_source_apply_report(
+                    self.node_id, run_id, attempt, report
+                )
+                try:
+                    flush_source_apply(self)
+                except Exception:
+                    logger.exception(
+                        "source apply report delivery failed for %s", task_id
+                    )
+            receipt = self.coordinator.submit_receipt(
+                command_id,
+                run_id=run_id,
+                epoch=epoch,
+                receipt_seq=f"{command_id}:1",
+                status=status,
+                observed_at=now_text,
+                reason=reason,
+            )
+            self.store.mark_receipt(command_id, receipt, now=now_text)
+            self.runtime._record(
+                "OutputApplyRetryCompleted",
+                {
+                    "commandId": command_id,
+                    "taskId": task_id,
+                    "runId": run_id,
+                    "status": status,
+                    "reasonCode": reason,
+                    "report": report,
+                    "receipt": receipt,
+                },
+                now_text,
+            )
+            return {"claimed": command_id, "executed": None}
+
+        try:
+            task = self.coordinator.get_task(task_id)
+        except Exception:
+            return finish("REJECTED", "accepted task lookup failed", None)
+        if (
+            not isinstance(task, dict)
+            or task.get("phase") != "DONE"
+            or task.get("currentRunId") != run_id
+            or task.get("currentRunNodeId") != self.node_id
+            or task.get("projectId") != claim.get("projectId", task.get("projectId"))
+        ):
+            return finish("REJECTED", "accepted run is no longer current", None)
+        receipt = task.get("outputReceipt")
+        current = task.get("outputApply")
+        if (
+            not isinstance(receipt, dict)
+            or receipt.get("status") != "EXPORTED"
+            or receipt.get("runId") != run_id
+            or not isinstance(current, dict)
+            or current.get("status") != "FAILED"
+            or current.get("runId") != run_id
+            or type(current.get("attempt")) is not int
+        ):
+            return finish("REJECTED", "no failed project apply for this run", None)
+        if not getattr(self, "apply_to_source", False):
+            return finish("REJECTED", "project apply is not enabled for this worker", None)
+        attempt = int(current["attempt"]) + 1
+        applied, report = retry_output_apply(self, task, run_id, attempt)
+        status = "APPLIED" if applied else "REJECTED"
+        reason = "APPLIED" if applied else str(report.get("reasonCode") or "APPLY_FAILED")
+        return finish(status, reason, report)
 
     def _finalize_workspace(
         self,

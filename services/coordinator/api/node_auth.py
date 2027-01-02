@@ -194,7 +194,7 @@ def _load_node_token_map(
 def _is_node_protocol_route(method: str, parts: list[str]) -> bool:
     """Node-facing routes that always require the node token when configured."""
     if method == "PUT" and len(parts) == 4:
-        return parts[0] == "nodes" and parts[2] == "output-receipts"
+        return parts[0] == "nodes" and parts[2] in {"output-receipts", "output-apply"}
     if method == "PUT" and len(parts) == 3:
         return parts[0] == "nodes" and parts[2] == "heartbeat"
     if method in {"POST", "GET"} and len(parts) == 3:
@@ -361,7 +361,7 @@ class NodeAuthMixin:
             method == "PUT"
             and parts[0] == "nodes"
             and ((len(parts) == 3 and parts[2] == "heartbeat")
-                 or (len(parts) == 4 and parts[2] == "output-receipts"))
+                 or (len(parts) == 4 and parts[2] in {"output-receipts", "output-apply"}))
         ):
             claims.append(parts[1])
             resource_node = parts[1]

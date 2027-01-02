@@ -103,22 +103,47 @@ class SupervisionMixin:
         for child in (data, data / "workspaces", data / "worktrees", data / "output"):
             child.mkdir(parents=True, exist_ok=True)
 
-    def _worker_paths(self, record: dict[str, Any]) -> dict[str, Path]:
+    def _output_configuration(self, record: dict[str, Any]) -> dict[str, Any]:
+        """Resolve profile defaults plus an optional Host-local output override."""
         data = self._project_data(record)
-        profile = record.get("profileSummary") or {}
-        output = (
-            Path(profile["outputDir"])
-            if isinstance(profile.get("outputDir"), str) and profile.get("outputDir")
-            else data / "output"
+        default = (data / "output").resolve()
+        apply_to_source = bool(
+            (record.get("profileSummary") or {}).get("applyToSource") is True
         )
-        # profileSummary intentionally does not carry paths; recover explicit
-        # output/worktree paths by reading the validated profile.
         try:
             from node.workspace.project_profile import load_project_profile
 
             loaded = load_project_profile(record["profilePath"])
             if loaded.output_dir is not None:
-                output = loaded.output_dir
+                default = loaded.output_dir.resolve()
+            apply_to_source = loaded.apply_to_source
+        except Exception:
+            pass
+        custom: Path | None = None
+        settings = record.get("outputSettings")
+        if isinstance(settings, dict):
+            if isinstance(settings.get("applyToSource"), bool):
+                apply_to_source = settings["applyToSource"]
+            raw = settings.get("directory")
+            if isinstance(raw, str) and raw.strip():
+                custom = Path(raw).expanduser().resolve()
+        return {
+            "applyToSource": apply_to_source,
+            "directory": str(custom) if custom is not None else None,
+            "effectiveDirectory": str(custom if custom is not None else default),
+            "defaultDirectory": str(default),
+        }
+
+    def _worker_paths(self, record: dict[str, Any]) -> dict[str, Any]:
+        data = self._project_data(record)
+        configuration = self._output_configuration(record)
+        output = Path(configuration["effectiveDirectory"])
+        # profileSummary intentionally does not carry paths; recover the
+        # explicit worktree path by reading the validated profile.
+        try:
+            from node.workspace.project_profile import load_project_profile
+
+            loaded = load_project_profile(record["profilePath"])
             worktree = (
                 loaded.worktree_root
                 if loaded.worktree_root is not None
@@ -132,6 +157,7 @@ class SupervisionMixin:
             "workspace_root": data / "workspaces",
             "worktree_root": worktree,
             "output_dir": output,
+            "apply_to_source": configuration["applyToSource"],
             "log": data / "runner.log",
         }
 
@@ -169,6 +195,7 @@ class SupervisionMixin:
             str(paths["worktree_root"]),
             "--output-dir",
             str(paths["output_dir"]),
+            "--apply-to-source" if paths["apply_to_source"] else "--no-apply-to-source",
             "--harness",
             self.harness,
             "--capability-ref",
